@@ -1,1 +1,195 @@
-# YuanDian-OVO.github.io
+# 原点 · YUANDIAN
+
+一堆自己用得上、顺手也给你用的小工具。
+
+全部在浏览器里跑：不上传、不登录、不埋点、没有后端数据库。关掉标签页，数据就没了——这是特性，不是缺陷。
+
+- 线上地址：<https://yuandian-ovo.ccwu.cc>
+- 托管：GitHub Pages（`YuanDian-OVO/YuanDian-OVO.github.io`）
+
+---
+
+## 技术栈
+
+| 项 | 选择 | 为什么 |
+| --- | --- | --- |
+| 框架 | Astro 5（`output: 'static'`） | 默认零 JS，只有需要交互的地方才加载脚本 |
+| 样式 | 手写 CSS（`src/styles/global.css`） | 一千行够用，不引框架，改动成本低 |
+| 图标 | 内联 SVG（`src/components/Icon.astro`） | 不依赖图标字体，不额外发请求 |
+| 内容 | Markdown + Astro content collections | 笔记就是 `.md` 文件，加一篇等于加一个文件 |
+| 部署 | GitHub Actions → Pages | push 即发布，不碰本地构建产物 |
+
+> 这里说的「零依赖」指**运行时**：页面在浏览器里不加载任何第三方脚本。构建期仍然是正常的 Node + npm。
+
+## 目录结构
+
+```
+yuandian-blog/
+├─ public/                  # 原样拷贝到 dist/
+│  ├─ CNAME                 # 自定义域名，GitHub Pages 靠它固定域名
+│  └─ favicon.svg
+├─ src/
+│  ├─ components/
+│  │  └─ Icon.astro         # 线性图标集，24×24，走 currentColor
+│  ├─ content/
+│  │  └─ notes/*.md         # 笔记正文（frontmatter: title / date / tag / summary / draft）
+│  ├─ layouts/
+│  │  ├─ Base.astro         # HTML 壳：主题预置、header、footer
+│  │  └─ ToolPage.astro     # 工具页外壳：面包屑 + 工作区 + how-to
+│  ├─ pages/
+│  │  ├─ index.astro        # 首页
+│  │  ├─ about.astro        # 关于
+│  │  ├─ 404.astro
+│  │  ├─ notes/
+│  │  │  ├─ index.astro     # 笔记列表
+│  │  │  └─ [slug].astro    # 笔记详情
+│  │  └─ tools/
+│  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
+│  │     └─ <slug>.astro    # 每个工具一个文件
+│  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画
+│  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
+│  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
+│  └─ config.js             # 站点信息与导航
+├─ tools/
+│  ├─ serve.js              # 零依赖静态服务器（预览 dist）
+│  └─ verify.js             # headless Edge + CDP 自检与截图
+├─ astro.config.mjs
+└─ package.json
+```
+
+## 本地开发
+
+需要 Node 18+（推荐 20/22）。
+
+```bash
+npm install
+npm run dev          # http://localhost:4321
+```
+
+构建与预览产物：
+
+```bash
+npm run build        # 输出到 dist/
+npm run preview      # 预览 dist
+```
+
+如果不想跑 dev server，也可以用自带的静态服务器看构建结果：
+
+```bash
+npm run build
+node tools/serve.js 5180     # http://127.0.0.1:5180
+```
+
+### 自检
+
+`tools/verify.js` 会启动 headless Edge，逐页断言 DOM、跑一遍工具的核心输入输出，并把截图存到 `tools/shots/`。
+
+```bash
+node tools/serve.js 5180 &
+node tools/verify.js --port=5180 --shots
+```
+
+输出里最后一段 `=== 失败项 ===` 为「（无）」即通过。Windows 上需要 `msedge.exe` 存在（默认路径 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）。
+
+## 怎么加东西
+
+### 加一个工具
+
+1. 在 `src/tools/registry.js` 里加一条：
+
+   ```js
+   {
+     slug: 'slug-name',          // 也用作路由 /tools/slug-name/
+     name: '中文名',
+     nameEn: 'ENGLISH NAME',
+     category: 'text',            // 见 CATEGORIES
+     desc: '一句话说清它干什么。',
+     tags: ['标签', '标签'],
+     featured: false,             // 是否进首页「常打开的」
+     ready: true,                 // false 会在总览里显示虚线的 SOON 卡
+   }
+   ```
+
+2. 新建 `src/pages/tools/slug-name.astro`：
+
+   ```astro
+   ---
+   import ToolPage from '../../layouts/ToolPage.astro';
+   import { getTool } from '../../tools/registry.js';
+
+   const tool = getTool('slug-name');
+   ---
+
+   <ToolPage tool={tool} howto="用一句话说明怎么用。">
+     <div class="tt-cols">
+       <div class="tt-panel">
+         <div class="tt-head">
+           <strong class="tt-label">输入</strong>
+         </div>
+         <textarea class="tt-ta" id="in" spellcheck="false" placeholder="…"></textarea>
+       </div>
+       <div class="tt-panel">
+         <div class="tt-head">
+           <strong class="tt-label">结果</strong>
+           <div class="tt-head-actions">
+             <button class="tt-btn" id="run" type="button">处理</button>
+           </div>
+         </div>
+         <div class="tt-out mono-lg" id="out"></div>
+       </div>
+     </div>
+   </ToolPage>
+
+   <script>
+     // 页面逻辑，同步执行即可（会在 DOMContentLoaded 前注入 body 末尾）
+   </script>
+   ```
+
+3. 需要特殊排版时，只用 `global.css` 里已有的类名（`.tt`、`.tt-cols`、`.tt-panel`、`.tt-ta`、`.tt-out`、`.tt-row`、`.tt-note`、`.tt-status`…）。样式全站统一，别在页面里另外造一套。
+
+### 加一篇笔记
+
+在 `src/content/notes/` 下新建 `.md`：
+
+```markdown
+---
+title: 标题
+date: 2025-12-05
+tag: 随手记
+summary: 一句话摘要，可选。
+draft: false
+---
+
+正文……
+```
+
+`date` 会被 coerce 成日期对象；`draft: true` 的不会出现在构建里。
+
+### 改站点信息
+
+`src/config.js` 里的 `SITE`（站名、域名、作者、邮箱、GitHub）和 `NAV`（导航）。
+
+## 部署
+
+仓库里已经有 `.github/workflows/deploy.yml`：push 到 `main` 后自动 install → build → 上传 → 发布到 Pages。
+
+首次部署需要做一次设置：
+
+1. **GitHub 仓库**：Settings → Pages → Build and deployment → Source 选 **GitHub Actions**（不是 “Deploy from a branch”）。
+2. **自定义域名**：同一个页面 Custom domain 填 `yuandian-ovo.ccwu.cc`，等检查通过后勾上 **Enforce HTTPS**。仓库里的 `public/CNAME` 会在每次构建时把这个域名再写回产物，两者保持一致即可。
+3. **DNS**：在 DNSHE 面板给 `yuandian-ovo.ccwu.cc` 加记录，二选一：
+   - 推荐：`CNAME` → `yuandian-ovo.github.io`（GitHub 换 IP 时自动跟随）
+   - 或 4 条 `A` 记录 → `185.199.108.153` / `185.199.109.153` / `185.199.110.153` / `185.199.111.153`
+
+如果用的是 `用户名.github.io` 这种用户站点仓库，产物会发布在根路径，`astro.config.mjs` 里的 `base` 保持 `'/'`。
+
+## 一些约定
+
+- **数据不出浏览器**：工具的计算全在前端。任何需要上传文件的工具都不接受——那不是这个站要做的事。
+- **不留痕迹**：不写 cookie，不接统计，不引第三方脚本。
+- **主题**：跟随系统，手动切换后存 `localStorage` 的 `yd-theme`，刷新前就会应用，不闪白。
+- **动效**：`prefers-reduced-motion: reduce` 时全部关掉；入场动画在 JS 不可用时有天然降级（`.reveal` 只在 `html.js` 下才隐藏）。
+
+## 许可
+
+代码随便用；文章归作者。

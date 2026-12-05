@@ -1,0 +1,61 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+
+export async function getStaticPaths() {
+  const notes = await getCollection('notes', ({ data }) => !data.draft);
+  return notes.map((note) => ({
+    params: { slug: note.id },
+    props: { note },
+  }));
+}
+
+const { note } = Astro.props;
+const { Content } = await render(note);
+
+const fmt = (d) =>
+  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+---
+
+<Base title={note.data.title} description={note.data.summary} path={`/notes/${note.id}/`}>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb">
+        <a href="/">首页</a><span>/</span><a href="/notes/">笔记</a>
+      </div>
+      <h1>{note.data.title}</h1>
+      <div class="note-meta">
+        <time datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
+        {note.data.tag && <span class="tag">{note.data.tag}</span>}
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 28px;">
+    <div class="wrap">
+      <article class="prose">
+        <Content />
+      </article>
+
+      <div style="margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line);">
+        <a class="section-more" href="/notes/">
+          <Icon name="arrowRight" size={14} /> 回到笔记列表
+        </a>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .note-meta {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 18px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: .06em;
+    color: var(--ink-4);
+  }
+</style>

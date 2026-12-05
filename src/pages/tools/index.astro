@@ -1,0 +1,178 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { TOOLS, READY, groupByCategory } from '../../tools/registry.js';
+import { CATEGORIES } from '../../config.js';
+
+const grouped = groupByCategory();
+const cats = CATEGORIES.filter((c) => grouped.has(c.key));
+const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).length]));
+---
+
+<Base
+  title="工具"
+  description={`${READY.length} 个在浏览器里本地运行的小工具，不上传、不登录、不埋点。`}
+  path="/tools/"
+>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb"><a href="/">首页</a><span>/</span>工具</div>
+      <h1>全部工具</h1>
+      <p class="lede">
+        {READY.length} 个已经能用的小工具，全部在浏览器里跑。<strong>不上传、不登录、不埋点</strong
+        >——关掉标签页，数据就没了，这是特性不是缺陷。
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 32px;">
+    <div class="wrap">
+      <div class="toolbar">
+        <div class="search-box">
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            id="tool-search"
+            placeholder="搜工具名、描述或标签…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索工具"
+          />
+          <kbd class="kbd" id="search-kbd">/</kbd>
+        </div>
+        <div class="chips" id="chips">
+          <button class="chip" data-cat="all" aria-pressed="true">全部 <b>{TOOLS.length}</b></button>
+          {cats.map((c) => (
+            <button class="chip" data-cat={c.key} aria-pressed="false">
+              {c.label} <b>{counts[c.key]}</b>
+            </button>
+          ))}
+        </div>
+        <p class="count-line" id="count-line">共 {READY.length} 个可用 · {TOOLS.length} 个在册</p>
+      </div>
+
+      <div class="tool-grid" id="tool-grid">
+        {TOOLS.map((t, i) => (
+          <a
+            class:list={['tool-card', 'reveal', !t.ready && 'is-soon']}
+            href={t.ready ? `/tools/${t.slug}/` : undefined}
+            data-cat={t.category}
+            data-ready={t.ready ? '1' : '0'}
+            data-search={(t.title + ' ' + t.en + ' ' + t.desc + ' ' + t.tags.join(' ')).toLowerCase()}
+          >
+            <div class="tool-top">
+              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
+              <span class="tool-no">
+                {t.ready ? `NO. ${String(i + 1).padStart(2, '0')}` : 'SOON'}
+              </span>
+            </div>
+            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <p class="tool-desc">{t.desc}</p>
+            <div class="tool-meta">
+              <div class="tool-tags">
+                {t.tags.map((tag) => <span class="tag">{tag}</span>)}
+              </div>
+              <span class="tool-go">
+                {t.ready ? '打开' : '筹备中'} <Icon name="arrowRight" size={13} />
+              </span>
+            </div>
+          </a>
+        ))}
+      </div>
+
+      <div class="empty" id="empty" hidden>
+        <b>没找到符合条件的工具</b>
+        换个关键词，或者点「全部」看看。
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .tool-card.is-soon {
+    color: var(--ink-3);
+  }
+  .tool-card.is-soon .tool-title,
+  .tool-card.is-soon .tool-desc {
+    color: var(--ink-3);
+  }
+  .tool-card.is-soon .tool-glyph {
+    color: var(--ink-4);
+    border-style: dashed;
+  }
+  .tool-card.is-soon:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--line);
+    cursor: default;
+  }
+  .tool-card.is-soon:hover::after {
+    opacity: 0;
+  }
+</style>
+
+<script>
+  const search = document.getElementById('tool-search');
+  const chips = document.getElementById('chips');
+  const grid = document.getElementById('tool-grid');
+  const empty = document.getElementById('empty');
+  const countLine = document.getElementById('count-line');
+  const cards = [...grid.querySelectorAll('.tool-card')];
+  const total = cards.length;
+  const readyTotal = cards.filter((c) => c.dataset.ready === '1').length;
+
+  let cat = 'all';
+  let q = '';
+
+  function apply() {
+    let shown = 0;
+    for (const card of cards) {
+      const okCat = cat === 'all' || card.dataset.cat === cat;
+      const okQ = !q || card.dataset.search.includes(q);
+      const ok = okCat && okQ;
+      card.hidden = !ok;
+      if (ok) shown++;
+    }
+    empty.hidden = shown > 0;
+    const chipText = cat === 'all' ? '' : (chips.querySelector(`[data-cat="${cat}"]`)?.textContent ?? '');
+    const catLabel = chipText.replace(/\d+/g, '').trim();
+    countLine.textContent = q
+      ? `筛选后 ${shown} 个 · 关键词「${q}」 / 共 ${total} 个`
+      : cat === 'all'
+        ? `共 ${readyTotal} 个可用 · ${total} 个在册`
+        : `${catLabel}类 ${shown} 个 / 共 ${total} 个`;
+  }
+
+  chips.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    cat = btn.dataset.cat;
+    chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+    apply();
+  });
+
+  let timer;
+  search.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      q = search.value.trim().toLowerCase();
+      apply();
+    }, 120);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      search.focus();
+    }
+    if (e.key === 'Escape' && document.activeElement === search) {
+      search.value = '';
+      q = '';
+      apply();
+      search.blur();
+    }
+  });
+
+  apply();
+</script>

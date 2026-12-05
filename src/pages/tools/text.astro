@@ -1,0 +1,181 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('text');
+---
+
+<ToolPage tool={tool} howto="<p>中英文分开统计：中文按字算，英文按单词算，这样字数更接近你实际读的量。</p><ul><li>「净字数」去掉了所有空白和标点。</li><li>阅读时间按中文 400 字/分钟、英文 220 词/分钟估算。</li><li>下面的表格是逐行统计，方便找出哪一段特别长。</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">正文</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="btn-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="input" placeholder="把文字贴进来…"></textarea>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">统计</span>
+        <span class="tt-label" id="mode"></span>
+      </div>
+      <table class="tt-table">
+        <tbody id="stats"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="btn-count" type="button">
+      <Icon name="text" size={13} /> 统计
+    </button>
+    <button class="tt-btn" id="btn-copy" type="button">
+      <Icon name="copy" size={13} /> 复制统计结果
+    </button>
+    <div class="tt-spacer"></div>
+    <span class="tt-note">中文字按字计，英文按词计</span>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+
+  <section class="tt-panel" id="lines-panel" hidden>
+    <div class="tt-head">
+      <span class="tt-label">逐行统计（最长的 10 行）</span>
+      <span class="tt-label" id="line-count"></span>
+    </div>
+    <table class="tt-table">
+      <thead>
+        <tr><th style="width: 60px;">行号</th><th style="width: 90px;">字数</th><th>内容</th></tr>
+      </thead>
+      <tbody id="line-body"></tbody>
+    </table>
+  </section>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $('input');
+  const stats = $('stats');
+  const status = $('status');
+  const linesPanel = $('lines-panel');
+  const lineBody = $('line-body');
+  const lineCount = $('line-count');
+  const mode = $('mode');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function count(text) {
+    const chars = [...text].length;
+    const charsNoSpace = [...text.replace(/\s/g, '')].length;
+    const cn = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
+    const enWords = (text.match(/[a-zA-Z]+(?:['-][a-zA-Z]+)*/g) || []).length;
+    const digits = (text.match(/\d/g) || []).length;
+    const punct = (text.match(/[，。！？、；：""''（）《》…—,.!?;:"'()\[\]{}<>@#$%^&*_+=~`|\\/-]/g) || []).length;
+    const lines = text ? text.split(/\r?\n/).length : 0;
+    const nonEmptyLines = text.split(/\r?\n/).filter((l) => l.trim()).length;
+    const paragraphs = text.split(/\n\s*\n/).filter((p) => p.trim()).length;
+    const sentences = (text.match(/[.。!！?？]+/g) || []).length;
+
+    // 阅读时间：中文 400 字/分钟，英文 220 词/分钟
+    const minutes = cn / 400 + enWords / 220;
+    const readTime =
+      minutes < 1 / 60 ? '< 1 秒' : minutes < 1 ? `${Math.round(minutes * 60)} 秒` : `${minutes.toFixed(1)} 分钟`;
+
+    return {
+      chars, charsNoSpace, cn, enWords, digits, punct, lines, nonEmptyLines, paragraphs, sentences, readTime,
+      net: cn + enWords,
+    };
+  }
+
+  function run() {
+    const text = input.value;
+    if (!text) {
+      stats.innerHTML = '';
+      linesPanel.hidden = true;
+      setStatus('', '等待输入');
+      return;
+    }
+    const c = count(text);
+    const rows = [
+      ['总字符数', c.chars],
+      ['净字符数（去空白）', c.charsNoSpace],
+      ['中文字数', c.cn],
+      ['英文单词数', c.enWords],
+      ['数字个数', c.digits],
+      ['标点符号数', c.punct],
+      ['行数', `${c.lines}（非空 ${c.nonEmptyLines}）`],
+      ['段落数', c.paragraphs],
+      ['句子数', c.sentences],
+      ['估算阅读时间', c.readTime],
+    ];
+    stats.innerHTML = rows
+      .map(
+        ([k, v]) =>
+          `<tr><td style="width:52%;font-family:var(--font-body);color:var(--ink-3);font-size:12.5px;">${k}</td><td style="font-size:14px;">${v}</td></tr>`
+      )
+      .join('');
+    mode.textContent = `约 ${c.net} 字`;
+    setStatus('ok', `统计完成 · ${c.net} 字 · ${c.readTime}`);
+
+    // 逐行
+    const lines = text.split(/\r?\n/).map((l, i) => ({ i: i + 1, s: l, n: [...l.trim()].length }));
+    const longest = [...lines].filter((l) => l.n > 0).sort((a, b) => b.n - a.n).slice(0, 10);
+    if (longest.length > 1) {
+      lineBody.innerHTML = longest
+        .map(
+          (l) =>
+            `<tr><td>${l.i}</td><td>${l.n}</td><td style="font-family:var(--font-body);color:var(--ink-2);">${escapeHtml(
+              l.s.trim().slice(0, 90)
+            )}${l.s.trim().length > 90 ? '…' : ''}</td></tr>`
+        )
+        .join('');
+      lineCount.textContent = `共 ${lines.length} 行`;
+      linesPanel.hidden = false;
+    } else {
+      linesPanel.hidden = true;
+    }
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  $('btn-count').addEventListener('click', run);
+
+  $('btn-clear').addEventListener('click', () => {
+    input.value = '';
+    stats.innerHTML = '';
+    linesPanel.hidden = true;
+    mode.textContent = '';
+    setStatus('', '等待输入');
+    input.focus();
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    const text = [...stats.querySelectorAll('tr')].map((tr) => [...tr.children].map((td) => td.textContent).join(': ')).join('\n');
+    if (!text) return setStatus('err', '还没有统计结果');
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('ok', '已复制统计结果');
+    } catch {
+      setStatus('err', '复制失败');
+    }
+  });
+
+  let t;
+  input.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(run, 250);
+  });
+
+  input.addEventListener('paste', () => setTimeout(run, 30));
+</script>

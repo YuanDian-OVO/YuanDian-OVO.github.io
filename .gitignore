@@ -1,0 +1,21 @@
+# 构建产物
+dist/
+.astro/
+node_modules/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+npm-debug.log*
+
+# headless 浏览器临时 profile / 截图
+tools/.edge-*/
+tools/shots/

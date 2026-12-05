@@ -1,0 +1,88 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { READY, TOTAL } from '../tools/registry.js';
+import { SITE } from '../config.js';
+---
+
+<Base title="关于" description="这个站是什么、为什么做成这样、怎么做的。" path="/about/">
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb"><a href="/">首页</a><span>/</span>关于</div>
+      <h1>关于这个站</h1>
+      <p class="lede">一个自己攒的工具箱。没有产品经理，没有增长指标，没有登录框。</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 32px;">
+    <div class="wrap">
+      <div class="prose">
+        <h2>为什么要有这个站</h2>
+        <p>
+          因为受不了了。搜一个「JSON 格式化」，第一页全是挂着广告、要注册、要装插件的网站；
+          想算个哈希，得先关掉三个弹窗。这些事本来在浏览器里几百毫秒就能算完。
+        </p>
+        <p>
+          所以就把自己常用的那些做成一个站。<strong>打开就能用，关掉就干净</strong>，
+          没有中间商。
+        </p>
+
+        <h2>里面有什么</h2>
+        <p>
+          现在有 {READY.length} 个能用的工具，另外 {TOTAL - READY.length} 个在图纸上，慢慢补。
+          大致分几类：
+        </p>
+        <ul>
+          <li><strong>文本</strong>：字数统计、去重、大小写、排序</li>
+          <li><strong>编码</strong>：Base64、URL、哈希、进制转换</li>
+          <li><strong>开发</strong>：JSON、正则、时间戳、颜色</li>
+          <li><strong>杂项</strong>：密码、UUID、单位换算</li>
+        </ul>
+        <p>
+          游戏区是后来的想法，算是个小角落——毕竟写代码写累了总得有点别的。
+          联机部分要单独的服务器，暂时放着。
+        </p>
+
+        <h2>怎么做出来的</h2>
+        <p>
+          用 <a href="https://astro.build" rel="noopener" target="_blank">Astro</a> 生成静态页面，
+          托管在 GitHub Pages。没有后端，没有数据库，没有构建期之外的服务端代码。
+          每个工具就是一个页面加一段原生 JavaScript——不引框架，因为一个格式化 JSON 的工具不值得下载 200KB。
+        </p>
+        <pre><code>src/
+├─ pages/          每个 .astro 就是一个页面
+│  ├─ index.astro  首页
+│  └─ tools/       工具页，一个 slug 一个文件
+├─ tools/registry.js   工具清单（改这个就能加工具）
+├─ content/notes/      笔记，Markdown
+└─ styles/global.css   全站样式</code></pre>
+
+        <h2>关于隐私</h2>
+        <p>
+          这个站没有统计脚本、没有 cookie、没有第三方请求。你输入的东西<strong>不会离开这台电脑</strong>——
+          因为压根没有能接收它的服务器。
+        </p>
+        <p>
+          唯一会发出去的网络请求，只有你主动点开的外链。
+        </p>
+
+        <h2>联系</h2>
+        <p>
+          有问题或者想要个什么工具，去 <a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
+          提 issue。或者直接自己 fork 一个改，反正代码都在那儿。
+        </p>
+
+        <hr />
+
+        <p style="color: var(--ink-3); font-size: 13.5px;">
+          {SITE.name} / {SITE.nameEn} · {SITE.domain} · 建于 {SITE.since}
+        </p>
+      </div>
+
+      <div style="margin-top: 40px; display: flex; gap: 10px; flex-wrap: wrap;">
+        <a class="btn" href="/tools/"><Icon name="tools" size={15} /> 去看看工具</a>
+        <a class="btn ghost" href="/notes/">笔记</a>
+      </div>
+    </div>
+  </section>
+</Base>

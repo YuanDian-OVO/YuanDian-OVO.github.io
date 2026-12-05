@@ -1,0 +1,197 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('hash');
+---
+
+<ToolPage tool={tool} howto="<p>用的是浏览器原生的 <code>crypto.subtle</code>，和你用 <code>sha256sum</code> 算出来的一样。</p><ul><li>文本按 UTF-8 编码后再计算，中文和 emoji 都对</li><li>也可以选文件，直接在本地读，大文件也不会传出去</li><li>SHA-1 已经不安全了，这里留着只是为了对齐老系统的校验值</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">输入文本</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-file" type="button">
+            <Icon name="upload" size={13} /> 选文件
+          </button>
+          <button class="tt-btn danger" id="btn-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="input" spellcheck="false" placeholder="要计算哈希的文本…"></textarea>
+      <input type="file" id="file" hidden />
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">结果</span>
+        <span class="tt-label" id="file-label"></span>
+      </div>
+      <table class="tt-table">
+        <tbody id="results">
+          <tr><td>SHA-1</td><td class="placeholder">—</td></tr>
+          <tr><td>SHA-256</td><td class="placeholder">—</td></tr>
+          <tr><td>SHA-384</td><td class="placeholder">—</td></tr>
+          <tr><td>SHA-512</td><td class="placeholder">—</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="btn-hash" type="button">
+      <Icon name="hash" size={13} /> 计算全部
+    </button>
+    <label class="tt-check">
+      <input type="checkbox" id="opt-upper" /> 大写输出
+    </label>
+    <label class="tt-check">
+      <input type="checkbox" id="opt-copy" checked /> 计算后自动复制 SHA-256
+    </label>
+    <div class="tt-spacer"></div>
+    <span class="tt-note" id="timing"></span>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $('input');
+  const results = $('results');
+  const status = $('status');
+  const upper = $('opt-upper');
+  const autoCopy = $('opt-copy');
+  const fileInput = $('file');
+  const fileLabel = $('file-label');
+  const timing = $('timing');
+
+  const ALGOS = ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'];
+  const enc = new TextEncoder();
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function toHex(buf) {
+    const bytes = new Uint8Array(buf);
+    let out = '';
+    for (const b of bytes) out += b.toString(16).padStart(2, '0');
+    return upper.checked ? out.toUpperCase() : out;
+  }
+
+  async function digest(data, algo) {
+    return toHex(await crypto.subtle.digest(algo, data));
+  }
+
+  async function run() {
+    const data = input.value;
+    if (!data) {
+      setStatus('err', '先输入点什么');
+      return;
+    }
+    setStatus('', '计算中…');
+    const t0 = performance.now();
+    try {
+      const bytes = enc.encode(data);
+      const out = [];
+      for (const algo of ALGOS) {
+        out.push([algo, await digest(bytes, algo)]);
+      }
+      results.innerHTML = out
+        .map(
+          ([algo, hex]) =>
+            `<tr><td style="width:34%;">${algo}</td><td><code class="hash-val" title="${hex}">${hex}</code></td></tr>`
+        )
+        .join('');
+      timing.textContent = `${(performance.now() - t0).toFixed(1)} ms · ${bytes.length} bytes`;
+      setStatus('ok', `计算完成（${data.length} 字符 / ${bytes.length} 字节）`);
+      if (autoCopy.checked) {
+        const sha256 = out.find(([a]) => a === 'SHA-256')?.[1];
+        if (sha256) {
+          try {
+            await navigator.clipboard.writeText(sha256);
+            setStatus('ok', '计算完成，SHA-256 已复制');
+          } catch {}
+        }
+      }
+    } catch (e) {
+      setStatus('err', '计算失败：' + e.message);
+    }
+  }
+
+  $('btn-hash').addEventListener('click', run);
+  $('opt-upper').addEventListener('change', () => {
+    if (input.value) run();
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    input.value = '';
+    fileLabel.textContent = '';
+    timing.textContent = '';
+    results.innerHTML = ALGOS.map((a) => `<tr><td>${a}</td><td class="placeholder">—</td></tr>`).join('');
+    setStatus('', '等待输入');
+  });
+
+  $('btn-file').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    fileLabel.textContent = `${file.name} · ${formatSize(file.size)}`;
+    setStatus('', '读取文件中…');
+    const t0 = performance.now();
+    try {
+      const buf = await file.arrayBuffer();
+      const out = [];
+      for (const algo of ALGOS) out.push([algo, await digest(buf, algo)]);
+      results.innerHTML = out
+        .map(
+          ([algo, hex]) =>
+            `<tr><td style="width:34%;">${algo}</td><td><code class="hash-val" title="${hex}">${hex}</code></td></tr>`
+        )
+        .join('');
+      timing.textContent = `${(performance.now() - t0).toFixed(0)} ms`;
+      setStatus('ok', `已计算 ${file.name}（${formatSize(file.size)}）`);
+    } catch (e) {
+      setStatus('err', '读取失败：' + e.message);
+    }
+    fileInput.value = '';
+  });
+
+  function formatSize(n) {
+    const units = ['B', 'KB', 'MB', 'GB'];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) {
+      n /= 1024;
+      i++;
+    }
+    return `${n.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+  }
+
+  // 点结果行复制该行
+  results.addEventListener('click', async (e) => {
+    const td = e.target.closest('td');
+    if (!td || !td.querySelector('code')) return;
+    const text = td.textContent.trim();
+    if (text === '—') return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('ok', `已复制 ${text.slice(0, 12)}…`);
+    } catch {}
+  });
+</script>
+
+<style>
+  .hash-val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    word-break: break-all;
+    cursor: pointer;
+  }
+  td.placeholder {
+    color: var(--ink-4);
+  }
+</style>

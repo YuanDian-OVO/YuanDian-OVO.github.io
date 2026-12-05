@@ -1,0 +1,195 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('timestamp');
+---
+
+<ToolPage tool={tool} howto="<p>输入框认三种东西：纯数字（10 位按秒、13 位按毫秒）、日期字符串、或者直接点「现在」。</p><ul><li>10 位数字 → 秒级时间戳</li><li>13 位数字 → 毫秒级时间戳</li><li>其它 → 当日期字符串解析，例如 <code>2025-12-05 21:00:00</code></li></ul><p>下面同时给出本地时区和 UTC 两种写法，省得换算。</p>">
+  <div class="tt-form-grid">
+    <div class="tt-field">
+      <label for="ts-input">时间戳 / 日期</label>
+      <input class="tt-input" id="ts-input" type="text" placeholder="1733400000 或 2025-12-05 21:00:00" spellcheck="false" />
+    </div>
+    <div class="tt-field">
+      <label for="tz">时区</label>
+      <select class="tt-select" id="tz"></select>
+    </div>
+    <div class="tt-field">
+      <span class="tt-label">&nbsp;</span>
+      <div class="tt-row">
+        <button class="tt-btn primary" id="btn-convert" type="button">
+          <Icon name="swap" size={13} /> 转换
+        </button>
+        <button class="tt-btn" id="btn-now" type="button">
+          <Icon name="refresh" size={13} /> 现在
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+
+  <section class="tt-panel">
+    <div class="tt-head">
+      <span class="tt-label">结果</span>
+      <div class="tt-head-actions">
+        <button class="tt-btn" id="btn-copy" type="button">
+          <Icon name="copy" size={13} /> 复制全部
+        </button>
+      </div>
+    </div>
+    <table class="tt-table">
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $('ts-input');
+  const status = $('status');
+  const rows = $('rows');
+  const tzSel = $('tz');
+
+  // 时区选择：本地 + UTC + 几个常用
+  const ZONES = [
+    { id: 'local', label: '本地时区' },
+    { id: 'UTC', label: 'UTC' },
+    { id: 'Asia/Shanghai', label: 'Asia/Shanghai (UTC+8)' },
+    { id: 'Asia/Tokyo', label: 'Asia/Tokyo (UTC+9)' },
+    { id: 'Europe/London', label: 'Europe/London' },
+    { id: 'America/New_York', label: 'America/New_York' },
+  ];
+  tzSel.innerHTML = ZONES.map((z) => `<option value="${z.id}">${z.label}</option>`).join('');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+
+  function fmtIn(date, zone) {
+    if (zone === 'local') {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+        `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false,
+    }).formatToParts(date);
+    const get = (t) => parts.find((p) => p.type === t)?.value ?? '';
+    return `${get('year')}-${get('month')}-${get('day')} ${get('hour')}:${get('minute')}:${get('second')}`;
+  }
+
+  function parseInput(raw) {
+    const s = raw.trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) {
+      const n = Number(s);
+      // 10 位以内按秒，13 位按毫秒
+      return s.length >= 13 ? new Date(n) : new Date(n * 1000);
+    }
+    // 把 "2025-12-05 21:00:00" 这种带空格的写法规范化
+    const norm = s.replace(' ', 'T');
+    const d = new Date(norm);
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function render(date) {
+    if (!date || isNaN(date.getTime())) {
+      setStatus('err', '认不出来，试试 10/13 位数字或 2025-12-05 21:00:00');
+      rows.innerHTML = '';
+      return;
+    }
+    const zone = tzSel.value;
+    const sec = Math.floor(date.getTime() / 1000);
+    const ms = date.getTime();
+    const data = [
+      ['秒级时间戳', String(sec)],
+      ['毫秒时间戳', String(ms)],
+      ['ISO 8601', date.toISOString()],
+      [`${zone} 时间`, fmtIn(date, zone)],
+      ['UTC 时间', fmtIn(date, 'UTC')],
+      ['本地时间', fmtIn(date, 'local')],
+      ['星期', ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][date.getDay()]],
+      ['相对现在', relative(date)],
+    ];
+    rows.innerHTML = data
+      .map(([k, v]) => `<tr><td class="tt-key">${k}</td><td>${v}</td></tr>`)
+      .join('');
+    setStatus('ok', '转换完成');
+  }
+
+  function relative(date) {
+    const diff = date.getTime() - Date.now();
+    const abs = Math.abs(diff);
+    const units = [
+      [365 * 86400e3, '年'],
+      [30 * 86400e3, '个月'],
+      [86400e3, '天'],
+      [3600e3, '小时'],
+      [60e3, '分钟'],
+      [1e3, '秒'],
+    ];
+    for (const [msPer, label] of units) {
+      if (abs >= msPer) {
+        const n = Math.round(abs / msPer);
+        return diff > 0 ? `${n} ${label}后` : `${n} ${label}前`;
+      }
+    }
+    return '就是现在';
+  }
+
+  function convert() {
+    const d = parseInput(input.value);
+    if (!d) {
+      setStatus('err', input.value.trim() ? '认不出来，试试 10/13 位数字或 2025-12-05 21:00:00' : '先输入点什么');
+      return;
+    }
+    render(d);
+  }
+
+  $('btn-convert').addEventListener('click', convert);
+  $('btn-now').addEventListener('click', () => {
+    input.value = String(Math.floor(Date.now() / 1000));
+    render(new Date());
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') convert();
+  });
+  tzSel.addEventListener('change', () => {
+    const d = parseInput(input.value);
+    if (d) render(d);
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    const text = [...rows.querySelectorAll('tr')]
+      .map((tr) => [...tr.children].map((td) => td.textContent).join(': '))
+      .join('\n');
+    if (!text) return setStatus('err', '还没有结果');
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('ok', '已复制全部结果');
+    } catch {
+      setStatus('err', '复制失败');
+    }
+  });
+
+  // 首屏直接放当前时间
+  input.value = String(Math.floor(Date.now() / 1000));
+  render(new Date());
+</script>
+
+<style>
+  .tt-table td.tt-key {
+    width: 34%;
+    font-family: var(--font-body);
+    color: var(--ink-3);
+    font-size: 12.5px;
+  }
+</style>

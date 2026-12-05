@@ -1,0 +1,128 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('uuid');
+---
+
+<ToolPage tool={tool} howto="<p>生成的是标准 v4 UUID，随机源是 <code>crypto.getRandomValues</code>。</p><ul><li>一次最多生成 500 个，再多页面会有点卡。</li><li>「去横线」就是把 36 位变成 32 位，很多数据库用这个格式。</li><li>点任意一行可以单独复制。</li></ul>">
+  <div class="tt-form-grid">
+    <div class="tt-field">
+      <label for="count">数量</label>
+      <input class="tt-input" id="count" type="number" min="1" max="500" value="10" />
+    </div>
+    <div class="tt-field">
+      <span class="tt-label">&nbsp;</span>
+      <div class="tt-row">
+        <label class="tt-check"><input type="checkbox" id="opt-upper" /> 大写</label>
+        <label class="tt-check"><input type="checkbox" id="opt-nodash" /> 去横线</label>
+        <label class="tt-check"><input type="checkbox" id="opt-brace" /> 加花括号</label>
+      </div>
+    </div>
+    <div class="tt-field">
+      <span class="tt-label">&nbsp;</span>
+      <div class="tt-row">
+        <button class="tt-btn primary" id="btn-gen" type="button">
+          <Icon name="refresh" size={13} /> 生成
+        </button>
+        <button class="tt-btn" id="btn-copy" type="button">
+          <Icon name="copy" size={13} /> 复制全部
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>准备就绪</p>
+
+  <section class="tt-panel">
+    <div class="tt-head">
+      <span class="tt-label">结果</span>
+      <span class="tt-label" id="stat"></span>
+    </div>
+    <div class="uuid-list" id="list"></div>
+  </section>
+</ToolPage>
+
+<style>
+  .uuid-list { display: grid; padding: 6px 0; }
+  .uuid-row {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: background-color .16s var(--ease), color .16s var(--ease);
+    word-break: break-all;
+  }
+  .uuid-row:last-child { border-bottom: 0; }
+  .uuid-row:hover { background: var(--paper-2); color: var(--accent); }
+</style>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const countEl = $('count');
+  const list = $('list');
+  const status = $('status');
+  const stat = $('stat');
+  const optUpper = $('opt-upper');
+  const optNoDash = $('opt-nodash');
+  const optBrace = $('opt-brace');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function uuid() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+
+  function format(u) {
+    let s = u;
+    if (optNoDash.checked) s = s.replace(/-/g, '');
+    if (optUpper.checked) s = s.toUpperCase();
+    if (optBrace.checked) s = `{${s}}`;
+    return s;
+  }
+
+  function render() {
+    const n = Math.max(1, Math.min(500, Number(countEl.value) || 1));
+    countEl.value = n;
+    const items = Array.from({ length: n }, () => format(uuid()));
+    list.innerHTML = items.map((u) => `<div class="uuid-row">${u}</div>`).join('');
+    stat.textContent = `${n} 个 · ${optNoDash.checked ? 32 : 36} 位`;
+    setStatus('ok', `已生成 ${n} 个 v4 UUID`);
+  }
+
+  $('btn-gen').addEventListener('click', render);
+
+  list.addEventListener('click', async (e) => {
+    const row = e.target.closest('.uuid-row');
+    if (!row) return;
+    try {
+      await navigator.clipboard.writeText(row.textContent);
+      setStatus('ok', `已复制 ${row.textContent.slice(0, 8)}…`);
+    } catch {
+      setStatus('err', '复制失败');
+    }
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    const text = [...list.querySelectorAll('.uuid-row')].map((r) => r.textContent).join('\n');
+    if (!text) return setStatus('err', '还没有结果');
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('ok', '已复制全部');
+    } catch {
+      setStatus('err', '复制失败');
+    }
+  });
+
+  render();
+</script>

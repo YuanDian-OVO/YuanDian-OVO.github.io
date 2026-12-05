@@ -1,0 +1,214 @@
+---
+import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
+import { FEATURED, READY, TOTAL } from '../tools/registry.js';
+import { SITE } from '../config.js';
+
+const featured = FEATURED.slice(0, 3);
+const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
+---
+
+<Base title="" description={SITE.description} path="/">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">{SITE.nameEn} — {SITE.tagline}</p>
+        <h1>
+          一堆自己用得上的<br />
+          <span class="hl">小工具</span>。
+        </h1>
+        <p class="hero-desc">
+          全部在浏览器里跑，<strong>不上传、不登录、不埋点</strong>。关掉标签页，数据就没了——
+          这是特性，不是缺陷。现在有 {READY.length} 个能用的，还有 {TOTAL - READY.length} 个在图纸上。
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href="/tools/">
+            <Icon name="tools" size={15} /> 浏览全部工具
+          </a>
+          <a class="btn ghost" href="/about/">这站是干嘛的</a>
+        </div>
+      </div>
+
+      <aside class="hero-side">
+        <div class="stat-list">
+          <div class="stat">
+            <span class="stat-num" data-count={READY.length}>0</span>
+            <span class="stat-label">个工具可用</span>
+          </div>
+          <div class="stat">
+            <span class="stat-num" data-count="0">0</span>
+            <span class="stat-label">个请求发往服务器</span>
+          </div>
+          <div class="stat">
+            <span class="stat-num" data-count="100">0</span>
+            <span class="stat-label">% 在本地算完</span>
+          </div>
+        </div>
+        <p class="stat-note">
+          没有后端，没有数据库，没有账号。整个站就是几个 HTML 文件和一堆 <code>.js</code>，
+          扔在 GitHub Pages 上。
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title"><span class="idx">01</span>常打开的</h2>
+          <p class="section-desc">这几个我自己每天都在用，所以先做。</p>
+        </div>
+        <a class="section-more" href="/tools/">全部工具 <Icon name="arrowRight" size={14} /></a>
+      </div>
+
+      <div class="tool-grid">
+        {featured.map((t, i) => (
+          <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
+            <div class="tool-top">
+              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
+              <span class="tool-no">NO. {String(i + 1).padStart(2, '0')}</span>
+            </div>
+            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <p class="tool-desc">{t.desc}</p>
+            <div class="tool-meta">
+              <div class="tool-tags">{t.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+              <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title"><span class="idx">02</span>顺手做的</h2>
+          <p class="section-desc">不常用，但用到的时候找不到会很烦。</p>
+        </div>
+      </div>
+
+      <div class="tool-grid">
+        {others.map((t) => (
+          <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
+            <div class="tool-top">
+              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
+              <span class="tool-no">TOOL</span>
+            </div>
+            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <p class="tool-desc">{t.desc}</p>
+            <div class="tool-meta">
+              <div class="tool-tags">{t.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
+              <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
+            </div>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title"><span class="idx">03</span>三条原则</h2>
+          <p class="section-desc">愿意用别人做的工具，就得接受别人的规矩。自己做的可以自己定。</p>
+        </div>
+      </div>
+
+      <div class="principles">
+        <div class="principle reveal">
+          <span class="principle-no">I</span>
+          <h3>数据不出浏览器</h3>
+          <p>能在这台机器上算完的，就绝不发出去。哈希、编解码、格式转换都是纯本地计算。</p>
+        </div>
+        <div class="principle reveal">
+          <span class="principle-no">II</span>
+          <h3>不留痕迹</h3>
+          <p>不用登录，不写 cookie，不接统计脚本。刷新即清空，你输入什么只有你看得见。</p>
+        </div>
+        <div class="principle reveal">
+          <span class="principle-no">III</span>
+          <h3>能用就行</h3>
+          <p>界面朴素一点没关系，关键是一次点开就能用。不追求功能大全，只求那几件常用的事不别扭。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .principles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .principle {
+    background: var(--paper);
+    padding: 30px 26px 32px;
+  }
+  .principle-no {
+    font-family: var(--font-display);
+    font-size: 13px;
+    letter-spacing: .2em;
+    color: var(--accent);
+  }
+  .principle h3 {
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: .03em;
+    margin-top: 14px;
+  }
+  .principle p {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--ink-3);
+  }
+  @media (max-width: 860px) {
+    .principles { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<script>
+  // 统计数字滚动
+  const nodes = document.querySelectorAll('[data-count]');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce && nodes.length) {
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const el = entry.target;
+          io.unobserve(el);
+          const target = Number(el.dataset.count) || 0;
+          if (target === 0) {
+            el.textContent = '0';
+            return;
+          }
+          const dur = 900;
+          const t0 = performance.now();
+          const step = (now) => {
+            const p = Math.min(1, (now - t0) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = String(Math.round(target * eased));
+            if (p < 1) requestAnimationFrame(step);
+            else el.textContent = String(target);
+          };
+          requestAnimationFrame(step);
+        });
+      },
+      { threshold: 0.4 }
+    );
+    nodes.forEach((n) => io.observe(n));
+  } else {
+    nodes.forEach((n) => (n.textContent = n.dataset.count));
+  }
+</script>

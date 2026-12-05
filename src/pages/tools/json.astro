@@ -1,0 +1,238 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('json');
+---
+
+<ToolPage tool={tool} howto="<p>输入框里粘贴 JSON，右边直接出结果。三个按钮分别对应格式化、压缩和校验。</p><ul><li>解析用的是浏览器原生的 <code>JSON.parse</code>，和你在 Node 里跑的结果完全一致。</li><li>出错时会定位到具体位置：报错信息里的 <code>position</code> 会换算成行号和列号，省得自己数。</li><li>支持 JSON5 的部分写法不做处理——这个工具只认标准 JSON。</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">输入</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-sample" type="button">示例</button>
+          <button class="tt-btn danger" id="btn-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea
+        class="tt-ta tall"
+        id="input"
+        spellcheck="false"
+        placeholder={'{"hello": "world", "list": [1, 2, 3]}'}
+      ></textarea>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">输出</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+          <button class="tt-btn" id="btn-download" type="button">
+            <Icon name="download" size={13} /> 下载
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="output" readonly spellcheck="false" placeholder="结果会出现在这里"></textarea>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="btn-format" type="button">
+      <Icon name="code" size={13} /> 格式化
+    </button>
+    <button class="tt-btn" id="btn-compact" type="button">压缩</button>
+    <button class="tt-btn" id="btn-validate" type="button">
+      <Icon name="check" size={13} /> 校验
+    </button>
+    <div class="tt-spacer"></div>
+    <label class="tt-check">
+      <input type="checkbox" id="opt-sort" /> 键名按字母排序
+    </label>
+    <select class="tt-select" id="opt-indent" style="width: auto; padding: 6px 10px;">
+      <option value="2">缩进 2 空格</option>
+      <option value="4">缩进 4 空格</option>
+      <option value="tab">缩进 Tab</option>
+    </select>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $('input');
+  const output = $('output');
+  const status = $('status');
+  const indentSel = $('opt-indent');
+  const sortCheck = $('opt-sort');
+
+  const SAMPLE = {
+    site: '原点',
+    stacks: ['Astro', 'Vanilla JS'],
+    meta: { since: 2025, static: true, backend: null },
+  };
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function getIndent() {
+    const v = indentSel.value;
+    return v === 'tab' ? '\t' : Number(v);
+  }
+
+  /** 把 JSON.parse 报错里的位置换成行列（V8 新版不带 position，得自己算） */
+  function locate(text, err) {
+    let pos = -1;
+    const m = /position\s+(\d+)/i.exec(err.message);
+    if (m) {
+      pos = Math.min(Number(m[1]), text.length);
+    } else {
+      // 新版 V8: "Unexpected token '}', "..." is not valid JSON" —— 用片段去定位
+      const q = /"([\s\S]{0,40}?)"\s+is not valid JSON/.exec(err.message);
+      if (q && q[1]) {
+        const idx = text.indexOf(q[1]);
+        if (idx >= 0) {
+          const tokenMatch = /Unexpected token '([^']*)'/.exec(err.message);
+          pos = idx + q[1].length;
+          if (tokenMatch) {
+            const t = text.indexOf(tokenMatch[1], Math.max(0, idx));
+            if (t >= 0) pos = t;
+          }
+        }
+      }
+    }
+    if (pos < 0 || !isFinite(pos)) return '';
+    const before = text.slice(0, pos);
+    const line = before.split('\n').length;
+    const col = pos - before.lastIndexOf('\n');
+    return `（第 ${line} 行，第 ${col} 列）`;
+  }
+
+  function sortDeep(v) {
+    if (Array.isArray(v)) return v.map(sortDeep);
+    if (v && typeof v === 'object') {
+      return Object.keys(v)
+        .sort()
+        .reduce((acc, k) => {
+          acc[k] = sortDeep(v[k]);
+          return acc;
+        }, {});
+    }
+    return v;
+  }
+
+  function parse() {
+    const raw = input.value.trim();
+    if (!raw) {
+      setStatus('', '等待输入');
+      return undefined;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      setStatus('err', '解析失败' + locate(raw, e) + '：' + e.message);
+      return undefined;
+    }
+  }
+
+  function run(mode) {
+    const raw = input.value.trim();
+    if (!raw) {
+      output.value = '';
+      setStatus('', '等待输入');
+      return;
+    }
+    const data = parse();
+    if (data === undefined) return;
+    const payload = sortCheck.checked ? sortDeep(data) : data;
+
+    if (mode === 'compact') {
+      output.value = JSON.stringify(payload);
+      setStatus('ok', `压缩完成 · ${output.value.length} 字符`);
+    } else {
+      try {
+        output.value = JSON.stringify(payload, null, getIndent());
+      } catch (e) {
+        setStatus('err', '序列化失败：' + e.message);
+        return;
+      }
+      const lines = output.value.split('\n').length;
+      setStatus('ok', `格式化完成 · ${lines} 行 · ${output.value.length} 字符`);
+    }
+  }
+
+  $('btn-format').addEventListener('click', () => run('format'));
+  $('btn-compact').addEventListener('click', () => run('compact'));
+
+  $('btn-validate').addEventListener('click', () => {
+    const raw = input.value.trim();
+    if (!raw) return setStatus('', '等待输入');
+    try {
+      JSON.parse(raw);
+      setStatus('ok', '合法 JSON');
+    } catch (e) {
+      setStatus('err', '不合法' + locate(raw, e) + '：' + e.message);
+    }
+  });
+
+  $('btn-sample').addEventListener('click', () => {
+    input.value = JSON.stringify(SAMPLE);
+    run('format');
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    input.value = '';
+    output.value = '';
+    setStatus('', '等待输入');
+    input.focus();
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    if (!output.value) return setStatus('err', '没有可复制的内容');
+    try {
+      await navigator.clipboard.writeText(output.value);
+      setStatus('ok', '已复制到剪贴板');
+    } catch {
+      output.select();
+      document.execCommand('copy');
+      setStatus('ok', '已复制');
+    }
+  });
+
+  $('btn-download').addEventListener('click', () => {
+    if (!output.value) return setStatus('err', '没有可下载的内容');
+    const blob = new Blob([output.value], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'data.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setStatus('ok', '已下载 data.json');
+  });
+
+  // 快捷键
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      run('format');
+    }
+  });
+
+  // 拖文件进来
+  input.addEventListener('dragover', (e) => e.preventDefault());
+  input.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    input.value = await file.text();
+    run('format');
+  });
+</script>

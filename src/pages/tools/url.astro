@@ -1,0 +1,163 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('url');
+---
+
+<ToolPage tool={tool} howto="<p>编码用 <code>encodeURIComponent</code>，会把 <code>/ ? # &amp; =</code> 这类分隔符也一并转义，适合放在查询参数里。</p><ul><li>如果你要处理整条 URL（保留 <code>://</code> 和路径斜杠），用第二行的整条编码。</li><li>拆解参数会把 <code>?a=1&amp;b=2</code> 变成一个表格，重复的键会分行显示。</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">原文</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="btn-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="plain" spellcheck="false" placeholder="https://example.com/搜索?q=你好 世界"></textarea>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">编码结果</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="encoded" spellcheck="false" placeholder="编码后的字符串…"></textarea>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="btn-enc" type="button">
+      <Icon name="arrowRight" size={13} /> 编码（参数）
+    </button>
+    <button class="tt-btn" id="btn-dec" type="button">解码</button>
+    <span style="width: 1px; height: 20px; background: var(--line-2);"></span>
+    <button class="tt-btn" id="btn-enc-all" type="button">编码（整条 URL）</button>
+    <button class="tt-btn" id="btn-dec-all" type="button">解码（整条 URL）</button>
+    <div class="tt-spacer"></div>
+    <button class="tt-btn" id="btn-parse" type="button">
+      <Icon name="layers" size={13} /> 拆解参数
+    </button>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+
+  <section class="tt-panel" id="params-panel" hidden>
+    <div class="tt-head">
+      <span class="tt-label">查询参数</span>
+      <span class="tt-label" id="param-count"></span>
+    </div>
+    <table class="tt-table">
+      <thead>
+        <tr><th style="width: 40%;">键</th><th>值</th></tr>
+      </thead>
+      <tbody id="param-body"></tbody>
+    </table>
+  </section>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const plain = $('plain');
+  const encoded = $('encoded');
+  const status = $('status');
+  const panel = $('params-panel');
+  const body = $('param-body');
+  const count = $('param-count');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function encParam() {
+    if (!plain.value) return setStatus('', '原文是空的');
+    encoded.value = encodeURIComponent(plain.value);
+    setStatus('ok', `编码完成 · ${encoded.value.length} 字符`);
+  }
+
+  function encAll() {
+    if (!plain.value) return setStatus('', '原文是空的');
+    encoded.value = encodeURI(plain.value);
+    setStatus('ok', `整条编码完成 · ${encoded.value.length} 字符`);
+  }
+
+  function decParam(whole = false) {
+    const src = (encoded.value || plain.value).trim();
+    if (!src) return setStatus('', '没有可解码的内容');
+    try {
+      const out = whole ? decodeURI(src) : decodeURIComponent(src);
+      if (encoded.value.trim()) plain.value = out;
+      else encoded.value = out;
+      setStatus('ok', `解码完成 · ${out.length} 字符`);
+    } catch (e) {
+      setStatus('err', '解码失败：' + e.message + '（可能有多余的 % 或不是合法转义）');
+    }
+  }
+
+  function parseParams() {
+    const src = (encoded.value || plain.value).trim();
+    if (!src) return setStatus('', '没有可拆解的内容');
+    let qs = '';
+    try {
+      qs = new URL(src, location.origin).search.replace(/^\?/, '');
+    } catch {
+      const i = src.indexOf('?');
+      qs = i >= 0 ? src.slice(i + 1) : src;
+    }
+    if (!qs) {
+      panel.hidden = true;
+      setStatus('err', '没找到查询参数（没有 ? 后面的内容）');
+      return;
+    }
+    const rows = [];
+    for (const [k, v] of new URLSearchParams(qs)) {
+      rows.push(
+        `<tr><td>${escapeHtml(k) || '<span style="opacity:.5">（空）</span>'}</td><td>${escapeHtml(v) || '<span style="opacity:.5">（空）</span>'}</td></tr>`
+      );
+    }
+    body.innerHTML = rows.join('');
+    count.textContent = `${rows.length} 项`;
+    panel.hidden = false;
+    setStatus('ok', `拆出 ${rows.length} 个参数`);
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  $('btn-enc').addEventListener('click', encParam);
+  $('btn-enc-all').addEventListener('click', encAll);
+  $('btn-dec').addEventListener('click', () => decParam(false));
+  $('btn-dec-all').addEventListener('click', () => decParam(true));
+  $('btn-parse').addEventListener('click', parseParams);
+
+  $('btn-clear').addEventListener('click', () => {
+    plain.value = '';
+    encoded.value = '';
+    panel.hidden = true;
+    setStatus('', '等待输入');
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    if (!encoded.value) return setStatus('err', '没有可复制的内容');
+    try {
+      await navigator.clipboard.writeText(encoded.value);
+      setStatus('ok', '已复制');
+    } catch {
+      setStatus('err', '复制失败，请手动选中');
+    }
+  });
+
+  plain.addEventListener('input', () => {
+    if (!plain.value) return;
+    encoded.value = encodeURIComponent(plain.value);
+  });
+</script>

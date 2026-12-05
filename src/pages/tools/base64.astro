@@ -1,0 +1,163 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('base64');
+---
+
+<ToolPage tool={tool} howto="<p>中文和 emoji 都能正确编解码，因为走的是 UTF-8 而不是 <code>btoa</code> 的 Latin-1。</p><ul><li>编码：文本 → Base64 字符串</li><li>解码：Base64 → 文本；自动忽略换行和空格</li><li>支持粘贴 <code>data:image/png;base64,...</code> 这种带前缀的串，会自动剥掉</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">原文</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="btn-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="plain" spellcheck="false" placeholder="要编码的文字…"></textarea>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">Base64</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="b64" spellcheck="false" placeholder="Base64 字符串…"></textarea>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="btn-encode" type="button">
+      <Icon name="arrowRight" size={13} /> 编码
+    </button>
+    <button class="tt-btn" id="btn-decode" type="button">
+      <Icon name="swap" size={13} /> 解码
+    </button>
+    <button class="tt-btn" id="btn-swap" type="button">上下互换</button>
+    <div class="tt-spacer"></div>
+    <label class="tt-check">
+      <input type="checkbox" id="opt-url" /> URL 安全（+/ → -_）
+    </label>
+  </div>
+
+  <p class="tt-status" id="status"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const plain = $('plain');
+  const b64 = $('b64');
+  const status = $('status');
+  const urlSafe = $('opt-url');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  function toB64(str) {
+    const bytes = enc.encode(str);
+    let bin = '';
+    const CHUNK = 0x8000;
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+    }
+    let out = btoa(bin);
+    if (urlSafe.checked) out = out.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    return out;
+  }
+
+  function fromB64(str) {
+    let s = str.trim().replace(/^data:[^;]+;base64,/, '');
+    s = s.replace(/\s+/g, '');
+    if (urlSafe.checked || /[-_]/.test(s)) {
+      s = s.replace(/-/g, '+').replace(/_/g, '/');
+    }
+    while (s.length % 4) s += '=';
+    const bin = atob(s);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return dec.decode(bytes);
+  }
+
+  $('btn-encode').addEventListener('click', () => {
+    if (!plain.value) return setStatus('', '原文是空的');
+    try {
+      b64.value = toB64(plain.value);
+      setStatus('ok', `编码完成 · ${b64.value.length} 字符`);
+    } catch (e) {
+      setStatus('err', '编码失败：' + e.message);
+    }
+  });
+
+  $('btn-decode').addEventListener('click', () => {
+    if (!b64.value.trim()) return setStatus('', 'Base64 是空的');
+    try {
+      plain.value = fromB64(b64.value);
+      setStatus('ok', `解码完成 · ${plain.value.length} 字符`);
+    } catch (e) {
+      setStatus('err', '不是合法的 Base64：' + e.message);
+    }
+  });
+
+  $('btn-swap').addEventListener('click', () => {
+    const t = plain.value;
+    plain.value = b64.value;
+    b64.value = t;
+    setStatus('', '已互换');
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    plain.value = '';
+    b64.value = '';
+    setStatus('', '等待输入');
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    if (!b64.value) return setStatus('err', '没有可复制的内容');
+    try {
+      await navigator.clipboard.writeText(b64.value);
+      setStatus('ok', '已复制');
+    } catch {
+      setStatus('err', '复制失败，请手动选中');
+    }
+  });
+
+  // 实时联动：改哪边就更新另一边
+  let t;
+  plain.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (!plain.value) return;
+      try {
+        b64.value = toB64(plain.value);
+        setStatus('ok', `实时编码 · ${b64.value.length} 字符`);
+      } catch {
+        setStatus('err', '编码失败');
+      }
+    }, 180);
+  });
+
+  b64.addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      if (!b64.value.trim()) return;
+      try {
+        plain.value = fromB64(b64.value);
+        setStatus('ok', `实时解码 · ${plain.value.length} 字符`);
+      } catch {
+        setStatus('err', 'Base64 不合法');
+      }
+    }, 180);
+  });
+</script>

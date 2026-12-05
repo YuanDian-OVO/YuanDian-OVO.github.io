@@ -1,0 +1,43 @@
+---
+/**
+ * 工具页公共外壳：标题、说明、正文插槽、用法说明
+ * 每个工具页只要 import 这个 + 写自己的 <slot>
+ */
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+
+const { tool, howto } = Astro.props;
+---
+<Base title={tool.title} description={tool.desc} path={`/tools/${tool.slug}/`}>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb">
+        <a href="/">首页</a><span>/</span>
+        <a href="/tools/">工具</a><span>/</span>
+        {tool.title}
+      </div>
+      <h1>{tool.title}</h1>
+      <p class="lede">{tool.desc}</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 28px;">
+    <div class="wrap">
+      <div class="tt">
+        <slot />
+      </div>
+
+      {howto && (
+        <div class="prose-tool">
+          <h2>说明</h2>
+          <div set:html={howto} />
+          <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <a class="tt-btn" href="/tools/">
+              <Icon name="arrowRight" size={13} /> 返回全部工具
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Base>
