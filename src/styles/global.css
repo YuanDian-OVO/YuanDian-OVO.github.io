@@ -925,6 +925,40 @@ main { flex: 1; }
 .prose hr { border: 0; border-top: 1px solid var(--line); margin-block: 2.4em; }
 .prose img { border-radius: var(--radius); border: 1px solid var(--line); }
 
+/* 表格：外面套一层横向滚动，窄屏不撑破正文 */
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.6;
+  margin-block: 1.6em;
+  display: block;
+  overflow-x: auto;
+  white-space: normal;
+}
+.prose thead th {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  text-align: left;
+  padding: 9px 16px 9px 0;
+  border-bottom: 1px solid var(--line-2);
+  white-space: nowrap;
+}
+.prose tbody td {
+  padding: 11px 16px 11px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.prose tbody tr:last-child td { border-bottom: 0; }
+.prose tbody th { text-align: left; font-weight: 500; color: var(--ink); }
+.prose td:first-child, .prose th:first-child { padding-left: 0; }
+.prose td:last-child, .prose th:last-child { padding-right: 0; }
+.prose td code, .prose th code { white-space: nowrap; }
+
 /* ---------- 12. Footer ---------- */
 .site-footer {
   margin-top: clamp(60px, 8vw, 110px);
