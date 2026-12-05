@@ -8,7 +8,10 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "serve": "node tools/serve.js 5180",
+    "verify": "node tools/verify.js --port=5180",
+    "shots": "node tools/verify.js --port=5180 --shots"
   },
   "dependencies": {
     "astro": "^5.18.2"

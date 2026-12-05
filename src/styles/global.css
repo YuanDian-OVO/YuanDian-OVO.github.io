@@ -907,6 +907,14 @@ main { flex: 1; }
   padding: 0;
   font-size: inherit;
 }
+/* Shiki 双主题：默认输出 --shiki-light / --shiki-dark 两组变量。
+   底色不用 Shiki 给的，统一走 --paper-2，保持纸张感。 */
+.prose pre code span {
+  color: var(--shiki-light);
+}
+[data-theme="dark"] .prose pre code span {
+  color: var(--shiki-dark);
+}
 .prose blockquote {
   margin-left: 0;
   padding: .2em 0 .2em 1.2em;

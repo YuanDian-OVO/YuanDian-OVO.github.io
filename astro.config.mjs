@@ -9,6 +9,18 @@ export default defineConfig({
   build: {
     format: 'directory',
   },
+  markdown: {
+    shikiConfig: {
+      // 代码块跟着站点主题走：浅色用 github-light，深色用 github-dark。
+      // defaultColor: false 让 Shiki 只输出 CSS 变量，由 [data-theme] 决定用哪套。
+      themes: {
+        light: 'github-light',
+        dark: 'github-dark',
+      },
+      defaultColor: false,
+      wrap: false,
+    },
+  },
   vite: {
     // 沙箱里 vite 的 realpath 优化会 spawn 子进程被拒（spawn EPERM），
     // 打开 preserveSymlinks 可以绕开这一步，对本项目没有副作用。

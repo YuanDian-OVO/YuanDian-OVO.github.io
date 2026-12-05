@@ -77,7 +77,7 @@ npm run preview      # 预览 dist
 
 ```bash
 npm run build
-node tools/serve.js 5180     # http://127.0.0.1:5180
+npm run serve        # http://127.0.0.1:5180
 ```
 
 ### 自检
@@ -85,8 +85,10 @@ node tools/serve.js 5180     # http://127.0.0.1:5180
 `tools/verify.js` 会启动 headless Edge，逐页断言 DOM、跑一遍工具的核心输入输出，并把截图存到 `tools/shots/`。
 
 ```bash
-node tools/serve.js 5180 &
-node tools/verify.js --port=5180 --shots
+npm run build
+npm run serve        # 另开一个终端，http://127.0.0.1:5180
+npm run verify       # 只跑断言
+npm run shots        # 断言 + 截图
 ```
 
 输出里最后一段 `=== 失败项 ===` 为「（无）」即通过。Windows 上需要 `msedge.exe` 存在（默认路径 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）。
