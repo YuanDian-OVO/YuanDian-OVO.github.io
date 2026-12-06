@@ -5,7 +5,7 @@ import { getTool } from '../../tools/registry.js';
 import { SAMPLES } from '../../data/geometry/samples.js';
 
 const tool = getTool('geometry');
-const howto = `<p>这是一个用几何约束描述题目、再由浏览器实时求解的演示工具。点上方任一样题就能看到效果：拖动橙色动点，或者按播放让它自己跑。</p>
+const howto = `<p>这是一个用几何约束描述题目、再由浏览器实时求解的演示工具。点上方任一样题就能看到效果：拖动蓝色动点，或者按播放让它自己跑。</p>
 <ul>
 <li><b>图形是算出来的，不是画上去的。</b>每道题用一份 DSL 描述「哪些点是定点、哪些沿线段滑动、哪些由中点/垂足/交点派生」，坐标和中间量都由浏览器现算。</li>
 <li><b>最值和曲线是扫出来的。</b>工具把参数从区间一端扫到另一端，取目标函数的极值，再画成下面那条曲线。曲线上的绿点就是最值位置。</li>
@@ -283,7 +283,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     } else {
       hint.classList.remove('bad');
       hint.textContent = Geo.hasDriver(state.dsl)
-        ? (state.params.length > 1 ? '可以直接拖动橙色动点，或者用下面滑块调参数' : '拖动橙色动点，观察联动')
+        ? (state.params.length > 1 ? '可以直接拖动蓝色动点，或者用下面滑块调参数' : '拖动蓝色动点，观察联动')
         : '这是一道静态题，没有可拖动的点';
     }
     state.broken = broken;
@@ -488,9 +488,9 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const Y = (v) => T + gh - ((v - vmin) / ((vmax - vmin) || 1)) * gh;
 
     const cs = getComputedStyle(document.documentElement);
-    const line = cs.getPropertyValue('--line').trim() || '#e2dccf';
-    const ink3 = cs.getPropertyValue('--ink-3').trim() || '#8b8578';
-    const accent = cs.getPropertyValue('--accent').trim() || '#b0432c';
+    const line = cs.getPropertyValue('--line').trim() || '#dbe4f2';
+    const ink3 = cs.getPropertyValue('--ink-3').trim() || '#6d7f99';
+    const accent = cs.getPropertyValue('--accent').trim() || '#2563eb';
     const mono = cs.getPropertyValue('--font-mono').trim() || 'monospace';
 
     c.strokeStyle = line;
@@ -531,7 +531,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     // 最值
     if (state.peak) {
       const pk = state.peak;
-      c.fillStyle = '#059669';
+      c.fillStyle = '#0ea5a4';
       c.beginPath();
       c.arc(X(pk.t), Y(pk.v), 3.2, 0, Math.PI * 2);
       c.fill();
@@ -995,9 +995,10 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     color: var(--ink);
   }
   .geo-chip.on {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
+    background: linear-gradient(145deg, var(--accent), var(--accent-2));
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent);
   }
   .geo-chip-no {
     font-family: var(--font-mono);
@@ -1037,9 +1038,9 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     min-height: 0;
   }
   .geo-mini.on {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    color: var(--accent);
   }
   .geo-zoom {
     display: inline-flex;
@@ -1068,7 +1069,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     overflow: hidden;
   }
   [data-theme='dark'] .geo-board {
-    background: #12130f;
+    background: #070c16;
     border-color: var(--line-2);
   }
   .geo-board canvas {
@@ -1147,8 +1148,13 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
 
   /* ---------- 曲线 ---------- */
   .geo-curve-wrap {
-    height: 132px;
-    margin-top: 6px;
+    height: 168px;
+    margin-top: 8px;
+    padding: 6px 6px 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--paper-2)), var(--paper-2));
   }
   .geo-curve-wrap canvas {
     display: block;

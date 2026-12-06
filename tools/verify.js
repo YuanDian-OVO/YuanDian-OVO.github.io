@@ -174,10 +174,17 @@ async function main() {
         window.scrollTo(0, h);
         await new Promise(r => setTimeout(r, 200));
         window.scrollTo(0, 0);
-        await new Promise(r => setTimeout(r, 700));
         return true;
       })()`);
-      await sleep(500);
+      // 等入场动画真正结束（含最长 320ms 的 stagger 延迟），否则长截图下半截会是空白
+      await cdp.eval(`(async () => {
+        const els = [...document.querySelectorAll('.reveal')];
+        els.forEach((el) => { el.style.transitionDelay = '0ms'; el.classList.add('in'); });
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        await new Promise(r => setTimeout(r, 800));
+        return els.length;
+      })()`);
+      await sleep(400);
     }
 
     const metrics = await cdp.send('Page.getLayoutMetrics');

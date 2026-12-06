@@ -1,30 +1,31 @@
 /* ============================================================
    原点工具站 · yuan dian tools
-   设计基调：纸张 / 墨 / 朱砂 —— 衬线标题、等宽数字、发丝线
+   设计基调：冷白 / 靛蓝 / 天光 —— 无衬线标题、等宽数字、柔和圆角
    ============================================================ */
 
 /* ---------- 1. Tokens ---------- */
 :root {
-  --paper:      #faf8f4;
-  --paper-2:    #f4f0e8;
-  --paper-3:    #ece7db;
-  --ink:        #1a1815;
-  --ink-2:      #4c4841;
-  --ink-3:      #8b8578;
-  --ink-4:      #b3ac9d;
-  --line:       #e2dccf;
-  --line-2:     #d3cbb9;
-  --accent:     #b0432c;
-  --accent-2:   #8f3523;
-  --accent-soft:#f2e4de;
-  --ok:         #3f6b4a;
-  --warn:       #9a6b1f;
-  --err:        #a8322a;
-  --shadow:     0 1px 2px rgba(26, 24, 21, .04), 0 8px 24px -12px rgba(26, 24, 21, .12);
-  --shadow-lg:  0 2px 4px rgba(26, 24, 21, .05), 0 24px 60px -24px rgba(26, 24, 21, .22);
+  --paper:      #f5f8fd;
+  --paper-2:    #ecf2fb;
+  --paper-3:    #dfe8f6;
+  --ink:        #0d1729;
+  --ink-2:      #3a4a63;
+  --ink-3:      #6d7f99;
+  --ink-4:      #a0aec4;
+  --line:       #dbe4f2;
+  --line-2:     #c4d2e8;
+  --accent:     #2563eb;
+  --accent-2:   #1d4ed8;
+  --accent-3:   #38bdf8;
+  --accent-soft:#d8e5fe;
+  --ok:         #0f766e;
+  --warn:       #b45309;
+  --err:        #dc2626;
+  --shadow:     0 1px 2px rgba(13, 23, 41, .05), 0 10px 30px -16px rgba(13, 23, 41, .22);
+  --shadow-lg:  0 2px 6px rgba(13, 23, 41, .06), 0 32px 64px -28px rgba(13, 23, 41, .34);
 
-  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong,
-                  "SimSun", Georgia, "Times New Roman", serif;
+  --font-display: "Inter", "HarmonyOS Sans SC", "MiSans", "PingFang SC",
+                  "Source Han Sans SC", "Microsoft YaHei", -apple-system, sans-serif;
   --font-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
                "Microsoft YaHei", "Hiragino Sans GB", "Helvetica Neue", sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", "Roboto Mono",
@@ -32,29 +33,31 @@
 
   --pad: clamp(20px, 5vw, 56px);
   --maxw: 1180px;
-  --radius: 4px;
+  --radius: 12px;
+  --radius-sm: 7px;
   --ease: cubic-bezier(.22, .61, .36, 1);
   color-scheme: light;
 }
 
 [data-theme="dark"] {
-  --paper:      #14130f;
-  --paper-2:    #1b1a15;
-  --paper-3:    #232118;
-  --ink:        #ede8dd;
-  --ink-2:      #b6af9f;
-  --ink-3:      #837c6d;
-  --ink-4:      #5f594e;
-  --line:       #2c2a22;
-  --line-2:     #3b382d;
-  --accent:     #d9664a;
-  --accent-2:   #e8856c;
-  --accent-soft:#2a1a15;
-  --ok:         #7fae8a;
-  --warn:       #d0a55a;
-  --err:        #e07b72;
-  --shadow:     0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px -12px rgba(0, 0, 0, .5);
-  --shadow-lg:  0 2px 4px rgba(0, 0, 0, .4), 0 24px 60px -24px rgba(0, 0, 0, .7);
+  --paper:      #080e1a;
+  --paper-2:    #0e1727;
+  --paper-3:    #152238;
+  --ink:        #e9f0fb;
+  --ink-2:      #aab9d1;
+  --ink-3:      #74869f;
+  --ink-4:      #4b5b75;
+  --line:       #1b2740;
+  --line-2:     #283a58;
+  --accent:     #5b9bf8;
+  --accent-2:   #93c0fd;
+  --accent-3:   #38bdf8;
+  --accent-soft:#132542;
+  --ok:         #34d399;
+  --warn:       #fbbf24;
+  --err:        #f87171;
+  --shadow:     0 1px 2px rgba(0, 0, 0, .35), 0 10px 30px -16px rgba(0, 0, 0, .6);
+  --shadow-lg:  0 2px 6px rgba(0, 0, 0, .45), 0 32px 64px -28px rgba(0, 0, 0, .8);
   color-scheme: dark;
 }
 
@@ -91,11 +94,11 @@ body::before {
   z-index: 0;
   opacity: .55;
   background-image:
-    radial-gradient(circle at 18% 12%, rgba(176, 67, 44, .045), transparent 42%),
-    radial-gradient(circle at 82% 88%, rgba(80, 96, 130, .045), transparent 46%),
-    repeating-linear-gradient(0deg, transparent 0 23px, rgba(26,24,21,.014) 23px 24px);
+    radial-gradient(circle at 14% 6%, rgba(37, 99, 235, .10), transparent 46%),
+    radial-gradient(circle at 86% 96%, rgba(56, 189, 248, .12), transparent 48%),
+    repeating-linear-gradient(0deg, transparent 0 23px, rgba(13, 23, 41, .02) 23px 24px);
 }
-[data-theme="dark"] body::before { opacity: .3; }
+[data-theme="dark"] body::before { opacity: .75; }
 
 img, svg, canvas { max-width: 100%; display: block; }
 a { color: inherit; text-decoration: none; }
@@ -107,7 +110,7 @@ button { background: none; border: 0; cursor: pointer; }
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
 }
 
 /* ---------- 3. Layout ---------- */
@@ -148,15 +151,21 @@ main { flex: 1; }
 .brand-mark {
   width: 30px; height: 30px;
   display: grid; place-items: center;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(145deg, var(--accent), var(--accent-3));
+  color: #fff;
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 700;
   line-height: 1;
-  transition: background-color .3s var(--ease), color .3s var(--ease);
+  box-shadow: 0 4px 12px -5px color-mix(in srgb, var(--accent) 75%, transparent);
+  transition: transform .3s var(--ease), box-shadow .3s var(--ease);
 }
-.brand:hover .brand-mark { background: var(--ink); color: var(--paper); }
+.brand:hover .brand-mark {
+  transform: rotate(-4deg) scale(1.05);
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--accent) 80%, transparent);
+}
 .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
 .brand-name {
   font-family: var(--font-display);
@@ -201,7 +210,7 @@ main { flex: 1; }
   width: 34px; height: 34px;
   display: grid; place-items: center;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 9px;
   color: var(--ink-2);
   transition: color .2s var(--ease), border-color .2s var(--ease),
               background-color .2s var(--ease);
@@ -248,12 +257,17 @@ main { flex: 1; }
   color: var(--accent);
   position: relative;
   white-space: nowrap;
+  background: linear-gradient(100deg, var(--accent-2), var(--accent) 45%, var(--accent-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 .hero h1 .hl::after {
   content: "";
   position: absolute;
-  left: -.06em; right: -.06em; bottom: .04em;
-  height: .2em;
+  left: -.04em; right: -.04em; bottom: .04em;
+  height: .18em;
+  border-radius: 100px;
   background: var(--accent-soft);
   z-index: -1;
 }
@@ -276,22 +290,33 @@ main { flex: 1; }
   padding: 11px 22px;
   font-size: 14px;
   font-weight: 500;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
-  background: var(--ink);
-  color: var(--paper);
-  transition: opacity .2s var(--ease), transform .2s var(--ease),
-              background-color .2s var(--ease), color .2s var(--ease),
-              border-color .2s var(--ease);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
+  color: #fff;
+  box-shadow: 0 6px 18px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+  transition: transform .2s var(--ease), box-shadow .2s var(--ease),
+              filter .2s var(--ease), background-color .2s var(--ease),
+              color .2s var(--ease), border-color .2s var(--ease);
 }
-.btn:hover { opacity: .88; transform: translateY(-1px); }
+.btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--accent) 85%, transparent);
+}
 .btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; }
 .btn.ghost {
-  background: transparent;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
   color: var(--ink);
   border-color: var(--line-2);
+  box-shadow: none;
 }
-.btn.ghost:hover { border-color: var(--ink); background: var(--paper-2); opacity: 1; }
+.btn.ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+  filter: none;
+}
 
 .hero-side { padding-bottom: 4px; border-left: 1px solid var(--line); padding-left: 28px; }
 .stat-list { display: grid; gap: 18px; }
@@ -322,7 +347,7 @@ main { flex: 1; }
   font-size: 11.5px;
   background: var(--paper-2);
   padding: 1px 5px;
-  border-radius: 2px;
+  border-radius: 5px;
   color: var(--ink-2);
 }
 
@@ -373,7 +398,7 @@ main { flex: 1; }
   display: flex;
   align-items: center;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   background: var(--paper);
   transition: border-color .2s var(--ease), box-shadow .2s var(--ease);
 }
@@ -402,7 +427,7 @@ main { flex: 1; }
   padding: 4px 7px;
   margin-right: 12px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 4px;
   color: var(--ink-4);
   background: var(--paper-2);
 }
@@ -423,9 +448,10 @@ main { flex: 1; }
 }
 .chip:hover { border-color: var(--ink-3); color: var(--ink); }
 .chip[aria-pressed="true"] {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 .chip b {
   font-family: var(--font-mono);
@@ -464,36 +490,37 @@ main { flex: 1; }
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(135deg, var(--accent-soft), transparent 52%);
+  background: radial-gradient(circle at 88% 6%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%);
   opacity: 0;
   transition: opacity .35s var(--ease);
   pointer-events: none;
 }
 .tool-card:hover {
-  border-color: var(--line-2);
-  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  transform: translateY(-4px);
   box-shadow: var(--shadow-lg);
 }
-.tool-card:hover::after { opacity: .7; }
+.tool-card:hover::after { opacity: 1; }
 .tool-card > * { position: relative; z-index: 1; }
 
 .tool-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
 .tool-glyph {
   width: 40px; height: 40px;
   display: grid; place-items: center;
-  border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border-radius: 10px;
   color: var(--accent);
-  background: var(--paper-2);
+  background: var(--accent-soft);
   flex-shrink: 0;
   transition: background-color .3s var(--ease), color .3s var(--ease),
-              border-color .3s var(--ease);
+              border-color .3s var(--ease), transform .3s var(--ease);
 }
 .tool-glyph svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.5; }
 .tool-card:hover .tool-glyph {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
+  border-color: transparent;
   color: #fff;
+  transform: scale(1.06) rotate(-3deg);
 }
 .tool-no {
   font-family: var(--font-mono);
@@ -539,7 +566,7 @@ main { flex: 1; }
   font-size: 10.5px;
   letter-spacing: .04em;
   padding: 2px 8px;
-  border-radius: 2px;
+  border-radius: 6px;
   color: var(--ink-3);
   background: var(--paper-2);
   border: 1px solid var(--line);
@@ -657,7 +684,7 @@ main { flex: 1; }
   padding: 6px 12px;
   font-size: 12px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 7px;
   color: var(--ink-2);
   background: var(--paper);
   transition: color .18s var(--ease), border-color .18s var(--ease),
@@ -666,11 +693,12 @@ main { flex: 1; }
 }
 .tt-btn:hover { color: var(--ink); border-color: var(--ink-3); }
 .tt-btn.primary {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--paper);
+  background: linear-gradient(145deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 4px 12px -6px color-mix(in srgb, var(--accent) 80%, transparent);
 }
-.tt-btn.primary:hover { opacity: .86; }
+.tt-btn.primary:hover { filter: brightness(1.08); }
 .tt-btn.danger:hover { color: var(--err); border-color: var(--err); }
 .tt-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.7; }
 
@@ -688,7 +716,7 @@ main { flex: 1; }
   font-size: 11.5px;
   background: var(--paper-2);
   padding: 1px 5px;
-  border-radius: 2px;
+  border-radius: 5px;
   color: var(--ink-2);
 }
 
@@ -727,7 +755,7 @@ main { flex: 1; }
   padding: 9px 12px;
   font-size: 13.5px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 8px;
   background: var(--paper);
   outline: none;
   transition: border-color .2s var(--ease);
@@ -759,7 +787,7 @@ main { flex: 1; }
   appearance: none;
   width: 15px; height: 15px;
   border: 1px solid var(--line-2);
-  border-radius: 2px;
+  border-radius: 5px;
   background: var(--paper);
   display: grid;
   place-items: center;
@@ -847,7 +875,7 @@ main { flex: 1; }
   font-size: 12px;
   background: var(--paper-2);
   padding: 1px 5px;
-  border-radius: 2px;
+  border-radius: 5px;
 }
 
 /* ---------- 11. Article / prose ---------- */
@@ -889,7 +917,7 @@ main { flex: 1; }
   background: var(--paper-2);
   border: 1px solid var(--line);
   padding: .1em .4em;
-  border-radius: 2px;
+  border-radius: 5px;
   color: var(--ink);
 }
 .prose pre {
@@ -908,7 +936,7 @@ main { flex: 1; }
   font-size: inherit;
 }
 /* Shiki 双主题：默认输出 --shiki-light / --shiki-dark 两组变量。
-   底色不用 Shiki 给的，统一走 --paper-2，保持纸张感。 */
+   底色不用 Shiki 给的，统一走 --paper-2，跟页面底色一致。 */
 .prose pre code span {
   color: var(--shiki-light);
 }

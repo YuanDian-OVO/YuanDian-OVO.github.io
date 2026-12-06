@@ -18,20 +18,20 @@ const tool = getTool('color');
         </div>
       </div>
       <div style="padding: 18px;">
-        <input type="color" id="picker" value="#b0432c" class="color-input" aria-label="选颜色" />
+        <input type="color" id="picker" value="#2563eb" class="color-input" aria-label="选颜色" />
       </div>
       <div class="color-fields">
         <div class="tt-field">
           <label for="hex">HEX</label>
-          <input class="tt-input" id="hex" type="text" value="#b0432c" spellcheck="false" />
+          <input class="tt-input" id="hex" type="text" value="#2563eb" spellcheck="false" />
         </div>
         <div class="tt-field">
           <label for="rgb">RGB</label>
-          <input class="tt-input" id="rgb" type="text" value="176, 67, 44" spellcheck="false" />
+          <input class="tt-input" id="rgb" type="text" value="37, 99, 235" spellcheck="false" />
         </div>
         <div class="tt-field">
           <label for="hsl">HSL</label>
-          <input class="tt-input" id="hsl" type="text" value="11, 60%, 43%" spellcheck="false" />
+          <input class="tt-input" id="hsl" type="text" value="217, 91%, 53%" spellcheck="false" />
         </div>
       </div>
     </section>
@@ -42,8 +42,8 @@ const tool = getTool('color');
         <span class="tt-label" id="wcag-level"></span>
       </div>
       <div style="padding: 20px;">
-        <div id="preview" class="preview" style="background:#b0432c;color:#ffffff;">
-          <span style="font-size: 26px; line-height:1.2;">拾遗 原点</span>
+        <div id="preview" class="preview" style="background:#2563eb;color:#ffffff;">
+          <span style="font-size: 26px; line-height:1.2;">原点 YUANDIAN</span>
           <span style="font-size: 13px; opacity: .85;">The quick brown fox jumps over the lazy dog</span>
         </div>
       </div>
@@ -259,7 +259,7 @@ const tool = getTool('color');
         const rgb = hslToRgb({ h: v.h ?? hsl.h, s: v.s, l: v.l });
         const hx = '#' + toHex(rgb.r) + toHex(rgb.g) + toHex(rgb.b);
         const lum = luminance(rgb);
-        const fg = lum > 0.45 ? '#1a1815' : '#faf8f4';
+        const fg = lum > 0.45 ? '#0d1729' : '#f5f8fd';
         return `<div class="swatch" data-hex="${hx}" style="background:${hx};color:${fg};">
           <span>${v.label}</span><span>${hx.toUpperCase()}</span>
         </div>`;

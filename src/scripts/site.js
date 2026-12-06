@@ -14,7 +14,7 @@
     if (lightIcon) lightIcon.hidden = dark;
     if (darkIcon) darkIcon.hidden = !dark;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#14130f' : '#faf8f4');
+    if (meta) meta.setAttribute('content', dark ? '#080e1a' : '#f5f8fd');
   }
   paintIcons();
 

@@ -25,7 +25,7 @@ export const RECOGNIZE_PROMPT = `\`你是一个几何题识别助手。分析图
     ],
     "segments": [ {"a":"A","b":"B","style":"base|highlight|aux"} ],
     "circles": [ {"o":"O","through":"B"} ],
-    "polygons": [ {"points":["A","B","P"],"fill":"rgba(249,115,22,.18)","stroke":"#ea580c"} ],
+    "polygons": [ {"points":["A","B","P"],"fill":"rgba(14,165,233,.16)","stroke":"#0ea5e9"} ],
     "rightAngles": [ ["C","A","B"] ],
     "perpendiculars": [ {"a":"A","b":"B"} ],
     "parallels": [ {"a":"A","b":"B"} ],

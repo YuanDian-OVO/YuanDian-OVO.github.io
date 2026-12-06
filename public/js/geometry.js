@@ -1291,27 +1291,27 @@
     };
   }
 
-  var COL = { fixed: "#1f2937", driver: "#ea580c", follower: "#7c3aed" };
+  var COL = { fixed: "#1e3a5f", driver: "#0ea5e9", follower: "#6366f1" };
 
   /* 浅色 / 深色两套绘图色板：画布背景由 CSS 负责，这里只管线、点、标注。
      深色模式把「黑线」换成浅灰、「白描边」换成深色底描边，保证浅色画布上的
      高对比关系在深色画布上同样成立。 */
   var THEMES = {
     light: {
-      grid: "#eef2f7", base: "#334155", aux: "#94a3b8", hi: "#ea580c",
-      mark: "#64748b", parallel: "#0891b2",
-      traceF: "rgba(124,58,237,.55)", traceD: "rgba(249,115,22,.75)",
-      polyFill: "rgba(249,115,22,.18)", polyStroke: "#ea580c",
-      halo: "#fff", labelHalo: "rgba(255,255,255,.95)", labelFixed: "#334155",
-      col: { fixed: "#1f2937", driver: "#ea580c", follower: "#7c3aed" }
+      grid: "#e6edf9", base: "#1e3a5f", aux: "#94a3b8", hi: "#0ea5e9",
+      mark: "#5b7291", parallel: "#0d9488",
+      traceF: "rgba(99,102,241,.5)", traceD: "rgba(14,165,233,.75)",
+      polyFill: "rgba(14,165,233,.16)", polyStroke: "#0ea5e9",
+      halo: "#fff", labelHalo: "rgba(255,255,255,.95)", labelFixed: "#1e3a5f",
+      col: { fixed: "#1e3a5f", driver: "#0ea5e9", follower: "#6366f1" }
     },
     dark: {
-      grid: "#2a3040", base: "#cbd5e1", aux: "#64748b", hi: "#fb923c",
-      mark: "#94a3b8", parallel: "#22d3ee",
-      traceF: "rgba(167,139,250,.5)", traceD: "rgba(251,146,60,.72)",
-      polyFill: "rgba(251,146,60,.20)", polyStroke: "#fb923c",
-      halo: "#12151d", labelHalo: "rgba(18,21,29,.92)", labelFixed: "#e8ebf2",
-      col: { fixed: "#e8ebf2", driver: "#fb923c", follower: "#a78bfa" }
+      grid: "#1b2740", base: "#a9bfdb", aux: "#5b7291", hi: "#38bdf8",
+      mark: "#8aa2c0", parallel: "#2dd4bf",
+      traceF: "rgba(129,140,248,.55)", traceD: "rgba(56,189,248,.75)",
+      polyFill: "rgba(56,189,248,.18)", polyStroke: "#38bdf8",
+      halo: "#070c16", labelHalo: "rgba(7,12,22,.92)", labelFixed: "#dbe6f5",
+      col: { fixed: "#dbe6f5", driver: "#38bdf8", follower: "#818cf8" }
     }
   };
   // 视图留白系数：图与画布边缘之间留出约 12% 空间，否则点标签会被裁掉
@@ -1547,7 +1547,7 @@
       ctx.strokeStyle = poly.stroke || TH.polyStroke; ctx.lineWidth = poly.width || 2.5; ctx.stroke();
     });
 
-    // 线段：题目已有线=深色实线，构造/辅助线=浅灰虚线，求证线=橙色加粗实线。
+    // 线段：题目已有线=深色实线，构造/辅助线=浅灰虚线，求证线=蓝色加粗实线。
     //      （动点轨迹在前面画，用点线 [2,5]，和这里的虚线明确区分。）
     segs.forEach(function (s) {
       var a = pts[s.a], b = pts[s.b];
