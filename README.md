@@ -39,7 +39,8 @@ yuandian-blog/
 │  │  └─ prompt.js          # 识别用的 system prompt（直连模式也要用）
 │  ├─ layouts/
 │  │  ├─ Base.astro         # HTML 壳：主题预置、header、footer
-│  │  └─ ToolPage.astro     # 工具页外壳：面包屑 + 工作区 + how-to
+│  │  ├─ ToolPage.astro     # 工具页外壳：面包屑 + 工作区 + how-to
+│  │  └─ GamePage.astro     # 游戏页外壳：面包屑 + 标题 + how-to
 │  ├─ pages/
 │  │  ├─ index.astro        # 首页
 │  │  ├─ about.astro        # 关于
@@ -47,11 +48,15 @@ yuandian-blog/
 │  │  ├─ notes/
 │  │  │  ├─ index.astro     # 笔记列表
 │  │  │  └─ [slug].astro    # 笔记详情
+│  │  ├─ games/
+│  │  │  ├─ index.astro     # 游戏厅
+│  │  │  └─ <slug>.astro    # 每个游戏一个文件
 │  │  └─ tools/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
 │  │     └─ <slug>.astro    # 每个工具一个文件
 │  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
+│  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  └─ config.js             # 站点信息与导航
 ├─ worker/                  # 可选的识别中转（Cloudflare Worker）
@@ -155,6 +160,25 @@ npm run shots        # 断言 + 截图
    ```
 
 3. 需要特殊排版时，只用 `global.css` 里已有的类名（`.tt`、`.tt-cols`、`.tt-panel`、`.tt-ta`、`.tt-out`、`.tt-row`、`.tt-note`、`.tt-status`…）。样式全站统一，别在页面里另外造一套。
+
+### 加一个游戏
+
+和加工具一样的流程，只是换成 `src/games/registry.js` 和 `src/pages/games/<slug>.astro`，外壳用 `GamePage`：
+
+```astro
+---
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('slug-name');
+---
+
+<GamePage game={game} howto="怎么玩，一两句话。">
+  <!-- 游戏本体。canvas / DOM 都行，逻辑写在页面末尾的 <script> 里 -->
+</GamePage>
+```
+
+游戏一律纯前端，进度存 localStorage；不要引后端。
 
 ### 加一篇笔记
 

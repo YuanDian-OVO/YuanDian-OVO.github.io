@@ -1,0 +1,1441 @@
+---
+import GamePage from '../../layouts/GamePage.astro';
+import Icon from '../../components/Icon.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('function-chess');
+const howto = `
+  <p>棋盘横轴范围是 <code>x ∈ [−6, 6]</code>，纵轴范围是 <code>y ∈ [−5, 5]</code>。每关的棋盘上散布着几块绿色<b>目标格</b>和几块红色<b>禁区</b>。</p>
+  <p>你在右侧输入一个关于 <code>x</code> 的函数，比如 <code>0.8x</code> 或 <code>1.5sin(x/2)+0.2x</code>，曲线会实时画在棋盘上。按下「提交」后，程序会沿 x 轴均匀取 3000 个点逐一检查：</p>
+  <ul>
+    <li>曲线的每一个采样点都必须落在棋盘边界内；</li>
+    <li>曲线不能穿过任何红格，碰一下就失败；</li>
+    <li>所有绿格都必须被曲线穿过至少一次。</li>
+  </ul>
+  <p>三条同时满足才算通关。得分由基础分加上两个奖励组成：表达式越短、用掉的提示越少，奖励越高。跳过本关扣 50 分，但会解锁下一关。</p>
+  <p>支持 <code>+ − × ÷ ^</code>、括号、隐式乘法（<code>2x</code> 等价于 <code>2*x</code>），以及 <code>sin cos tan abs sqrt log exp asin acos atan floor ceil min max</code>。常数用 <code>π</code> 和 <code>e</code>。</p>
+`;
+
+const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三分钟。';
+---
+
+<GamePage game={game} howto={howto} lede={lede}>
+  <div class="fc">
+    <div class="fc-stats">
+      <div class="fc-stat">
+        <span class="fc-stat-k">积分</span>
+        <span class="fc-stat-v" id="score">0</span>
+      </div>
+      <div class="fc-stat">
+        <span class="fc-stat-k">连胜</span>
+        <span class="fc-stat-v" id="streak">0</span>
+      </div>
+      <div class="fc-stat">
+        <span class="fc-stat-k">最佳</span>
+        <span class="fc-stat-v" id="record">0</span>
+      </div>
+      <div class="fc-stat-note">进度存在这台机器的浏览器里，换个设备就从第一关开始。</div>
+    </div>
+
+    <div class="fc-layout">
+      <section class="tt-panel fc-board-panel">
+        <div class="tt-head">
+          <div class="fc-level">
+            <span class="fc-badge" id="levelBadge">01</span>
+            <div>
+              <div class="fc-name" id="levelName">起步线</div>
+              <div class="fc-meta" id="levelMeta">目标 6 · 禁区 6</div>
+            </div>
+          </div>
+          <div class="tt-head-actions">
+            <button class="tt-btn" id="resetBtn" type="button" title="只清空输入，不扣分">重置</button>
+            <button class="tt-btn" id="endlessBtn" type="button" title="生成一个新的随机棋盘">无尽 <Icon name="refresh" size={12} /></button>
+          </div>
+        </div>
+
+        <canvas id="board" class="fc-canvas" aria-label="函数棋棋盘"></canvas>
+
+        <div class="fc-board-foot">
+          <div class="fc-legend">
+            <span><i class="fc-dot ok"></i>目标区</span>
+            <span><i class="fc-dot err"></i>禁区</span>
+            <span><i class="fc-dot ac"></i>你的曲线</span>
+          </div>
+          <span class="fc-axis-note">横轴 x ∈ [−6, 6] · 纵轴 y ∈ [−5, 5]</span>
+        </div>
+        <p class="fc-board-msg" id="boardMsg">曲线要全程留在棋盘内；每个目标格至少穿过一次。</p>
+      </section>
+
+      <aside class="fc-side">
+        <section class="tt-panel">
+          <div class="tt-head">
+            <span class="tt-label">构造你的函数</span>
+            <span class="fc-live" id="sampleMeter">实时预览</span>
+          </div>
+          <div class="fc-controls">
+            <div class="fc-input-row">
+              <div class="fc-input-wrap">
+                <span class="fc-prefix">y =</span>
+                <input
+                  id="expr"
+                  class="fc-input"
+                  autocomplete="off"
+                  spellcheck="false"
+                  value="x"
+                  aria-label="函数表达式"
+                  placeholder="0.8x"
+                />
+              </div>
+              <button class="tt-btn primary fc-submit" id="submitBtn" type="button">提交</button>
+            </div>
+
+            <div class="fc-keys" id="keypad">
+              <button type="button" class="fc-key fn" data-insert="sin(">sin</button>
+              <button type="button" class="fc-key fn" data-insert="cos(">cos</button>
+              <button type="button" class="fc-key fn" data-insert="tan(">tan</button>
+              <button type="button" class="fc-key fn" data-insert="abs(">abs</button>
+              <button type="button" class="fc-key fn" data-insert="sqrt(">√</button>
+              <button type="button" class="fc-key fn" data-insert="log(">log</button>
+              <button type="button" class="fc-key fn" data-insert="exp(">e^</button>
+
+              <button type="button" class="fc-key" data-insert="7">7</button>
+              <button type="button" class="fc-key" data-insert="8">8</button>
+              <button type="button" class="fc-key" data-insert="9">9</button>
+              <button type="button" class="fc-key" data-insert="/">÷</button>
+              <button type="button" class="fc-key" data-insert="^">^</button>
+              <button type="button" class="fc-key" data-insert="(">(</button>
+              <button type="button" class="fc-key" data-insert=")">)</button>
+
+              <button type="button" class="fc-key" data-insert="4">4</button>
+              <button type="button" class="fc-key" data-insert="5">5</button>
+              <button type="button" class="fc-key" data-insert="6">6</button>
+              <button type="button" class="fc-key" data-insert="*">×</button>
+              <button type="button" class="fc-key" data-insert="x">x</button>
+              <button type="button" class="fc-key" data-insert="π">π</button>
+              <button type="button" class="fc-key" data-insert="e">e</button>
+
+              <button type="button" class="fc-key" data-insert="1">1</button>
+              <button type="button" class="fc-key" data-insert="2">2</button>
+              <button type="button" class="fc-key" data-insert="3">3</button>
+              <button type="button" class="fc-key" data-insert="-">−</button>
+              <button type="button" class="fc-key" data-insert="+">+</button>
+              <button type="button" class="fc-key" data-insert=".">.</button>
+              <button type="button" class="fc-key danger-key" data-action="back">⌫</button>
+
+              <button type="button" class="fc-key" data-insert="0">0</button>
+              <button type="button" class="fc-key wide" data-action="clear">清空</button>
+              <button type="button" class="fc-key wide" data-action="sign">±</button>
+            </div>
+
+            <div class="fc-feedback" id="feedback"><span class="mark">✦</span><span id="feedbackText">试着让曲线穿过所有绿色格。</span></div>
+            <div class="fc-meter"><span id="hitMeter">命中目标：0 / 6</span><span class="fc-kbd">回车提交</span></div>
+          </div>
+        </section>
+
+        <section class="tt-panel">
+          <div class="tt-head">
+            <span class="tt-label">对局</span>
+            <span class="fc-live" id="diffTag">热身</span>
+          </div>
+          <div class="fc-controls">
+            <div class="fc-row">
+              <button class="tt-btn" id="hintBtn" type="button">给我一点提示 · 0/3</button>
+              <button class="tt-btn danger" id="skipBtn" type="button">跳过（−50）</button>
+              <span class="tt-spacer"></span>
+              <button class="tt-btn primary" id="nextBtn" type="button" hidden>
+                下一关 <Icon name="arrowRight" size={12} />
+              </button>
+            </div>
+            <div class="fc-hint" id="hint"></div>
+          </div>
+        </section>
+
+        <section class="tt-panel">
+          <div class="tt-head">
+            <span class="tt-label">关卡进度</span>
+            <span class="fc-live" id="progressText">1 / 12</span>
+          </div>
+          <div class="fc-controls">
+            <div class="fc-strip" id="levelStrip"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="fc-toast" id="toast"></div>
+  </div>
+</GamePage>
+
+<style>
+  .fc {
+    position: relative;
+  }
+
+  /* ---- 顶部计分条 ---- */
+  .fc-stats {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .fc-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--paper);
+    padding: 7px 15px;
+  }
+  .fc-stat-k {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .fc-stat-v {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .fc-stat-note {
+    font-size: 12px;
+    color: var(--ink-4);
+    margin-left: auto;
+  }
+
+  /* ---- 两栏 ---- */
+  .fc-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .fc-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  /* ---- 棋盘 ---- */
+  .fc-level {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .fc-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 38px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .fc-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.02em;
+  }
+  .fc-meta {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    margin-top: 2px;
+  }
+  .fc-canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 6 / 5;
+    background: var(--paper-2);
+    touch-action: manipulation;
+  }
+  .fc-board-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 11px 14px 0;
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .fc-legend {
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .fc-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .fc-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .fc-dot.ok {
+    background: var(--ok);
+  }
+  .fc-dot.err {
+    background: var(--err);
+  }
+  .fc-dot.ac {
+    background: var(--accent);
+  }
+  .fc-axis-note {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-4);
+  }
+  .fc-board-msg {
+    padding: 10px 14px 13px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--ink-3);
+  }
+
+  /* ---- 输入区 ---- */
+  .fc-controls {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .fc-live {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    color: var(--ink-4);
+  }
+  .fc-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .fc-input-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+  }
+  .fc-prefix {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    pointer-events: none;
+  }
+  .fc-input {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px 0 38px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 600;
+    outline: none;
+    transition:
+      border-color 0.18s var(--ease),
+      box-shadow 0.18s var(--ease),
+      background-color 0.18s var(--ease);
+  }
+  .fc-input::placeholder {
+    color: var(--ink-4);
+    font-weight: 400;
+  }
+  .fc-input:focus {
+    border-color: var(--accent);
+    background: var(--paper);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .fc-submit {
+    padding: 0 20px;
+    height: 42px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* ---- 键盘 ---- */
+  .fc-keys {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .fc-key {
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    cursor: pointer;
+    transition:
+      background-color 0.14s var(--ease),
+      border-color 0.14s var(--ease),
+      color 0.14s var(--ease);
+    user-select: none;
+  }
+  .fc-key:hover {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+    color: var(--accent);
+  }
+  .fc-key:active {
+    transform: translateY(1px);
+  }
+  .fc-key.fn {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  }
+  .fc-key.wide {
+    grid-column: span 1;
+  }
+  .fc-key.danger-key {
+    color: var(--err);
+  }
+
+  /* ---- 反馈 ---- */
+  .fc-feedback {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink-2);
+    transition:
+      border-color 0.18s var(--ease),
+      background-color 0.18s var(--ease),
+      color 0.18s var(--ease);
+  }
+  .fc-feedback .mark {
+    color: var(--ink-4);
+    line-height: 1.5;
+  }
+  .fc-feedback.ok {
+    border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+    background: color-mix(in srgb, var(--ok) 9%, var(--paper));
+    color: color-mix(in srgb, var(--ok) 80%, var(--ink));
+  }
+  .fc-feedback.ok .mark {
+    color: var(--ok);
+  }
+  .fc-feedback.bad {
+    border-color: color-mix(in srgb, var(--err) 45%, var(--line));
+    background: color-mix(in srgb, var(--err) 8%, var(--paper));
+    color: color-mix(in srgb, var(--err) 80%, var(--ink));
+  }
+  .fc-feedback.bad .mark {
+    color: var(--err);
+  }
+  .fc-feedback.warn {
+    border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
+    background: color-mix(in srgb, var(--warn) 9%, var(--paper));
+    color: color-mix(in srgb, var(--warn) 85%, var(--ink));
+  }
+  .fc-feedback.warn .mark {
+    color: var(--warn);
+  }
+  .fc-meter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    color: var(--ink-4);
+  }
+  .fc-kbd {
+    opacity: 0.8;
+  }
+
+  /* ---- 对局操作 ---- */
+  .fc-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .fc-hint {
+    display: none;
+    padding: 10px 12px;
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+    color: var(--ink-2);
+    font-size: 12.5px;
+    line-height: 1.65;
+  }
+  .fc-hint.show {
+    display: block;
+  }
+
+  /* ---- 关卡格 ---- */
+  .fc-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .fc-cell {
+    height: 32px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    cursor: pointer;
+    transition:
+      background-color 0.14s var(--ease),
+      border-color 0.14s var(--ease),
+      color 0.14s var(--ease);
+  }
+  .fc-cell:hover {
+    border-color: var(--line-2);
+    color: var(--ink);
+  }
+  .fc-cell.current {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .fc-cell.done {
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 35%, var(--line));
+  }
+  .fc-cell.locked {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* ---- toast ---- */
+  .fc-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translate(-50%, 16px);
+    opacity: 0;
+    pointer-events: none;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 13px;
+    box-shadow: var(--shadow-lg);
+    transition:
+      opacity 0.24s var(--ease),
+      transform 0.24s var(--ease);
+    z-index: 20;
+  }
+  .fc-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  @media (max-width: 980px) {
+    .fc-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .fc-stat-note {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+  @media (max-width: 560px) {
+    .fc-stats {
+      gap: 7px;
+    }
+    .fc-stat {
+      padding: 6px 12px;
+    }
+    .fc-canvas {
+      aspect-ratio: 1.15;
+    }
+    .fc-keys {
+      gap: 5px;
+    }
+    .fc-key {
+      height: 40px;
+      font-size: 13px;
+    }
+    .fc-board-foot {
+      padding: 10px 11px 0;
+      gap: 8px;
+    }
+    .fc-axis-note {
+      font-size: 10px;
+    }
+    .fc-strip {
+      gap: 5px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    'use strict';
+
+    const W = 12;
+    const H = 10;
+    const XMIN = -6;
+    const XMAX = 6;
+    const YMIN = -5;
+    const YMAX = 5;
+    const SAMPLES = 3000;
+    const STORE_KEY = 'yd-func-chess';
+
+    const $ = (s) => document.querySelector(s);
+    const canvas = $('#board');
+    const ctx = canvas.getContext('2d');
+    const input = $('#expr');
+
+    /* ---------------- 关卡表 ---------------- */
+    const specs = [
+      { name: '起步线', expr: '0.8x', diff: '热身', hints: ['一条过原点的直线就够了。', '先观察左下到右上的目标排列，斜率略缓于 1。', '尝试 y=0.8x。'] },
+      { name: '错位接应', expr: '0.5x+1', diff: '入门', hints: ['还是直线，但斜率比上一关缓。', '它在 y 轴上的截距是 1。', '试试 y=x/2+1。'] },
+      { name: '碗形轨迹', expr: 'x^2/8-2', diff: '入门', hints: ['这条曲线关于 y 轴对称。', '最低点在 (0,−2)。', '尝试开口向上的二次函数。'] },
+      { name: '折线假象', expr: 'abs(x)/2-2', diff: '进阶', hints: ['图像有一个尖尖的最低点。', '左右两边互为镜像。', '用绝对值函数构造 V 形。'] },
+      { name: '潮汐', expr: '1.6sin(x/1.5)', diff: '进阶', hints: ['这是周期曲线，中心线经过原点。', '振幅略大于 1，周期比 sin(x) 长。', '尝试 1.6sin(x/1.5)。'] },
+      { name: '缓慢转向', expr: '0.025x^3-0.4x', diff: '进阶', hints: ['它是奇函数，原点两侧中心对称。', '中间会有一个小波谷和一个小波峰。', '试试低系数三次项减去一次项。'] },
+      { name: '双峰之间', expr: '2cos(x/2)', diff: '高手', hints: ['从 y 轴看，它在最高处起步。', '振幅是 2，周期约为 4π。', '尝试 2cos(x/2)。'] },
+      { name: '根号漫步', expr: 'sqrt(abs(x))-1.5', diff: '高手', hints: ['两边对称，原点附近是最低处。', '向两侧增长，但增长得越来越慢。', '试试 sqrt(abs(x)) 再整体下移。'] },
+      { name: '拍频', expr: '1.5sin(x)+0.12x', diff: '高手', hints: ['波浪的中线不是水平线，而是缓慢上升。', '正弦波叠加一个小斜率。', '尝试 1.5sin(x)+0.12x。'] },
+      { name: '涟漪碗', expr: '0.12x^2-2.5+0.3sin(2x)', diff: '专家', hints: ['整体像开口向上的浅碗，碗底带细波纹。', '二次项系数很小，波纹频率更高。', '试试 0.12x²−2.5，再叠加 0.3sin(2x)。'] },
+      { name: '斜坡波', expr: '2sin(x/2)+0.15x', diff: '专家', hints: ['周期较长的波浪，平均走势缓慢向上。', '最大振幅约 2。', '尝试 2sin(x/2)+0.15x。'] },
+      { name: '终局：交织', expr: '1.5cos(x/2)+0.35sin(2x)', diff: '终局', hints: ['慢波与快波叠加；从 y 轴附近的高点开始。', '第二项频率是第一项的 4 倍左右。', '试试 1.5cos(x/2)+0.35sin(2x)。'] },
+    ];
+
+    /* ---------------- 状态 ---------------- */
+    let score = 0;
+    let record = 0;
+    let streak = 0;
+    let unlocked = 1;
+    let completed = {};
+    let current = 0;
+    let level = null;
+    let hintsUsed = 0;
+    let won = false;
+    let rewarded = false;
+    let endless = false;
+    let toastTimer = 0;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      score = saved.score || 0;
+      record = saved.record || 0;
+      unlocked = Math.min(12, Math.max(1, saved.unlocked || 1));
+      completed = saved.completed || {};
+      const c = Number.isInteger(saved.current) ? saved.current : 0;
+      // 回到「当前该打的那一关」：已通关就往后一关，否则停在原处
+      current = completed[c] ? Math.min(11, c + 1) : Math.max(0, Math.min(unlocked - 1, c));
+    } catch (e) {}
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function save() {
+      try {
+        localStorage.setItem(
+          STORE_KEY,
+          JSON.stringify({ score, record, unlocked, completed, current })
+        );
+      } catch (e) {}
+    }
+
+    function toast(msg) {
+      const t = $('#toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function mulberry32(a) {
+      return function () {
+        let t = (a += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    /* ---------------- 网格与关卡生成 ---------------- */
+    function cellAt(x, y) {
+      if (!Number.isFinite(y) || x < XMIN || x > XMAX || y < YMIN || y > YMAX) return null;
+      return [
+        clamp(Math.floor(x - XMIN), 0, W - 1),
+        clamp(Math.floor(y - YMIN), 0, H - 1),
+      ];
+    }
+    const keyOf = (c, r) => c + ',' + r;
+
+    function makeLevel(spec, index, seed) {
+      let fn;
+      try {
+        fn = parse(spec.expr);
+      } catch (e) {
+        fn = () => 0;
+      }
+      const targets = new Set();
+      const visited = new Set();
+      const xs = [-5.5, -3.5, -1.5, 0.5, 2.5, 4.5];
+      for (const x of xs) {
+        const c = cellAt(x, fn(x));
+        if (c) targets.add(keyOf(c[0], c[1]));
+      }
+      for (let i = 0; i < SAMPLES; i++) {
+        const x = XMIN + ((XMAX - XMIN) * i) / (SAMPLES - 1);
+        const c = cellAt(x, fn(x));
+        if (c) visited.add(keyOf(c[0], c[1]));
+      }
+      let candidates = [];
+      for (let c = 0; c < W; c++) {
+        for (let r = 0; r < H; r++) {
+          const k = keyOf(c, r);
+          if (targets.has(k) || visited.has(k)) continue;
+          let d = 99;
+          for (const t of targets) {
+            const [tc, tr] = t.split(',').map(Number);
+            d = Math.min(d, Math.abs(c - tc) + Math.abs(r - tr));
+          }
+          if (d <= 3) candidates.push(k);
+        }
+      }
+      const rand = mulberry32(seed >>> 0);
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+      const reds = new Set(candidates.slice(0, Math.min(index >= 0 ? 6 : 7, candidates.length)));
+      return {
+        name: spec.name,
+        expr: spec.expr,
+        hints: spec.hints || ['先观察绿色目标的位置，猜测曲线的大致趋势。', '尝试不同的基础函数组合。', '用键盘输入表达式，预览曲线后再提交。'],
+        diff: spec.diff || '随机挑战',
+        targets,
+        reds,
+        seed,
+        index,
+      };
+    }
+
+    /* ---------------- 表达式解析 ---------------- */
+    function tokenize(s) {
+      s = s
+        .replace(/π/g, 'pi')
+        .replace(/×/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/[−–]/g, '-');
+      if (s.length > 120) throw Error('表达式太长（最多 120 个字符）。');
+      let out = [];
+      let i = 0;
+      while (i < s.length) {
+        if (/\s/.test(s[i])) {
+          i++;
+          continue;
+        }
+        let rest = s.slice(i);
+        let m;
+        if ((m = rest.match(/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/))) {
+          out.push({ t: 'n', v: Number(m[0]) });
+          i += m[0].length;
+          continue;
+        }
+        if ((m = rest.match(/^[A-Za-z_][A-Za-z_0-9]*/))) {
+          out.push({ t: 'id', v: m[0].toLowerCase() });
+          i += m[0].length;
+          continue;
+        }
+        if ('+-*/^(),'.includes(s[i])) {
+          out.push({ t: s[i], v: s[i] });
+          i++;
+          continue;
+        }
+        throw Error('无法识别字符「' + s[i] + '」。');
+      }
+      out.push({ t: 'eof', v: '' });
+      if (out.length > 140) throw Error('表达式太复杂。');
+      return out;
+    }
+
+    const funcs = {
+      sin: Math.sin,
+      cos: Math.cos,
+      tan: Math.tan,
+      abs: Math.abs,
+      sqrt: Math.sqrt,
+      log: Math.log,
+      exp: Math.exp,
+      asin: Math.asin,
+      acos: Math.acos,
+      atan: Math.atan,
+      floor: Math.floor,
+      ceil: Math.ceil,
+    };
+
+    function parse(s) {
+      const ts = tokenize(s);
+      let p = 0;
+      const peek = () => ts[p];
+      const take = () => ts[p++];
+
+      function primary() {
+        const t = take();
+        if (t.t === 'n') return { k: 'n', v: t.v };
+        if (t.t === '+' || t.t === '-') return { k: 'u', o: t.t, a: expr(25) };
+        if (t.t === '(') {
+          const a = expr(0);
+          if (take().t !== ')') throw Error('括号没有配对。');
+          return a;
+        }
+        if (t.t === 'id') {
+          if (t.v === 'x') return { k: 'x' };
+          if (t.v === 'pi') return { k: 'n', v: Math.PI };
+          if (t.v === 'e') return { k: 'n', v: Math.E };
+          if (funcs[t.v] || t.v === 'min' || t.v === 'max') {
+            if (take().t !== '(') throw Error('函数 ' + t.v + ' 后需要左括号。');
+            const a = expr(0);
+            let b = null;
+            if (peek().t === ',') {
+              take();
+              b = expr(0);
+            }
+            if (take().t !== ')') throw Error('函数括号没有配对。');
+            if ((t.v === 'min' || t.v === 'max') && !b) throw Error(t.v + ' 需要两个参数。');
+            if (b && t.v !== 'min' && t.v !== 'max') throw Error(t.v + ' 只接受一个参数。');
+            return { k: 'f', o: t.v, a, b };
+          }
+          throw Error('未知名称「' + t.v + '」。');
+        }
+        throw Error('这里需要数字、x、函数或左括号。');
+      }
+
+      function expr(min) {
+        let left = primary();
+        for (;;) {
+          const t = peek();
+          let op = t.t;
+          let implicit = false;
+          let prec;
+          if (op === '+' || op === '-') prec = 10;
+          else if (op === '*' || op === '/') prec = 20;
+          else if (op === '^') prec = 30;
+          else if (t.t === 'n' || t.t === 'id' || t.t === '(') {
+            prec = 20;
+            op = '*';
+            implicit = true;
+          } else break;
+          if (prec < min) break;
+          if (!implicit) take();
+          const right = expr(op === '^' ? prec : prec + 1);
+          left = { k: 'b', o: op, a: left, b: right };
+        }
+        return left;
+      }
+
+      const tree = expr(0);
+      if (peek().t !== 'eof') throw Error('表达式中有多余内容。');
+
+      function ev(n, x) {
+        switch (n.k) {
+          case 'n':
+            return n.v;
+          case 'x':
+            return x;
+          case 'u':
+            return n.o === '-' ? -ev(n.a, x) : ev(n.a, x);
+          case 'b': {
+            const a = ev(n.a, x);
+            const b = ev(n.b, x);
+            switch (n.o) {
+              case '+':
+                return a + b;
+              case '-':
+                return a - b;
+              case '*':
+                return a * b;
+              case '/':
+                return a / b;
+              case '^':
+                return Math.pow(a, b);
+            }
+            return NaN;
+          }
+          case 'f': {
+            const a = ev(n.a, x);
+            if (n.o === 'min') return Math.min(a, ev(n.b, x));
+            if (n.o === 'max') return Math.max(a, ev(n.b, x));
+            return funcs[n.o](a);
+          }
+        }
+        return NaN;
+      }
+      return (x) => ev(tree, x);
+    }
+
+    /* ---------------- 主题取色 ---------------- */
+    function theme() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (n, fb) => (cs.getPropertyValue(n) || '').trim() || fb;
+      return {
+        bg: g('--paper-2', '#ecf2fb'),
+        grid: g('--line', '#dbe4f2'),
+        axis: g('--line-2', '#c4d2e8'),
+        label: g('--ink-4', '#a0aec4'),
+        accent: g('--accent', '#2563eb'),
+        ok: g('--ok', '#0f766e'),
+        err: g('--err', '#dc2626'),
+      };
+    }
+
+    /* ---------------- 绘制 ---------------- */
+    let lastThemeKey = '';
+
+    function draw() {
+      if (!level) return;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cw = rect.width / W;
+      const ch = rect.height / H;
+      const T = theme();
+      lastThemeKey = document.documentElement.dataset.theme || 'light';
+
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.fillStyle = T.bg;
+      ctx.fillRect(0, 0, rect.width, rect.height);
+
+      // 目标格与禁区
+      for (let c = 0; c < W; c++) {
+        for (let r = 0; r < H; r++) {
+          const k = keyOf(c, r);
+          const x = c * cw;
+          const y = (H - r - 1) * ch;
+          if (level.targets.has(k)) {
+            ctx.globalAlpha = 0.16;
+            ctx.fillStyle = T.ok;
+            ctx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = T.ok;
+            ctx.lineWidth = 1.4;
+            ctx.strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+            ctx.fillStyle = T.ok;
+            ctx.beginPath();
+            ctx.arc(x + cw - 8, y + 8, 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (level.reds.has(k)) {
+            ctx.globalAlpha = 0.16;
+            ctx.fillStyle = T.err;
+            ctx.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = T.err;
+            ctx.lineWidth = 1.2;
+            ctx.strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+            ctx.globalAlpha = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(x + cw * 0.38, y + ch * 0.38);
+            ctx.lineTo(x + cw * 0.62, y + ch * 0.62);
+            ctx.moveTo(x + cw * 0.62, y + ch * 0.38);
+            ctx.lineTo(x + cw * 0.38, y + ch * 0.62);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+      }
+
+      // 网格
+      for (let c = 0; c <= W; c++) {
+        const x = c * cw;
+        ctx.strokeStyle = T.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, rect.height);
+        ctx.stroke();
+      }
+      for (let r = 0; r <= H; r++) {
+        const y = r * ch;
+        ctx.strokeStyle = T.grid;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(rect.width, y);
+        ctx.stroke();
+      }
+
+      // 坐标轴（x=0 与 y=0 加粗）
+      ctx.strokeStyle = T.axis;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      const ax = (0 - XMIN) / (XMAX - XMIN) * rect.width;
+      const ay = (YMAX - 0) / (YMAX - YMIN) * rect.height;
+      ctx.moveTo(ax, 0);
+      ctx.lineTo(ax, rect.height);
+      ctx.moveTo(0, ay);
+      ctx.lineTo(rect.width, ay);
+      ctx.stroke();
+
+      // 刻度
+      ctx.fillStyle = T.label;
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      for (let x = -6; x <= 6; x += 2) {
+        if (x === 0) continue;
+        ctx.fillText(String(x), ((x - XMIN) / (XMAX - XMIN)) * rect.width, rect.height - 13);
+      }
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (let y = -4; y <= 4; y += 2) {
+        if (y === 0) continue;
+        ctx.fillText(String(y), 3, ((YMAX - y) / (YMAX - YMIN)) * rect.height);
+      }
+
+      // 实时曲线
+      let fn = null;
+      try {
+        if (input.value.trim()) fn = parse(input.value);
+      } catch (e) {}
+      if (fn) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, rect.width, rect.height);
+        ctx.clip();
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < 1200; i++) {
+          const x = XMIN + ((XMAX - XMIN) * i) / 1199;
+          const y = fn(x);
+          if (!Number.isFinite(y) || y < YMIN - 1 || y > YMAX + 1) {
+            started = false;
+            continue;
+          }
+          const px = ((x - XMIN) / (XMAX - XMIN)) * rect.width;
+          const py = ((YMAX - y) / (YMAX - YMIN)) * rect.height;
+          if (!started) {
+            ctx.moveTo(px, py);
+            started = true;
+          } else ctx.lineTo(px, py);
+        }
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = T.accent;
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = T.accent;
+        ctx.shadowBlur = 8;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (won) {
+        ctx.fillStyle = T.ok;
+        ctx.font = '700 12px ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('✓ CLEAR', rect.width - 12, 10);
+      }
+    }
+
+    /* ---------------- 界面同步 ---------------- */
+    function setFeedback(text, type = '') {
+      const box = $('#feedback');
+      box.className = 'fc-feedback' + (type ? ' ' + type : '');
+      box.querySelector('.mark').textContent =
+        type === 'ok' ? '✓' : type === 'bad' ? '!' : type === 'warn' ? '◇' : '✦';
+      $('#feedbackText').textContent = text;
+    }
+
+    function drawStrip() {
+      const strip = $('#levelStrip');
+      strip.innerHTML = '';
+      for (let i = 0; i < 12; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'fc-cell';
+        b.textContent = String(i + 1).padStart(2, '0');
+        if (i === current && !endless) b.classList.add('current');
+        if (completed[i]) b.classList.add('done');
+        if (i >= unlocked) b.classList.add('locked');
+        if (completed[i]) b.title = `第 ${i + 1} 关 · 已通关`;
+        else if (i < unlocked) b.title = `进入第 ${i + 1} 关`;
+        else b.title = '先完成或跳过前面的关卡';
+        b.disabled = i >= unlocked;
+        b.addEventListener('click', () => loadLevel(i));
+        strip.appendChild(b);
+      }
+    }
+
+    function updateHeader() {
+      if (!level) return;
+      $('#levelBadge').textContent = endless ? '∞' : String(current + 1).padStart(2, '0');
+      $('#levelName').textContent = level.name;
+      $('#levelMeta').textContent = `目标 ${level.targets.size} · 禁区 ${level.reds.size} · ${level.diff}`;
+      $('#diffTag').textContent = level.diff;
+      $('#score').textContent = score;
+      $('#record').textContent = record;
+      $('#streak').textContent = streak;
+      $('#hintBtn').textContent = `给我一点提示 · ${hintsUsed}/3`;
+      $('#progressText').textContent = endless ? '无尽挑战' : `${current + 1} / 12`;
+      $('#hitMeter').textContent = `命中目标：0 / ${level.targets.size}`;
+      $('#sampleMeter').textContent = '实时预览';
+      $('#hint').classList.remove('show');
+      $('#hint').textContent = '';
+      $('#nextBtn').hidden = true;
+      setFeedback('试着让曲线穿过所有绿色格。');
+      drawStrip();
+    }
+
+    /* ---------------- 关卡切换 ---------------- */
+    function loadLevel(i, opts = {}) {
+      endless = false;
+      current = clamp(i, 0, 11);
+      hintsUsed = 0;
+      won = false;
+      rewarded = false;
+      level = makeLevel(specs[current], current, 0xabc100 + current * 191);
+      input.value = '';
+      $('#boardMsg').textContent = '曲线要全程留在棋盘内；每个目标格至少穿过一次。';
+      updateHeader();
+      draw();
+      if (!opts.silent) {
+        current = current;
+        save();
+      }
+    }
+
+    function startEndless() {
+      endless = true;
+      hintsUsed = 0;
+      won = false;
+      rewarded = false;
+      const seed = (Math.random() * 0xffffffff) >>> 0;
+      const rand = mulberry32(seed);
+      const kind = Math.floor(rand() * 5);
+      let spec;
+      if (kind === 0) {
+        const m = rand() * 0.54 - 0.27;
+        const b = rand() * 2.4 - 1.2;
+        spec = {
+          name: '无尽 · 斜线',
+          expr: `${m.toFixed(2)}x${b >= 0 ? '+' : ''}${b.toFixed(2)}`,
+          diff: '随机挑战',
+          hints: ['尝试一次函数，图像大致是一条斜线。', '观察目标格的升降趋势来判断斜率。', '形式为 y=mx+b。'],
+        };
+      } else if (kind === 1) {
+        const a = 0.035 + rand() * 0.035;
+        const c = -1.8 + rand() * 0.7;
+        spec = {
+          name: '无尽 · 浅碗',
+          expr: `${a.toFixed(3)}x^2${c >= 0 ? '+' : ''}${c.toFixed(2)}`,
+          diff: '随机挑战',
+          hints: ['这是开口向上的浅抛物线。', '图像关于 y 轴对称，顶点靠近中间。', '尝试 ax²+c。'],
+        };
+      } else if (kind === 2) {
+        const a = 1.1 + rand() * 0.9;
+        const b = 0.55 + rand() * 0.45;
+        const c = rand() * 0.7 - 0.35;
+        spec = {
+          name: '无尽 · 波形',
+          expr: `${a.toFixed(2)}sin(${b.toFixed(2)}x${c >= 0 ? '+' : ''}${c.toFixed(2)})`,
+          diff: '随机挑战',
+          hints: ['这是以 x 轴附近为中线的周期波。', '振幅大约在 1 到 2 之间。', '尝试 A·sin(Bx+C)。'],
+        };
+      } else if (kind === 3) {
+        const a = 0.25 + rand() * 0.32;
+        const c = -1.8 + rand() * 0.4;
+        spec = {
+          name: '无尽 · 折返',
+          expr: `${a.toFixed(2)}abs(x)${c >= 0 ? '+' : ''}${c.toFixed(2)}`,
+          diff: '随机挑战',
+          hints: ['图像左右对称，中央有一个尖点。', '两翼向外抬升。', '尝试 a·abs(x)+c。'],
+        };
+      } else {
+        const a = 0.8 + rand() * 0.6;
+        const b = 0.35 + rand() * 0.3;
+        const c = rand() * 0.3;
+        spec = {
+          name: '无尽 · 双频',
+          expr: `${a.toFixed(2)}cos(${b.toFixed(2)}x)+${c.toFixed(2)}sin(1.7x)`,
+          diff: '随机挑战',
+          hints: ['这是两种波形的叠加。', '主要走势由较慢的余弦决定。', '先猜出主波，再考虑小幅快速波纹。'],
+        };
+      }
+      level = makeLevel(spec, -1, seed);
+      current = -1;
+      input.value = '';
+      $('#boardMsg').textContent = '随机棋盘：目标位置每局都不同。';
+      updateHeader();
+      draw();
+      $('#progressText').textContent = '无尽挑战';
+      toast('新棋盘已生成');
+    }
+
+    /* ---------------- 判定 ---------------- */
+    function test() {
+      if (!level) return;
+      let fn;
+      try {
+        fn = parse(input.value.trim());
+      } catch (e) {
+        setFeedback(e.message, 'bad');
+        $('#sampleMeter').textContent = '表达式错误';
+        return;
+      }
+
+      const hit = new Set();
+      let bad = null;
+      let firstRed = null;
+      let firstOut = null;
+      let undefinedCount = 0;
+
+      for (let i = 0; i < SAMPLES; i++) {
+        const x = XMIN + ((XMAX - XMIN) * i) / (SAMPLES - 1);
+        let y;
+        try {
+          y = fn(x);
+        } catch (e) {
+          y = NaN;
+        }
+        if (!Number.isFinite(y)) {
+          undefinedCount++;
+          bad = bad || 'undefined';
+          continue;
+        }
+        const c = cellAt(x, y);
+        if (!c) {
+          if (firstOut === null) firstOut = x;
+          bad = bad || 'out';
+          continue;
+        }
+        const k = keyOf(c[0], c[1]);
+        if (level.reds.has(k)) {
+          if (firstRed === null) firstRed = x;
+          bad = 'red';
+        }
+        if (level.targets.has(k)) hit.add(k);
+      }
+
+      $('#hitMeter').textContent = `命中目标：${hit.size} / ${level.targets.size}`;
+      $('#sampleMeter').textContent = `已检查 ${SAMPLES.toLocaleString()} 点`;
+
+      if (firstRed !== null) {
+        setFeedback(`曲线进入禁区（约 x=${firstRed.toFixed(2)}）。红格一碰即失败。`, 'bad');
+        lose();
+        return;
+      }
+      if (firstOut !== null) {
+        setFeedback(`曲线在 x≈${firstOut.toFixed(2)} 越出棋盘。需要全程留在边界内。`, 'bad');
+        lose();
+        return;
+      }
+      if (undefinedCount) {
+        setFeedback(`函数在部分位置无定义（${undefinedCount} 个采样点）。避开除以 0 或负数开方。`, 'bad');
+        lose();
+        return;
+      }
+
+      if (hit.size === level.targets.size) {
+        if (won) {
+          setFeedback('这关已经通关啦，可以继续下一关。', 'ok');
+          return;
+        }
+        if (rewarded || (!endless && completed[current])) {
+          won = true;
+          setFeedback('已完成本关。重玩可以练习，但不会重复得分。', 'ok');
+          $('#nextBtn').hidden = current >= 11;
+          draw();
+          return;
+        }
+        won = true;
+        rewarded = true;
+        const base = endless ? 140 : 100;
+        const bonus =
+          Math.max(0, 45 - Math.floor(input.value.length / 3)) * 2 +
+          Math.max(0, 3 - hintsUsed) * 8;
+        const gained = base + bonus;
+        score += gained;
+        record = Math.max(record, score);
+        streak++;
+        if (!endless) {
+          completed[current] = true;
+          unlocked = Math.max(unlocked, Math.min(12, current + 2));
+        }
+        save();
+        updateHeader();
+        $('#nextBtn').hidden = current >= 11;
+        $('#hitMeter').textContent = `命中目标：${hit.size} / ${level.targets.size}`;
+        setFeedback(
+          `漂亮！3000 点全检通过，+${gained} 分。${hintsUsed ? '' : '无提示解出，额外奖励已计入。'}`,
+          'ok'
+        );
+        $('#boardMsg').textContent = '通关！可以进下一关，或者点「无尽」换一张随机棋盘。';
+        draw();
+        toast(`通关 +${gained} 分`);
+      } else {
+        lose();
+        const remain = level.targets.size - hit.size;
+        setFeedback(`安全通过，但还差 ${remain} 个目标格。调整函数再试。`, 'warn');
+      }
+    }
+
+    function lose() {
+      streak = 0;
+      $('#streak').textContent = streak;
+      save();
+    }
+
+    /* ---------------- 操作 ---------------- */
+    function resetInput() {
+      input.value = '';
+      won = false;
+      $('#nextBtn').hidden = true;
+      $('#boardMsg').textContent = '曲线要全程留在棋盘内；每个目标格至少穿过一次。';
+      // 注意：这里不清空 hintsUsed —— 清空等于送奖励
+      $('#hintBtn').textContent = `给我一点提示 · ${hintsUsed}/3`;
+      $('#hitMeter').textContent = `命中目标：0 / ${level.targets.size}`;
+      $('#sampleMeter').textContent = '实时预览';
+      setFeedback('输入一个函数，曲线会实时显示在棋盘上。');
+      draw();
+      input.focus();
+    }
+
+    function showHint() {
+      if (!level) return;
+      if (hintsUsed >= 3) {
+        toast('本关提示已经用完');
+        return;
+      }
+      const h = level.hints[hintsUsed];
+      hintsUsed++;
+      $('#hint').textContent = '提示 ' + hintsUsed + '：' + h;
+      $('#hint').classList.add('show');
+      $('#hintBtn').textContent = `给我一点提示 · ${hintsUsed}/3`;
+      if (hintsUsed === 3) setFeedback('已查看全部提示；通关奖励会相应减少。', 'warn');
+    }
+
+    function skip() {
+      if (score < 50) {
+        toast('积分不足 50，不能跳过');
+        return;
+      }
+      if (!window.confirm('跳过本关将扣除 50 分，继续吗？')) return;
+      score -= 50;
+      streak = 0;
+      if (!endless) {
+        unlocked = Math.max(unlocked, Math.min(12, current + 2));
+        loadLevel(current < 11 ? current + 1 : 0, { silent: true });
+        save();
+      } else {
+        startEndless();
+      }
+      toast('已跳过，扣除 50 分。');
+    }
+
+    function insertAtCursor(text) {
+      const s = input.selectionStart;
+      const e = input.selectionEnd;
+      const v = input.value;
+      input.value = v.slice(0, s) + text + v.slice(e);
+      const pos = s + text.length;
+      input.focus();
+      input.setSelectionRange(pos, pos);
+      draw();
+      $('#sampleMeter').textContent = '实时预览';
+    }
+
+    function backspace() {
+      const s = input.selectionStart;
+      const e = input.selectionEnd;
+      const v = input.value;
+      if (s === e && s > 0) {
+        input.value = v.slice(0, s - 1) + v.slice(e);
+        input.setSelectionRange(s - 1, s - 1);
+      } else {
+        input.value = v.slice(0, s) + v.slice(e);
+        input.setSelectionRange(s, s);
+      }
+      input.focus();
+      draw();
+      $('#sampleMeter').textContent = '实时预览';
+    }
+
+    /* ---------------- 事件 ---------------- */
+    $('#submitBtn').addEventListener('click', test);
+    $('#keypad').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.insert) insertAtCursor(b.dataset.insert);
+      else if (b.dataset.action === 'clear') {
+        input.value = '';
+        input.focus();
+        draw();
+      } else if (b.dataset.action === 'back') backspace();
+      else if (b.dataset.action === 'sign') insertAtCursor('-');
+    });
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        test();
+      }
+    });
+    input.addEventListener('input', () => {
+      draw();
+      $('#sampleMeter').textContent = '实时预览';
+    });
+
+    $('#hintBtn').addEventListener('click', showHint);
+    $('#skipBtn').addEventListener('click', skip);
+    $('#resetBtn').addEventListener('click', resetInput);
+    $('#endlessBtn').addEventListener('click', startEndless);
+    $('#nextBtn').addEventListener('click', () => {
+      if (endless) startEndless();
+      else if (current < 11) loadLevel(current + 1);
+      else toast('已经是最后一关了');
+    });
+
+    window.addEventListener('resize', draw);
+
+    // 主题切换后重绘（canvas 的颜色是读 CSS 变量算出来的）
+    new MutationObserver(() => {
+      const k = document.documentElement.dataset.theme || 'light';
+      if (k !== lastThemeKey) draw();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    /* ---------------- 启动 ---------------- */
+    loadLevel(current, { silent: true });
+    $('#score').textContent = score;
+    $('#record').textContent = record;
+    $('#streak').textContent = streak;
+  })();
+</script>

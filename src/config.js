@@ -20,6 +20,7 @@ export const SITE = {
 export const NAV = [
   { href: '/', label: '首页' },
   { href: '/tools/', label: '工具' },
+  { href: '/games/', label: '游戏' },
   { href: '/notes/', label: '笔记' },
   { href: '/about/', label: '关于' },
 ];

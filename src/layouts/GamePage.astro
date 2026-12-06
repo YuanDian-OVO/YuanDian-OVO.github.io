@@ -1,0 +1,41 @@
+---
+/**
+ * 游戏页公共外壳
+ * 用法：<GamePage game={getGame('2048')} howto={`<p>…</p>`}> 游戏本体 </GamePage>
+ */
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+
+const { game, howto, lede } = Astro.props;
+---
+<Base title={game.title} description={game.desc} path={`/games/${game.slug}/`}>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb">
+        <a href="/">首页</a><span>/</span>
+        <a href="/games/">游戏</a><span>/</span>
+        {game.title}
+      </div>
+      <h1>{game.title}</h1>
+      <p class="lede">{lede || game.desc}</p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 28px;">
+    <div class="wrap">
+      <slot />
+
+      {howto && (
+        <div class="prose-tool">
+          <h2>怎么玩</h2>
+          <div set:html={howto} />
+          <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap;">
+            <a class="tt-btn" href="/games/">
+              <Icon name="arrowRight" size={13} /> 返回游戏厅
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
+  </section>
+</Base>

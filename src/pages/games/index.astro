@@ -1,0 +1,264 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { GAMES, READY_GAMES } from '../../games/registry.js';
+
+const upcoming = GAMES.filter((g) => !g.ready);
+---
+
+<Base
+  title="游戏"
+  description="自己在浏览器里写的几个小游戏。不用登录，进度只存在你自己的机器上。"
+  path="/games/"
+>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
+      <h1>游戏厅</h1>
+      <p class="lede">
+        工具是为了省时间，游戏是为了花掉时间。<strong>都是纯前端</strong
+        >，打开就能玩，进度存在浏览器的 localStorage 里——换个设备就从头开始。
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 32px;">
+    <div class="wrap">
+      <div class="hall">
+        {READY_GAMES.map((g) => (
+          <a class="hall-card reveal" href={`/games/${g.slug}/`}>
+            <div class="hall-art" aria-hidden="true">
+              <svg viewBox="0 0 240 160" class="hall-svg" preserveAspectRatio="xMidYMid slice">
+                <defs>
+                  <linearGradient id={`g-${g.slug}`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="currentColor" stop-opacity=".55" />
+                    <stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <g class="hall-grid">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <line x1={i * 32} y1="0" x2={i * 32} y2="160" />
+                  ))}
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <line x1="0" y1={i * 32} x2="240" y2={i * 32} />
+                  ))}
+                </g>
+                <rect x="32" y="96" width="32" height="32" rx="4" class="hall-target" />
+                <rect x="96" y="64" width="32" height="32" rx="4" class="hall-target" />
+                <rect x="160" y="32" width="32" height="32" rx="4" class="hall-target" />
+                <rect x="64" y="128" width="32" height="32" rx="4" class="hall-danger" />
+                <rect x="128" y="96" width="32" height="32" rx="4" class="hall-danger" />
+                <path
+                  d="M0 150 C 40 140, 60 120, 96 104 S 150 70, 240 8"
+                  class="hall-curve"
+                  fill="none"
+                />
+              </svg>
+            </div>
+
+            <div class="hall-body">
+              <div class="hall-top">
+                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
+                <span class="hall-tag">{g.mode}</span>
+              </div>
+              <h2 class="hall-title">{g.title}<span class="en">{g.en}</span></h2>
+              <p class="hall-desc">{g.desc}</p>
+              <div class="hall-foot">
+                <div class="tool-tags">
+                  {g.tags.map((t) => <span class="tag">{t}</span>)}
+                  <span class="tag">{g.pace}</span>
+                </div>
+                <span class="hall-play">
+                  <Icon name="play" size={12} /> 开始
+                </span>
+              </div>
+            </div>
+          </a>
+        ))}
+
+        {upcoming.map((g) => (
+          <div class="hall-card is-soon">
+            <div class="hall-body">
+              <div class="hall-top">
+                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
+                <span class="hall-tag">筹备中</span>
+              </div>
+              <h2 class="hall-title">{g.title}<span class="en">{g.en}</span></h2>
+              <p class="hall-desc">{g.desc}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <p class="hall-note">
+        游戏数量不多，因为每个都想自己先玩到不想关。慢慢加。
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .hall {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .hall-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 330px minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    overflow: hidden;
+    transition:
+      transform 0.35s var(--ease),
+      box-shadow 0.35s var(--ease),
+      border-color 0.35s var(--ease);
+    color: var(--accent);
+  }
+  a.hall-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--line-2);
+  }
+
+  .hall-art {
+    position: relative;
+    background:
+      radial-gradient(120% 100% at 20% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+      var(--paper-2);
+    border-right: 1px solid var(--line);
+    overflow: hidden;
+  }
+  .hall-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: var(--accent);
+  }
+  .hall-grid line {
+    stroke: color-mix(in srgb, var(--ink) 12%, transparent);
+    stroke-width: 1;
+  }
+  .hall-target {
+    fill: color-mix(in srgb, var(--ok) 22%, transparent);
+    stroke: var(--ok);
+    stroke-width: 1.4;
+  }
+  .hall-danger {
+    fill: color-mix(in srgb, var(--err) 18%, transparent);
+    stroke: color-mix(in srgb, var(--err) 70%, transparent);
+    stroke-width: 1.2;
+  }
+  .hall-curve {
+    stroke: var(--accent);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
+  }
+  a.hall-card:hover .hall-curve {
+    stroke-width: 3.2;
+  }
+
+  .hall-body {
+    padding: 22px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+  .hall-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .hall-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px 9px;
+  }
+  .hall-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    margin-top: 16px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hall-title .en {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    color: var(--ink-4);
+  }
+  .hall-desc {
+    margin-top: 10px;
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--ink-3);
+    flex: 1;
+  }
+  .hall-foot {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .hall-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  a.hall-card:hover .hall-play {
+    color: var(--accent-2);
+  }
+
+  .hall-card.is-soon {
+    color: var(--ink-4);
+    border-style: dashed;
+    background: var(--paper-2);
+  }
+  .hall-card.is-soon .hall-title {
+    color: var(--ink-3);
+  }
+
+  .hall-note {
+    margin-top: 28px;
+    font-size: 12.5px;
+    color: var(--ink-4);
+    font-family: var(--font-mono);
+    letter-spacing: 0.04em;
+  }
+
+  @media (max-width: 860px) {
+    .hall-card {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hall-art {
+      height: 150px;
+      border-right: 0;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+</style>

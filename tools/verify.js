@@ -475,6 +475,79 @@ async function main() {
   await sleep(600);
   if (WANT_SHOTS) await shot('tool-geometry-1440', { height: 1000 });
 
+  /* ---------- 游戏 ---------- */
+  await goto(BASE + '/games/');
+  await sleep(700);
+  results.games = await cdp.eval(`(() => ({
+    title: document.title,
+    cards: document.querySelectorAll('a.hall-card').length,
+    links: [...document.querySelectorAll('a.hall-card')].map((a) => a.getAttribute('href')),
+    nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
+  }))()`);
+  check('游戏厅有 1 个可玩游戏', results.games.cards === 1, String(results.games.cards));
+  check('游戏厅链接指向函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
+  check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
+  if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
+
+  await goto(BASE + '/games/function-chess/');
+  await sleep(900);
+  results.funcChess = await cdp.eval(`(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent,
+    painted: (() => {
+      const c = document.querySelector('#board');
+      const g = c.getContext('2d');
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n;
+    })(),
+    slots: document.querySelectorAll('.fc-cell').length,
+    level: document.getElementById('levelName')?.textContent,
+  }))()`);
+  check('函数棋页标题', results.funcChess.h1 === '函数棋', results.funcChess.h1);
+  check('棋盘已绘制', results.funcChess.painted > 5000, String(results.funcChess.painted));
+  check('关卡进度 12 格', results.funcChess.slots === 12, String(results.funcChess.slots));
+
+  // 解第 1 关
+  await cdp.eval(`(() => { const i = document.querySelector('#expr'); i.value = '0.8x'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#submitBtn').click(); })()`);
+  await sleep(300);
+  results.funcChess.run = await cdp.eval(`(() => ({
+    text: document.getElementById('feedbackText')?.textContent,
+    ok: document.getElementById('feedback')?.className,
+    score: document.getElementById('score')?.textContent,
+    next: !document.getElementById('nextBtn')?.hidden,
+  }))()`);
+  check('第 1 关能通关', /全检通过/.test(results.funcChess.run.text || ''), results.funcChess.run.text);
+  check('通关后出现「下一关」', results.funcChess.run.next === true, String(results.funcChess.run.next));
+  check('通关加分', Number(results.funcChess.run.score) > 0, results.funcChess.run.score);
+
+  // 提示用掉后点重置不应恢复
+  await cdp.eval(`document.querySelector('#hintBtn').click()`);
+  await sleep(150);
+  const hintA = await cdp.eval(`document.getElementById('hintBtn').textContent`);
+  await cdp.eval(`document.querySelector('#resetBtn').click()`);
+  await sleep(150);
+  const hintB = await cdp.eval(`document.getElementById('hintBtn').textContent`);
+  check('重置不清空已用提示', hintA === hintB, hintA + ' -> ' + hintB);
+
+  // 错答要有反馈
+  await cdp.eval(`(() => { const i = document.querySelector('#expr'); i.value = 'x+9'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#submitBtn').click(); })()`);
+  await sleep(250);
+  results.funcChess.bad = await cdp.eval(`document.getElementById('feedbackText')?.textContent`);
+  check('越界曲线会报错', /越出棋盘|穿过|禁区/.test(results.funcChess.bad || ''), results.funcChess.bad);
+
+  // 刷新后回到该打的关
+  await goto(BASE + '/games/function-chess/');
+  await sleep(900);
+  results.funcChess.reload = await cdp.eval(`({
+    level: document.getElementById('levelName')?.textContent,
+    badge: document.getElementById('levelBadge')?.textContent,
+  })`);
+  check('刷新后停在第 2 关', results.funcChess.reload.badge === '02', JSON.stringify(results.funcChess.reload));
+
+  if (WANT_SHOTS) await shot('game-1440', { height: 1000 });
+
   /* ---------- 笔记 ---------- */
   await goto(BASE + '/notes/');
   results.notes = await cdp.eval(`(() => ({

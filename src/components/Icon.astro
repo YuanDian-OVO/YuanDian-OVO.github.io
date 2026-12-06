@@ -34,6 +34,9 @@ const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
   ruler: '<path d="m16 2 6 6L8 22l-6-6z"/><path d="m7.5 10.5 2 2M10 8l2 2M12.5 5.5l2 2M5 13l2 2"/>',
   layers: '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/>',
+  game: '<rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 10v4M5 12h4M16 11h.01M18.5 13.5h.01"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
 };
 const { name } = Astro.props;
 const svg = ICONS[name] || ICONS.tools;
