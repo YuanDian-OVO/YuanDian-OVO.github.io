@@ -1395,3 +1395,30 @@ html[data-density='compact'] .hall-foot {
   border-radius: 4px;
   background: var(--paper);
 }
+/* 窄屏上表格第一列会被挤成两三个字一行，横向滚动又要来回划，
+   都不好读。直接改成「一行一条」：表头藏掉，每行的单元格竖着排。 */
+@media (max-width: 720px) {
+  .rule-html table,
+  .rule-html thead,
+  .rule-html tbody,
+  .rule-html tr,
+  .rule-html th,
+  .rule-html td { display: block; }
+  .rule-html thead { display: none; }
+  .rule-html table { font-size: 13px; }
+  .rule-html tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rule-html tr:last-child { border-bottom: 0; }
+  .rule-html td {
+    padding: 1px 0;
+    border-bottom: 0;
+    line-height: 1.75;
+  }
+  .rule-html td:first-child {
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+}
