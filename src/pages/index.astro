@@ -32,7 +32,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
       <aside class="hero-side">
         <div class="stat-list">
           <div class="stat">
-            <span class="stat-num" data-count={READY.length}>0</span>
+            <span class="stat-num" data-count={READY.length}>{READY.length}</span>
             <span class="stat-label">个工具可用</span>
           </div>
           <div class="stat">
@@ -40,7 +40,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
             <span class="stat-label">个账号要注册</span>
           </div>
           <div class="stat">
-            <span class="stat-num" data-count="1">0</span>
+            <span class="stat-num" data-count="1">1</span>
             <span class="stat-label">个工具可以选择联网</span>
           </div>
         </div>
@@ -181,6 +181,9 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
   // 统计数字滚动
   const nodes = document.querySelectorAll('[data-count]');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // HTML 里预渲染的是终值（无 JS / 首屏无动画时数字也是对的），
+  // 这里再归零，等它进入视口才数上去。
+  nodes.forEach((n) => (n.textContent = '0'));
   if (!reduce && nodes.length) {
     const io = new IntersectionObserver(
       (entries) => {
@@ -208,6 +211,12 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
       { threshold: 0.4 }
     );
     nodes.forEach((n) => io.observe(n));
+    // 兜底：两秒半还没轮到的直接给终值，宁可不动也不能显示 0
+    setTimeout(() => {
+      nodes.forEach((n) => {
+        if (n.textContent !== n.dataset.count) n.textContent = n.dataset.count;
+      });
+    }, 2500);
   } else {
     nodes.forEach((n) => (n.textContent = n.dataset.count));
   }
