@@ -1291,27 +1291,27 @@
     };
   }
 
-  var COL = { fixed: "#1e3a5f", driver: "#0ea5e9", follower: "#6366f1" };
+  var COL = { fixed: "#121821", driver: "#1f4f75", follower: "#8a5418" };
 
   /* 浅色 / 深色两套绘图色板：画布背景由 CSS 负责，这里只管线、点、标注。
      深色模式把「黑线」换成浅灰、「白描边」换成深色底描边，保证浅色画布上的
      高对比关系在深色画布上同样成立。 */
   var THEMES = {
     light: {
-      grid: "#e6edf9", base: "#1e3a5f", aux: "#94a3b8", hi: "#0ea5e9",
-      mark: "#5b7291", parallel: "#0d9488",
-      traceF: "rgba(99,102,241,.5)", traceD: "rgba(14,165,233,.75)",
-      polyFill: "rgba(14,165,233,.16)", polyStroke: "#0ea5e9",
-      halo: "#fff", labelHalo: "rgba(255,255,255,.95)", labelFixed: "#1e3a5f",
-      col: { fixed: "#1e3a5f", driver: "#0ea5e9", follower: "#6366f1" }
+      grid: "#dee6ef", base: "#121821", aux: "#6c7787", hi: "#1f4f75",
+      mark: "#6c7787", parallel: "#1d6455",
+      traceF: "rgba(31,79,117,.45)", traceD: "rgba(20,58,88,.8)",
+      polyFill: "rgba(31,79,117,.13)", polyStroke: "#1f4f75",
+      halo: "#f2f5f9", labelHalo: "rgba(242,245,249,.96)", labelFixed: "#121821",
+      col: { fixed: "#121821", driver: "#1f4f75", follower: "#8a5418" }
     },
     dark: {
-      grid: "#1b2740", base: "#a9bfdb", aux: "#5b7291", hi: "#38bdf8",
-      mark: "#8aa2c0", parallel: "#2dd4bf",
-      traceF: "rgba(129,140,248,.55)", traceD: "rgba(56,189,248,.75)",
-      polyFill: "rgba(56,189,248,.18)", polyStroke: "#38bdf8",
-      halo: "#070c16", labelHalo: "rgba(7,12,22,.92)", labelFixed: "#dbe6f5",
-      col: { fixed: "#dbe6f5", driver: "#38bdf8", follower: "#818cf8" }
+      grid: "#222a35", base: "#e4eaf2", aux: "#7d8797", hi: "#7db0da",
+      mark: "#aab4c2", parallel: "#5cb8a4",
+      traceF: "rgba(125,176,218,.42)", traceD: "rgba(162,200,230,.8)",
+      polyFill: "rgba(125,176,218,.15)", polyStroke: "#7db0da",
+      halo: "#0c1016", labelHalo: "rgba(12,16,22,.94)", labelFixed: "#e4eaf2",
+      col: { fixed: "#e4eaf2", driver: "#7db0da", follower: "#dd9a5c" }
     }
   };
   // 视图留白系数：图与画布边缘之间留出约 12% 空间，否则点标签会被裁掉

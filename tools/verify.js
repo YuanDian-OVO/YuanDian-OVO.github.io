@@ -814,7 +814,10 @@ async function main() {
   results.infra = await cdp.eval(`(async () => {
     const head = {
       ico: !!document.querySelector('link[rel="icon"][href="/favicon.ico"]'),
-      svg: !!document.querySelector('link[rel="icon"][href="/favicon.svg"]'),
+      // 脚下这个 href 会被首帧脚本按主题改成 favicon-dark.svg，
+      // 所以只认「有一个带 data-yd-favicon 的 svg 图标」，再核它落在两个已知文件上。
+      svg: document.querySelector('link[rel="icon"][type="image/svg+xml"][data-yd-favicon]') !== null,
+      svgHref: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
       apple: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'),
       manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href'),
       sitemap: document.querySelector('link[rel="sitemap"]')?.getAttribute('href'),
@@ -834,7 +837,7 @@ async function main() {
     };
   })()`);
   check('favicon.ico 已声明', results.infra.ico, JSON.stringify(results.infra));
-  check('favicon.svg 已声明', results.infra.svg, JSON.stringify(results.infra));
+  check('favicon.svg 已声明', results.infra.svg && ['/favicon.svg', '/favicon-dark.svg'].includes(results.infra.svgHref), JSON.stringify(results.infra));
   check('apple-touch-icon 指向 PNG', results.infra.apple === '/apple-touch-icon.png', results.infra.apple);
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
@@ -846,8 +849,31 @@ async function main() {
 
   /* ---------- 深色 ---------- */
   await goto(BASE + '/');
+  // 深色现在是默认，先确认首屏就是深色，再点一次切到浅色，再点回来
+  results.darkDefault = await cdp.eval(`(() => ({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('yd-theme'),
+    themeColor: document.querySelector('meta[name="theme-color"]')?.content,
+  }))()`);
+  check('默认是深色', results.darkDefault.theme === 'dark', JSON.stringify(results.darkDefault));
+  check('默认深色 theme-color 同步', results.darkDefault.themeColor === '#0c1016', String(results.darkDefault.themeColor));
+
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
-  await sleep(500);
+  await sleep(400);
+  results.light = await cdp.eval(`(() => ({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('yd-theme'),
+    paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+    favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
+    themeColor: document.querySelector('meta[name="theme-color"]')?.content,
+  }))()`);
+  check('能切到浅色', results.light.theme === 'light' && results.light.stored === 'light', JSON.stringify(results.light));
+  check('浅色换回普通图标', results.light.favicon === '/favicon.svg', String(results.light.favicon));
+  check('浅色 theme-color 同步', results.light.themeColor === '#f2f5f9', String(results.light.themeColor));
+  await shot('home-light-1440', { full: true });
+
+  await cdp.eval(`document.getElementById('theme-toggle').click()`);
+  await sleep(400);
   results.dark = await cdp.eval(`(() => ({
     theme: document.documentElement.dataset.theme,
     stored: localStorage.getItem('yd-theme'),
@@ -856,9 +882,9 @@ async function main() {
     favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
-  check('深色模式', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
-  check('深色换亮蓝图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
-  check('深色 theme-color 同步', results.dark.themeColor === '#080e1a', String(results.dark.themeColor));
+  check('切回深色', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
+  check('深色换深色图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
+  check('深色 theme-color 同步', results.dark.themeColor === '#0c1016', String(results.dark.themeColor));
   await shot('home-dark-1440', { full: true });
 
   /* ---------- 移动端 ---------- */

@@ -9,7 +9,7 @@ const desc = description || SITE.description;
 const current = path || Astro.url.pathname;
 ---
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,7 +29,7 @@ const current = path || Astro.url.pathname;
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content={new URL('/icon-512.png', SITE.url).href} />
-    <meta name="theme-color" content="#f5f8fd" />
+    <meta name="theme-color" content="#0c1016" />
     <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
 
@@ -52,10 +52,12 @@ const current = path || Astro.url.pathname;
         var t;
         try {
           t = localStorage.getItem('yd-theme');
-          if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          // 深色是默认；只有用户手动切过浅色才用浅色
+          if (t !== 'light' && t !== 'dark') t = 'dark';
           d.dataset.theme = t;
         } catch (e) {
-          t = 'light';
+          t = 'dark';
+          d.dataset.theme = 'dark';
         }
         // 深色下换一版亮蓝图标，不然在深色标签栏里发闷
         var link = document.querySelector('[data-yd-favicon]');

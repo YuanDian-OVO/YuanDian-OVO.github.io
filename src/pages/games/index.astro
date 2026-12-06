@@ -126,17 +126,15 @@ const upcoming = GAMES.filter((g) => !g.ready);
       border-color 0.35s var(--ease);
     color: var(--accent);
   }
+  /* 不浮起来，只把边线加深——浮起来太像模板 */
   .hall-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-lg);
     border-color: var(--line-2);
+    background: color-mix(in srgb, var(--paper) 92%, var(--ink));
   }
 
   .hall-art {
     position: relative;
-    background:
-      radial-gradient(120% 100% at 20% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
-      var(--paper-2);
+    background: var(--paper-2);
     border-right: 1px solid var(--line);
     overflow: hidden;
   }
@@ -159,7 +157,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
     text-transform: uppercase;
     color: var(--ink-3);
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     padding: 3px 9px;
   }
   .hall-title {

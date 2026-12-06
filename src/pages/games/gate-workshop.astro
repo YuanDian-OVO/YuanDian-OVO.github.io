@@ -114,6 +114,12 @@ const howto = `
     border: 1px solid var(--line);
     border-radius: var(--radius);
     background: var(--paper-2);
+    /* 结构线统一用 ink 的透明度：浅色是深墨线，深色自动变成浅线，
+       两套主题都不用单独调，也不会出现「深色下看不见框」的问题。 */
+    --gw-line: color-mix(in srgb, var(--ink) 42%, transparent);
+    --gw-line-soft: color-mix(in srgb, var(--ink) 22%, transparent);
+    --gw-panel: color-mix(in srgb, var(--paper-2) 42%, var(--paper));
+    --gw-fill: color-mix(in srgb, var(--ink) 5%, var(--paper));
   }
   .gw-stage:fullscreen {
     width: 100vw;
@@ -197,7 +203,7 @@ const howto = `
     align-items: center;
     gap: 2px;
     padding: 2px;
-    border: 1px solid var(--line-2);
+    border: 1px solid var(--gw-line);
     border-radius: 8px;
     background: var(--paper);
   }
@@ -237,9 +243,9 @@ const howto = `
     gap: 5px;
     height: 30px;
     padding: 0 11px;
-    border: 1px solid var(--line-2);
-    border-radius: 8px;
-    background: var(--paper);
+    border: 1px solid var(--gw-line);
+    border-radius: var(--radius-sm);
+    background: var(--gw-panel);
     color: var(--ink-2);
     font-size: 12.5px;
     font-family: inherit;
@@ -253,7 +259,7 @@ const howto = `
   }
   .gw-btn-rm,
   .gw-btn-rm:hover {
-    border-color: color-mix(in srgb, var(--err) 45%, var(--line-2));
+    border-color: color-mix(in srgb, var(--err) 45%, var(--gw-line));
     color: var(--err);
   }
   .gw-btn-rm:hover {
@@ -268,7 +274,7 @@ const howto = `
     display: grid;
     grid-template-columns: 74px minmax(0, 1fr) 54px 158px;
     gap: 10px;
-    height: clamp(280px, 38vh, 360px);
+    height: clamp(300px, 44vh, 430px);
   }
   .gw-stage:fullscreen .gw-main {
     height: auto;
@@ -291,20 +297,20 @@ const howto = `
     gap: 3px;
     height: var(--gw-row-h, 46px);
     padding: 0 3px 0 8px;
-    border: 1px solid var(--line-2);
-    border-radius: 9px;
-    background: var(--paper);
+    border: 1px solid var(--gw-line);
+    border-radius: var(--radius-sm);
+    background: var(--gw-panel);
     cursor: pointer;
     font-family: var(--font-mono);
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
   }
   .gw-sw-name {
-    font-size: 12px;
+    font-size: calc(var(--gw-font, 12.5px) * 0.95);
     font-weight: 700;
     color: var(--ink-2);
   }
   .gw-sw-bit {
-    font-size: 10px;
+    font-size: calc(var(--gw-font, 12.5px) * 0.76);
     color: var(--ink-4);
   }
   .gw-sw[aria-pressed='true'] {
@@ -321,8 +327,8 @@ const howto = `
     position: relative;
     z-index: 3;
     flex: 0 0 auto;
-    width: 24px;
-    height: 24px;
+    width: calc(var(--gw-port, 11px) * 2.2);
+    height: calc(var(--gw-port, 11px) * 2.2);
     margin-right: -16px;
     display: grid;
     place-items: center;
@@ -333,10 +339,10 @@ const howto = `
   }
   .gw-src::after {
     content: '';
-    width: 9px;
-    height: 9px;
+    width: var(--gw-port, 9px);
+    height: var(--gw-port, 9px);
     border-radius: 50%;
-    border: 2px solid var(--line-2);
+    border: 2px solid var(--gw-line);
     background: var(--paper);
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease), transform 0.15s var(--ease);
   }
@@ -360,11 +366,9 @@ const howto = `
     min-height: 0;
     display: grid;
     place-items: center;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    background:
-      radial-gradient(130% 100% at 0% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 68%),
-      var(--paper);
+    border: 1px solid var(--gw-line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
     overflow: hidden;
   }
   /* 网格按内容收缩，不参与 board 的尺寸计算 */
@@ -384,8 +388,8 @@ const howto = `
   }
   .gw-wire {
     fill: none;
-    stroke: var(--line-2);
-    stroke-width: 2;
+    stroke: var(--gw-line);
+    stroke-width: 2.2;
     stroke-linecap: round;
     pointer-events: stroke;
     cursor: pointer;
@@ -427,20 +431,20 @@ const howto = `
     height: var(--gw-row-h, 46px);
     display: grid;
     place-items: center;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
   }
   .gw-slot.is-empty {
-    border: 1.5px dashed var(--line-2);
-    background: color-mix(in srgb, var(--ink) 2%, transparent);
+    border: 1.5px dashed var(--gw-line-soft);
+    background: var(--gw-fill);
     cursor: pointer;
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
   }
   .gw-slot.is-empty::after {
     content: '+';
     font-family: var(--font-mono);
-    font-size: 15px;
+    font-size: calc(var(--gw-font, 12.5px) * 1.2);
     line-height: 1;
-    color: var(--ink-4);
+    color: var(--ink-3);
   }
   .gw-slot.is-empty:hover {
     border-color: var(--accent);
@@ -465,13 +469,13 @@ const howto = `
     place-items: center;
     align-content: center;
     padding: 0;
-    border: 1.5px solid var(--line-2);
-    border-radius: 9px;
-    background: var(--paper);
-    box-shadow: 0 1px 2px rgba(13, 23, 41, 0.05);
+    border: 1.5px solid var(--gw-line);
+    border-radius: var(--radius-sm);
+    background: var(--gw-panel);
+    box-shadow: none;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: var(--gw-font, 12.5px);
     font-weight: 700;
     letter-spacing: 0.05em;
     line-height: 1.1;
@@ -495,7 +499,7 @@ const howto = `
     display: block;
     margin-top: 1px;
     font-family: var(--font-body);
-    font-size: 8.5px;
+    font-size: calc(var(--gw-font, 12.5px) * 0.66);
     font-weight: 400;
     letter-spacing: 0;
     color: var(--ink-4);
@@ -505,8 +509,8 @@ const howto = `
   .gw-port {
     position: absolute;
     z-index: 4;
-    width: 24px;
-    height: 24px;
+    width: calc(var(--gw-port, 11px) * 2.2);
+    height: calc(var(--gw-port, 11px) * 2.2);
     display: grid;
     place-items: center;
     padding: 0;
@@ -516,10 +520,10 @@ const howto = `
   }
   .gw-port::after {
     content: '';
-    width: 9px;
-    height: 9px;
+    width: var(--gw-port, 9px);
+    height: var(--gw-port, 9px);
     border-radius: 50%;
-    border: 2px solid var(--line-2);
+    border: 2px solid var(--gw-line);
     background: var(--paper);
     transition: border-color 0.14s var(--ease), background 0.14s var(--ease), transform 0.14s var(--ease);
   }
@@ -536,10 +540,10 @@ const howto = `
     transform: scale(1.4);
   }
   .gw-port-in {
-    left: -12px;
+    left: calc(var(--gw-port, 11px) * -1.1);
   }
   .gw-port-out {
-    right: -12px;
+    right: calc(var(--gw-port, 11px) * -1.1);
   }
   .gw-port.is-target::after {
     border-color: var(--accent-3);
@@ -567,9 +571,9 @@ const howto = `
     width: 100%;
     height: var(--gw-row-h, 46px);
     padding: 0;
-    border: 1.5px solid var(--line-2);
-    border-radius: 9px;
-    background: var(--paper);
+    border: 1.5px solid var(--gw-line);
+    border-radius: var(--radius-sm);
+    background: var(--gw-panel);
     cursor: crosshair;
     transition: border-color 0.15s var(--ease);
   }
@@ -581,10 +585,10 @@ const howto = `
     animation: gw-pulse 0.95s var(--ease) infinite;
   }
   .gw-lamp-dot {
-    width: 15px;
-    height: 15px;
+    width: clamp(10px, calc(var(--gw-row-h, 46px) * 0.3), 22px);
+    height: clamp(10px, calc(var(--gw-row-h, 46px) * 0.3), 22px);
     border-radius: 50%;
-    border: 2px solid var(--line-2);
+    border: 2px solid var(--gw-line);
     background: transparent;
     transition: background 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
   }
@@ -595,7 +599,7 @@ const howto = `
   }
   .gw-lamp-val {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: calc(var(--gw-font, 12.5px) * 0.8);
     color: var(--ink-4);
   }
   .gw-lamp.on .gw-lamp-val {
@@ -641,7 +645,8 @@ const howto = `
   }
   .gw-dot {
     width: 100%;
-    max-width: 30px;
+    min-width: 0;
+    min-height: 0;
     aspect-ratio: 1;
     justify-self: start;
     padding: 0;
@@ -685,7 +690,7 @@ const howto = `
     justify-content: space-between;
     gap: 12px;
     padding-top: 10px;
-    border-top: 1px solid var(--line);
+    border-top: 1px solid var(--gw-line);
   }
   .gw-drawer-l {
     display: flex;
@@ -715,7 +720,7 @@ const howto = `
     min-width: 62px;
     height: 40px;
     padding: 0 10px;
-    border: 1.5px solid var(--line-2);
+    border: 1.5px solid var(--gw-line);
     border-radius: 8px;
     background: var(--paper);
     color: var(--ink-2);
@@ -832,7 +837,7 @@ const howto = `
     .gw-main {
       grid-template-columns: 60px minmax(0, 1fr) 44px 118px;
       gap: 7px;
-      height: clamp(200px, 38vh, 300px);
+      height: clamp(210px, 40vh, 330px);
     }
     .gw-title {
       font-size: 13px;
@@ -874,12 +879,7 @@ const howto = `
     .gw-tt-head {
       font-size: 9px;
     }
-    .gw-sw-name {
-      font-size: 11px;
-    }
-    .gw-gate {
-      font-size: 11px;
-    }
+    /* 这里不再写死字号：layout() 算出的 --gw-font 已经按屏幕收过一档 */
   }
 
   /* 手机横屏全屏：高度吃满 */
@@ -1019,25 +1019,57 @@ const howto = `
     }
 
     /* ---------------- 布局：唯一一套引擎 ---------------- */
+    // 元件大小不是写死的，是按「这一关有几列几行 + 舞台现在多大」算出来的：
+    // 格子越少就长得越大，格子越多就自动收窄，永远塞得下，也永远不会小得点不中。
     function layout() {
       const L = level();
       const availW = board.clientWidth;
       const availH = board.clientHeight;
       if (!availW || !availH) return;
 
-      const gapX = L.cols > 1 ? Math.max(16, Math.min(52, availW * 0.06)) : 0;
-      const gapY = Math.max(5, Math.min(16, availH * 0.05));
+      // 端口是绝对定位压在格子边界上的小圆点，四周得给它们留出位置
+      const innerW = Math.max(80, availW - 26);
+      const innerH = Math.max(60, availH - 22);
 
-      let colW = (availW - gapX * (L.cols - 1) - 20) / L.cols;
-      let rowH = (availH - gapY * (L.rows - 1) - 16) / L.rows;
+      // 缝随元件数缩：格少的时候分开一点显整齐，格多的时候缝太宽会散
+      const gapX = L.cols > 1 ? Math.max(14, Math.min(46, innerW * 0.055)) : 0;
+      const gapY = L.rows > 1 ? Math.max(8, Math.min(26, innerH * 0.06)) : 0;
 
-      colW = Math.max(44, Math.min(colW, 190));
-      rowH = Math.max(22, Math.min(rowH, 62));
+      const fitW = (innerW - gapX * (L.cols - 1)) / L.cols;
+      const fitH = (innerH - gapY * (L.rows - 1)) / L.rows;
+
+      // 宽高比封在 1.5:1 以内——以前只按列宽算，格子被拉成又低又长的一条。
+      let colW = Math.min(fitW, fitH * 1.5);
+      let rowH = Math.min(fitH, colW * 1.25);
+      colW = Math.min(colW, rowH * 1.5);
+
+      // 触摸下限；上限放到「全屏大屏也吃得下」，免得上限把小关卡钉死在一个尺寸上。
+      // 下限本身也不能超过算出来的格位，否则手机横屏上 5 列 × 4 行会被撑出棋盘。
+      const floorCol = Math.min(56, fitW);
+      const floorRow = Math.min(30, fitH);
+      colW = Math.max(floorCol, Math.min(colW, 380));
+      rowH = Math.max(floorRow, Math.min(rowH, 180));
+
+      // 元件定下来之后，把用不完的横向空间摊进列缝里：
+      // 否则一关只有两列时全挤在中间一小块，两边大片空白，看着也不像「适配过」。
+      let finalGapX = 0;
+      if (L.cols > 1) {
+        const spare = innerW - L.cols * colW;
+        finalGapX = Math.max(gapX, Math.min(spare / (L.cols - 1), 120));
+      }
+      let finalGapY = 0;
+      if (L.rows > 1) {
+        const spare = innerH - L.rows * rowH;
+        finalGapY = Math.max(gapY, Math.min(spare / (L.rows - 1), 60));
+      }
 
       stage.style.setProperty('--gw-col-w', colW + 'px');
       stage.style.setProperty('--gw-row-h', rowH + 'px');
-      stage.style.setProperty('--gw-gap-x', gapX + 'px');
-      stage.style.setProperty('--gw-gap-y', gapY + 'px');
+      stage.style.setProperty('--gw-gap-x', finalGapX + 'px');
+      stage.style.setProperty('--gw-gap-y', finalGapY + 'px');
+      // 字号跟着元件走，格子大了字还缩着就显得空
+      stage.style.setProperty('--gw-font', Math.max(11, Math.min(22, rowH * 0.27)) + 'px');
+      stage.style.setProperty('--gw-port', Math.max(8, Math.min(18, rowH * 0.15)) + 'px');
 
       gridEl.style.gridTemplateColumns = `repeat(${L.cols}, ${colW}px)`;
       gridEl.style.gridTemplateRows = `repeat(${L.rows}, ${rowH}px)`;

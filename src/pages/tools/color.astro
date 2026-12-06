@@ -18,12 +18,12 @@ const tool = getTool('color');
         </div>
       </div>
       <div style="padding: 18px;">
-        <input type="color" id="picker" value="#2563eb" class="color-input" aria-label="选颜色" />
+        <input type="color" id="picker" value="#1f4f75" class="color-input" aria-label="选颜色" />
       </div>
       <div class="color-fields">
         <div class="tt-field">
           <label for="hex">HEX</label>
-          <input class="tt-input" id="hex" type="text" value="#2563eb" spellcheck="false" />
+          <input class="tt-input" id="hex" type="text" value="#1f4f75" spellcheck="false" />
         </div>
         <div class="tt-field">
           <label for="rgb">RGB</label>
@@ -42,7 +42,7 @@ const tool = getTool('color');
         <span class="tt-label" id="wcag-level"></span>
       </div>
       <div style="padding: 20px;">
-        <div id="preview" class="preview" style="background:#2563eb;color:#ffffff;">
+        <div id="preview" class="preview" style="background:#1f4f75;color:#f2f5f9;">
           <span style="font-size: 26px; line-height:1.2;">原点 YUANDIAN</span>
           <span style="font-size: 13px; opacity: .85;">The quick brown fox jumps over the lazy dog</span>
         </div>
@@ -259,7 +259,7 @@ const tool = getTool('color');
         const rgb = hslToRgb({ h: v.h ?? hsl.h, s: v.s, l: v.l });
         const hx = '#' + toHex(rgb.r) + toHex(rgb.g) + toHex(rgb.b);
         const lum = luminance(rgb);
-        const fg = lum > 0.45 ? '#0d1729' : '#f5f8fd';
+        const fg = lum > 0.45 ? '#121821' : '#f2f5f9';
         return `<div class="swatch" data-hex="${hx}" style="background:${hx};color:${fg};">
           <span>${v.label}</span><span>${hx.toUpperCase()}</span>
         </div>`;

@@ -234,7 +234,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     align-items: baseline;
     gap: 8px;
     border: 1px solid var(--line);
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: var(--paper);
     padding: 7px 15px;
   }
@@ -460,7 +460,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
   .fc-tab.on {
     background: var(--paper);
     color: var(--accent);
-    box-shadow: 0 1px 2px rgba(13, 23, 41, 0.06);
+    box-shadow: none;
   }
   .fc-keys {
     display: grid;
@@ -630,7 +630,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     opacity: 0;
     pointer-events: none;
     padding: 10px 18px;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     border: 1px solid var(--line-2);
     background: var(--ink);
     color: var(--paper);
@@ -754,14 +754,14 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       const cs = getComputedStyle(document.documentElement);
       const g = (n, fb) => (cs.getPropertyValue(n) || '').trim() || fb;
       return {
-        bg: g('--paper-2', '#ecf2fb'),
-        grid: g('--line', '#dbe4f2'),
-        axis: g('--line-2', '#c4d2e8'),
-        label: g('--ink-4', '#a0aec4'),
-        accent: g('--accent', '#2563eb'),
-        ok: g('--ok', '#0f766e'),
-        warn: g('--warn', '#b45309'),
-        err: g('--err', '#dc2626'),
+        bg: g('--paper-2', '#ece8df'),
+        grid: g('--line', '#d7dfe9'),
+        axis: g('--line-2', '#b9c5d3'),
+        label: g('--ink-4', '#9aa5b3'),
+        accent: g('--accent', '#1f4f75'),
+        ok: g('--ok', '#1d6455'),
+        warn: g('--warn', '#8a5418'),
+        err: g('--err', '#8e2b25'),
       };
     }
 

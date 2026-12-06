@@ -14,7 +14,7 @@
     if (lightIcon) lightIcon.hidden = dark;
     if (darkIcon) darkIcon.hidden = !dark;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#080e1a' : '#f5f8fd');
+    if (meta) meta.setAttribute('content', dark ? '#0c1016' : '#f2f5f9');
     // 图标跟着主题走，否则深色标签栏里那枚深蓝图标会糊成一块
     const fav = document.querySelector('[data-yd-favicon]');
     if (fav) {

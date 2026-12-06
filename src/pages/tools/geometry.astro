@@ -493,9 +493,9 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const Y = (v) => T + gh - ((v - vmin) / ((vmax - vmin) || 1)) * gh;
 
     const cs = getComputedStyle(document.documentElement);
-    const line = cs.getPropertyValue('--line').trim() || '#dbe4f2';
-    const ink3 = cs.getPropertyValue('--ink-3').trim() || '#6d7f99';
-    const accent = cs.getPropertyValue('--accent').trim() || '#2563eb';
+    const line = cs.getPropertyValue('--line-2').trim() || '#b9c5d3';
+    const ink3 = cs.getPropertyValue('--ink-3').trim() || '#6c7787';
+    const accent = cs.getPropertyValue('--accent').trim() || '#1f4f75';
     const mono = cs.getPropertyValue('--font-mono').trim() || 'monospace';
 
     c.strokeStyle = line;
@@ -536,7 +536,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     // 最值
     if (state.peak) {
       const pk = state.peak;
-      c.fillStyle = '#0ea5a4';
+      c.fillStyle = ink3;
       c.beginPath();
       c.arc(X(pk.t), Y(pk.v), 3.2, 0, Math.PI * 2);
       c.fill();
@@ -1022,7 +1022,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     gap: 8px;
     padding: 7px 13px 7px 9px;
     border: 1px solid var(--line-2);
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--ink-2);
     font: inherit;
@@ -1035,10 +1035,9 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     color: var(--ink);
   }
   .geo-chip.on {
-    background: linear-gradient(145deg, var(--accent), var(--accent-2));
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
   }
   .geo-chip-no {
     font-family: var(--font-mono);
@@ -1109,7 +1108,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     overflow: hidden;
   }
   [data-theme='dark'] .geo-board {
-    background: #070c16;
+    background: var(--paper);
     border-color: var(--line-2);
   }
   .geo-board canvas {
@@ -1193,8 +1192,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     padding: 6px 6px 2px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background:
-      linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, var(--paper-2)), var(--paper-2));
+    background: var(--paper-2);
   }
   .geo-curve-wrap canvas {
     display: block;

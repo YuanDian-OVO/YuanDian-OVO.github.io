@@ -222,7 +222,7 @@ const tool = getTool('audio');
     height: 120px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: linear-gradient(180deg, var(--paper-2), var(--paper));
+    background: var(--paper-2);
     overflow: hidden;
   }
   .au-wave {
@@ -577,7 +577,7 @@ const tool = getTool('audio');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, rect.width, rect.height);
     const css = getComputedStyle(document.documentElement);
-    const accent = css.getPropertyValue('--accent').trim() || '#2563eb';
+    const accent = css.getPropertyValue('--accent').trim() || '#1f4f75';
 
     const data = buf.getChannelData(0);
     const cols = Math.max(1, Math.floor(rect.width));
@@ -613,7 +613,7 @@ const tool = getTool('audio');
     }
     ctx.globalAlpha = 1;
     // 中线
-    ctx.strokeStyle = css.getPropertyValue('--line') || '#dbe4f2';
+    ctx.strokeStyle = css.getPropertyValue('--line-2') || '#b9c5d3';
     ctx.beginPath();
     ctx.moveTo(0, mid);
     ctx.lineTo(rect.width, mid);
