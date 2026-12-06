@@ -5,8 +5,8 @@
  * 递归下降，没有 eval，所以随便往里塞什么都只会得到一条中文报错。
  *
  * 支持：+ − * / ^、括号、隐式乘法（2x 等价 2*x）、
- *       sin cos tan abs sqrt log exp asin acos atan floor ceil min max、
- *       常数 π 与 e。
+ *       sin cos tan abs sqrt log exp asin acos atan floor ceil round sign min max、
+ *       常数 π 与 e、上标 ² ³。
  */
 
 const funcs = {
@@ -22,6 +22,8 @@ const funcs = {
   atan: Math.atan,
   floor: Math.floor,
   ceil: Math.ceil,
+  round: Math.round,
+  sign: Math.sign,
 };
 
 const MAX_LENGTH = 120;
@@ -37,7 +39,11 @@ export function tokenize(s) {
     .replace(/π/g, 'pi')
     .replace(/×/g, '*')
     .replace(/÷/g, '/')
-    .replace(/[−–]/g, '-');
+    .replace(/[−–]/g, '-')
+    // 键盘上的 x² 插入的是上标字符，这里还原成 ^2 / ^3，
+    // 这样「显示得好看」和「能算」就不冲突。
+    .replace(/²/g, '^2')
+    .replace(/³/g, '^3');
   if (s.length > MAX_LENGTH) throw Error(`表达式太长（最多 ${MAX_LENGTH} 个字符）。`);
   const out = [];
   let i = 0;

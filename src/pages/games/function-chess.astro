@@ -100,15 +100,12 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
               <button class="tt-btn primary fc-submit" id="submitBtn" type="button">提交</button>
             </div>
 
-            <div class="fc-keys" id="keypad">
-              <button type="button" class="fc-key fn" data-insert="sin(">sin</button>
-              <button type="button" class="fc-key fn" data-insert="cos(">cos</button>
-              <button type="button" class="fc-key fn" data-insert="tan(">tan</button>
-              <button type="button" class="fc-key fn" data-insert="abs(">abs</button>
-              <button type="button" class="fc-key fn" data-insert="sqrt(">√</button>
-              <button type="button" class="fc-key fn" data-insert="log(">log</button>
-              <button type="button" class="fc-key fn" data-insert="exp(">e^</button>
+            <div class="fc-tabs" id="padTabs" role="tablist" aria-label="键盘分组">
+              <button type="button" class="fc-tab on" data-pad="main" role="tab" aria-selected="true">常用</button>
+              <button type="button" class="fc-tab" data-pad="fn" role="tab" aria-selected="false">函数</button>
+            </div>
 
+            <div class="fc-keys" id="keypad" data-pad="main">
               <button type="button" class="fc-key" data-insert="7">7</button>
               <button type="button" class="fc-key" data-insert="8">8</button>
               <button type="button" class="fc-key" data-insert="9">9</button>
@@ -122,8 +119,8 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
               <button type="button" class="fc-key" data-insert="6">6</button>
               <button type="button" class="fc-key" data-insert="*">×</button>
               <button type="button" class="fc-key" data-insert="x">x</button>
+              <button type="button" class="fc-key" data-insert="²" title="平方，等价于 ^2">x²</button>
               <button type="button" class="fc-key" data-insert="π">π</button>
-              <button type="button" class="fc-key" data-insert="e">e</button>
 
               <button type="button" class="fc-key" data-insert="1">1</button>
               <button type="button" class="fc-key" data-insert="2">2</button>
@@ -131,11 +128,53 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
               <button type="button" class="fc-key" data-insert="-">−</button>
               <button type="button" class="fc-key" data-insert="+">+</button>
               <button type="button" class="fc-key" data-insert=".">.</button>
-              <button type="button" class="fc-key danger-key" data-action="back">⌫</button>
+              <button type="button" class="fc-key fn" data-insert="sqrt(" title="平方根">√</button>
 
               <button type="button" class="fc-key" data-insert="0">0</button>
+              <button type="button" class="fc-key" data-action="left" title="光标左移">←</button>
+              <button type="button" class="fc-key" data-action="right" title="光标右移">→</button>
+              <button type="button" class="fc-key fn" data-insert="abs(" title="绝对值">abs</button>
+              <button type="button" class="fc-key fn" data-insert="sin(">sin</button>
+              <button type="button" class="fc-key fn" data-insert="cos(">cos</button>
+              <button type="button" class="fc-key" data-insert="e">e</button>
+
+              <button type="button" class="fc-key danger-key wide" data-action="back" title="退格">退格</button>
               <button type="button" class="fc-key wide" data-action="clear">清空</button>
-              <button type="button" class="fc-key wide" data-action="sign">±</button>
+              <button type="button" class="fc-key" data-action="sign">±</button>
+              <button type="button" class="fc-key wide" data-action="more" id="padMore" title="更多函数">更多</button>
+            </div>
+
+            <div class="fc-keys fn-pad" id="keypadFn" data-pad="fn" hidden>
+              <button type="button" class="fc-key fn" data-insert="sin(">sin</button>
+              <button type="button" class="fc-key fn" data-insert="cos(">cos</button>
+              <button type="button" class="fc-key fn" data-insert="tan(">tan</button>
+              <button type="button" class="fc-key fn" data-insert="asin(">asin</button>
+              <button type="button" class="fc-key fn" data-insert="acos(">acos</button>
+              <button type="button" class="fc-key fn" data-insert="atan(">atan</button>
+              <button type="button" class="fc-key danger-key" data-action="back" title="退格">退格</button>
+
+              <button type="button" class="fc-key fn" data-insert="abs(">abs</button>
+              <button type="button" class="fc-key fn" data-insert="sqrt(">√</button>
+              <button type="button" class="fc-key fn" data-insert="log(">log</button>
+              <button type="button" class="fc-key fn" data-insert="exp(">e^</button>
+              <button type="button" class="fc-key fn" data-insert="floor(">floor</button>
+              <button type="button" class="fc-key fn" data-insert="ceil(">ceil</button>
+              <button type="button" class="fc-key fn" data-insert="round(">round</button>
+
+              <button type="button" class="fc-key fn" data-insert="sign(">sign</button>
+              <button type="button" class="fc-key fn" data-insert="min(">min</button>
+              <button type="button" class="fc-key fn" data-insert="max(">max</button>
+              <button type="button" class="fc-key" data-insert=",">,</button>
+              <button type="button" class="fc-key" data-insert="(">(</button>
+              <button type="button" class="fc-key" data-insert=")">)</button>
+              <button type="button" class="fc-key" data-insert="x">x</button>
+
+              <button type="button" class="fc-key fn" data-insert="π">π</button>
+              <button type="button" class="fc-key fn" data-insert="e">e</button>
+              <button type="button" class="fc-key" data-insert="²">x²</button>
+              <button type="button" class="fc-key" data-insert="^">xʸ</button>
+              <button type="button" class="fc-key wide" data-action="clear">清空</button>
+              <button type="button" class="fc-key" data-action="main" id="padBack">返回</button>
             </div>
 
             <div class="fc-feedback" id="feedback"><span class="mark">✦</span><span id="feedbackText">试着让曲线穿过所有绿色格。</span></div>
@@ -392,6 +431,37 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
   }
 
   /* ---- 键盘 ---- */
+  .fc-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+  }
+  .fc-tab {
+    flex: 1;
+    height: 26px;
+    border: 0;
+    border-radius: calc(var(--radius-sm) - 2px);
+    background: transparent;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition:
+      background-color 0.14s var(--ease),
+      color 0.14s var(--ease);
+  }
+  .fc-tab:hover {
+    color: var(--accent);
+  }
+  .fc-tab.on {
+    background: var(--paper);
+    color: var(--accent);
+    box-shadow: 0 1px 2px rgba(13, 23, 41, 0.06);
+  }
   .fc-keys {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -425,7 +495,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     background: color-mix(in srgb, var(--accent) 7%, var(--paper));
   }
   .fc-key.wide {
-    grid-column: span 1;
+    grid-column: span 2;
   }
   .fc-key.danger-key {
     color: var(--err);
@@ -690,23 +760,34 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
         label: g('--ink-4', '#a0aec4'),
         accent: g('--accent', '#2563eb'),
         ok: g('--ok', '#0f766e'),
+        warn: g('--warn', '#b45309'),
         err: g('--err', '#dc2626'),
       };
     }
 
     /* ---------------- 绘制 ---------------- */
-    function draw() {
-      if (!level) return;
+    // 背景、目标格、网格、坐标轴、刻度这些每帧都一样，先画到离屏画布上缓存住。
+    // 画笔动画时每帧只需要把它们贴回来，再叠一小截新曲线，省掉重复的整屏重绘。
+    const bgCanvas = document.createElement('canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    let scene = null;
+
+    function paintScene() {
+      if (!level) return null;
       const rect = canvas.getBoundingClientRect();
-      if (!rect.width) return;
+      if (!rect.width) return null;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(rect.width * dpr);
       canvas.height = Math.round(rect.height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgCanvas.width = canvas.width;
+      bgCanvas.height = canvas.height;
 
       const cw = rect.width / W;
       const ch = rect.height / H;
       const T = theme();
+
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const ctx = bgCtx;
 
       ctx.clearRect(0, 0, rect.width, rect.height);
       ctx.fillStyle = T.bg;
@@ -798,35 +879,137 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
         ctx.fillText(String(y), 3, ((YMAX - y) / (YMAX - YMIN)) * rect.height);
       }
 
-      // 实时曲线
+      // 背景画完就收工；曲线和 CLEAR 标记每帧都可能变，交给 draw() 叠加。
+      scene = { rect, cw, ch, T, dpr, ax, ay };
+      return scene;
+    }
+
+    /** 把缓存的背景贴回主画布。 */
+    function blitScene() {
+      if (!scene) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(bgCanvas, 0, 0);
+      ctx.setTransform(scene.dpr, 0, 0, scene.dpr, 0, 0);
+    }
+
+    /** 沿函数取样得到屏幕坐标点列；遇到无定义或跑太远就断开成一段新的。 */
+    function samplePath(fn, s) {
+      const { rect } = s;
+      const segs = [];
+      let cur = null;
+      for (let i = 0; i < 1200; i++) {
+        const x = XMIN + ((XMAX - XMIN) * i) / 1199;
+        const y = fn(x);
+        if (!Number.isFinite(y) || y < YMIN - 1 || y > YMAX + 1) {
+          cur = null;
+          continue;
+        }
+        const px = ((x - XMIN) / (XMAX - XMIN)) * rect.width;
+        const py = ((YMAX - y) / (YMAX - YMIN)) * rect.height;
+        if (!cur) {
+          cur = [px, py];
+          segs.push(cur);
+        } else cur.push(px, py);
+      }
+      return segs;
+    }
+
+    /** 按折线总长切出每帧应画到的位置，算弧长表。 */
+    function arcTable(segs) {
+      const lens = [];
+      let total = 0;
+      for (const pts of segs) {
+        const n = pts.length / 2;
+        const arr = new Float64Array(n);
+        let acc = 0;
+        for (let i = 1; i < n; i++) {
+          const dx = pts[i * 2] - pts[i * 2 - 2];
+          const dy = pts[i * 2 + 1] - pts[i * 2 - 1];
+          acc += Math.hypot(dx, dy);
+          arr[i] = acc;
+        }
+        lens.push(arr);
+        total += acc;
+      }
+      return { lens, total };
+    }
+
+    /** 从点列里截出弧长 0..limit 的那一段，返回可直接 stroke 的路径。 */
+    function tracePath(target, segs, tab, limit) {
+      target.beginPath();
+      let left = limit;
+      for (let s = 0; s < segs.length && left > 0; s++) {
+        const pts = segs[s];
+        const arr = tab.lens[s];
+        const n = pts.length / 2;
+        if (n < 2) continue;
+        if (arr[n - 1] <= left) {
+          target.moveTo(pts[0], pts[1]);
+          for (let i = 1; i < n; i++) target.lineTo(pts[i * 2], pts[i * 2 + 1]);
+          left -= arr[n - 1];
+          continue;
+        }
+        target.moveTo(pts[0], pts[1]);
+        for (let i = 1; i < n; i++) {
+          const prev = arr[i - 1];
+          const seg = arr[i] - prev;
+          if (arr[i] <= left) {
+            target.lineTo(pts[i * 2], pts[i * 2 + 1]);
+          } else {
+            // 落在这两点之间，按剩余弧长插一刀收尾。
+            const t = seg > 0 ? (left - prev) / seg : 0;
+            const x = pts[i * 2 - 2] + (pts[i * 2] - pts[i * 2 - 2]) * t;
+            const y = pts[i * 2 - 1] + (pts[i * 2 + 1] - pts[i * 2 - 1]) * t;
+            target.lineTo(x, y);
+            break;
+          }
+        }
+        left = 0;
+      }
+    }
+
+    /** 不截断，把所有分段一次性描进去。 */
+    function traceAll(target, segs) {
+      for (const pts of segs) {
+        const n = pts.length / 2;
+        if (n < 2) continue;
+        target.moveTo(pts[0], pts[1]);
+        for (let i = 1; i < n; i++) target.lineTo(pts[i * 2], pts[i * 2 + 1]);
+      }
+    }
+
+    function strokeStyleFor(T) {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = inkColor || T.accent;
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = inkColor || T.accent;
+      ctx.shadowBlur = 8;
+    }
+
+    /** 直接一整条画完（实时预览、重绘都用它）。 */
+    function draw() {
+      if (!level) return;
+      const s = paintScene();
+      if (!s) return;
+      blitScene();
+      const T = s.T;
+
       const fn = tryParse(input.value);
       if (fn) {
+        const segs = samplePath(fn, s);
+        const tab = arcTable(segs);
         ctx.save();
         ctx.beginPath();
-        ctx.rect(0, 0, rect.width, rect.height);
+        ctx.rect(0, 0, s.rect.width, s.rect.height);
         ctx.clip();
+        // clip 的 rect 还留在当前路径里，必须先 beginPath，
+        // 否则下面 stroke() 会沿着画布边缘描一圈蓝框。
         ctx.beginPath();
-        let started = false;
-        for (let i = 0; i < 1200; i++) {
-          const x = XMIN + ((XMAX - XMIN) * i) / 1199;
-          const y = fn(x);
-          if (!Number.isFinite(y) || y < YMIN - 1 || y > YMAX + 1) {
-            started = false;
-            continue;
-          }
-          const px = ((x - XMIN) / (XMAX - XMIN)) * rect.width;
-          const py = ((YMAX - y) / (YMAX - YMIN)) * rect.height;
-          if (!started) {
-            ctx.moveTo(px, py);
-            started = true;
-          } else ctx.lineTo(px, py);
-        }
-        ctx.lineJoin = 'round';
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = T.accent;
-        ctx.lineWidth = 2.6;
-        ctx.shadowColor = T.accent;
-        ctx.shadowBlur = 8;
+        strokeStyleFor(T);
+        if (pen.active) tracePath(ctx, segs, tab, pen.limit);
+        else traceAll(ctx, segs);
         ctx.stroke();
         ctx.restore();
       }
@@ -836,8 +1019,145 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
         ctx.font = '700 12px ui-monospace, monospace';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
-        ctx.fillText('✓ CLEAR', rect.width - 12, 10);
+        ctx.fillText('✓ CLEAR', s.rect.width - 12, 10);
       }
+      ctx.shadowBlur = 0;
+    }
+
+    /* ---------------- 画笔动画 ---------------- */
+    // 参考版最值得学的一点：笔尖沿曲线弧长匀速走，陡的地方也看得清。
+    // 这里给它加了「按曲线长度定速度」和「可跳过」，响应 prefers-reduced-motion。
+    const pen = { raf: 0, limit: 0, total: 0, fn: null, accent: '', active: false };
+    // 这一笔该用什么颜色：通关是绿的、错答是红的。空串表示用主题蓝。
+    let inkColor = '';
+    let skipPen = false;
+
+    function penStill() {
+      return skipPen || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function stopPen() {
+      if (pen.raf) cancelAnimationFrame(pen.raf);
+      pen.raf = 0;
+      pen.limit = 0;
+      pen.total = 0;
+      pen.fn = null;
+      pen.active = false;
+      inkColor = '';
+    }
+
+    /** 点了画布 / 按了回车：别等了，直接把整条线给出来。 */
+    function finishPen() {
+      if (!pen.active) return false;
+      const fn = pen.fn;
+      const color = pen.accent;
+      stopPen();
+      inkColor = color;
+      if (fn) draw();
+      return true;
+    }
+
+    function strokeIn(fn, accentHint) {
+      stopPen();
+      if (!level) return;
+      const s = paintScene();
+      if (!s) return;
+      const segs = samplePath(fn, s);
+      const tab = arcTable(segs);
+      const T = s.T;
+      pen.fn = fn;
+      pen.total = tab.total;
+      pen.accent = accentHint || T.accent;
+      pen.active = true;
+      // 动画途中和结束之后，重绘（改主题、转屏）都要保持这一笔的颜色。
+      inkColor = pen.accent;
+
+      if (penStill() || tab.total < 1) {
+        pen.active = false;
+        draw();
+        return;
+      }
+
+      // 长曲线画得快一点（约 1.1 秒起步，最长 2.6 秒），不然 x^2 那种要等半分钟。
+      const duration = Math.min(2600, 1100 + tab.total * 0.14);
+      const t0 = performance.now();
+
+      const frame = (now) => {
+        const p = Math.min(1, (now - t0) / duration);
+        // easeOutQuad：起笔利落，收笔自然。
+        const eased = 1 - (1 - p) * (1 - p);
+        pen.limit = tab.total * eased;
+
+        blitScene();
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, s.rect.width, s.rect.height);
+        ctx.clip();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = pen.accent;
+        ctx.lineWidth = 2.6;
+        ctx.shadowColor = pen.accent;
+        ctx.shadowBlur = 8;
+        tracePath(ctx, segs, tab, pen.limit);
+        ctx.stroke();
+        // 笔尖亮点，让「正在画」有落点。
+        if (p < 1) {
+          ctx.shadowBlur = 14;
+          const tip = tipPoint(segs, tab, pen.limit);
+          if (tip) {
+            ctx.fillStyle = pen.accent;
+            ctx.beginPath();
+            ctx.arc(tip[0], tip[1], 3.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+        ctx.shadowBlur = 0;
+
+        if (won) {
+          ctx.fillStyle = s.T.ok;
+          ctx.font = '700 12px ui-monospace, monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'top';
+          ctx.fillText('✓ CLEAR', s.rect.width - 12, 10);
+        }
+
+        if (p < 1) pen.raf = requestAnimationFrame(frame);
+        else {
+          pen.raf = 0;
+          pen.limit = tab.total;
+        }
+      };
+      pen.raf = requestAnimationFrame(frame);
+    }
+
+    /** 当前笔尖落在哪儿，给动画末尾的亮点定位。 */
+    function tipPoint(segs, tab, limit) {
+      let left = limit;
+      for (let s = 0; s < segs.length; s++) {
+        const pts = segs[s];
+        const arr = tab.lens[s];
+        const n = pts.length / 2;
+        if (n < 2) continue;
+        if (arr[n - 1] <= left) {
+          left -= arr[n - 1];
+          continue;
+        }
+        for (let i = 1; i < n; i++) {
+          if (arr[i] >= left) {
+            const prev = arr[i - 1];
+            const seg = arr[i] - prev;
+            const t = seg > 0 ? (left - prev) / seg : 0;
+            return [
+              pts[i * 2 - 2] + (pts[i * 2] - pts[i * 2 - 2]) * t,
+              pts[i * 2 - 1] + (pts[i * 2 + 1] - pts[i * 2 - 1]) * t,
+            ];
+          }
+        }
+        return [pts[pts.length - 2], pts[pts.length - 1]];
+      }
+      return segs.length ? [segs[0][0], segs[0][1]] : null;
     }
 
     /* ---------------- 界面同步 ---------------- */
@@ -891,6 +1211,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
 
     /* ---------------- 关卡切换 ---------------- */
     function loadLevel(i, opts = {}) {
+      stopPen();
       endless = false;
       current = clamp(i, 0, LEVEL_COUNT - 1);
       hintsUsed = 0;
@@ -905,6 +1226,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     }
 
     function startEndless() {
+      stopPen();
       endless = true;
       hintsUsed = 0;
       won = false;
@@ -939,22 +1261,27 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
 
       if (!r.ok) {
         setFeedback(explain(r), r.reason === 'miss' ? 'warn' : 'bad');
+        // 用笔把这条不合规的线也画一遍：红线甩出棋盘的样子比一句话更能说明问题。
+        // 这一笔是「不通过」，就别再让右上角挂着上一次的 ✓ CLEAR 了。
+        won = false;
+        strokeIn(fn, r.reason === 'miss' ? theme().warn : theme().err);
         // miss 是「曲线安全但没穿全目标格」，规则页写明它不算错答，不清连胜。
         // 已经通关的关卡只是随手试，同样不算错答。
-        const practicing = won || rewarded || (!endless && !!completed[current]);
+        const practicing = rewarded || (!endless && !!completed[current]);
         if (r.reason !== 'miss' && !practicing) lose();
         return;
       }
 
       if (won) {
         setFeedback('这关已经通关啦，可以继续下一关。', 'ok');
+        strokeIn(fn, theme().ok);
         return;
       }
       if (rewarded || (!endless && completed[current])) {
         won = true;
         setFeedback('已完成本关。重玩可以练习，但不会重复得分。', 'ok');
         $('#nextBtn').hidden = !endless && current >= LEVEL_COUNT - 1;
-        draw();
+        strokeIn(fn, theme().ok);
         return;
       }
 
@@ -977,7 +1304,8 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
         'ok'
       );
       $('#boardMsg').textContent = '通关！可以进下一关，或者点「无尽」换一张随机棋盘。';
-      draw();
+      // 通关的笔用绿色，和反馈条、棋盘上的 ✓ CLEAR 一路到底。
+      strokeIn(fn, theme().ok);
       toast(`通关 +${gained.total} 分`);
     }
 
@@ -989,6 +1317,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
 
     /* ---------------- 操作 ---------------- */
     function resetInput() {
+      stopPen();
       input.value = '';
       won = false;
       $('#nextBtn').hidden = true;
@@ -1043,6 +1372,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       const pos = s + text.length;
       input.focus();
       input.setSelectionRange(pos, pos);
+      stopPen();
       draw();
       $('#sampleMeter').textContent = '实时预览';
     }
@@ -1059,6 +1389,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
         input.setSelectionRange(s, s);
       }
       input.focus();
+      stopPen();
       draw();
       $('#sampleMeter').textContent = '实时预览';
     }
@@ -1115,20 +1446,76 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
 
     /* ---------------- 事件 ---------------- */
     $('#submitBtn').addEventListener('click', test);
-    $('#keypad').addEventListener('click', (e) => {
+
+    /** 切换「常用 / 函数」两组键，手机上不靠滚动也能摸到全部函数。 */
+    function setPad(name) {
+      const main = $('#keypad');
+      const fn = $('#keypadFn');
+      const onMain = name === 'main';
+      main.hidden = !onMain;
+      fn.hidden = onMain;
+      for (const tab of $('#padTabs').querySelectorAll('.fc-tab')) {
+        const on = tab.dataset.pad === name;
+        tab.classList.toggle('on', on);
+        tab.setAttribute('aria-selected', String(on));
+      }
+    }
+
+    $('#padTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('.fc-tab');
+      if (b) setPad(b.dataset.pad);
+    });
+
+    /** 各组键盘共用一个处理函数，省得逻辑分叉。 */
+    function onPad(e) {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.insert) insertAtCursor(b.dataset.insert);
       else if (b.dataset.action === 'clear') {
         input.value = '';
+        stopPen();
         // 曲线已经擦掉，画布上的 ✓ CLEAR 标记也要跟着消失。
         won = false;
         input.focus();
         draw();
         $('#sampleMeter').textContent = '实时预览';
       } else if (b.dataset.action === 'back') backspace();
-      else if (b.dataset.action === 'sign') insertAtCursor('-');
-    });
+      else if (b.dataset.action === 'sign') toggleSign();
+      else if (b.dataset.action === 'left') moveCaret(-1);
+      else if (b.dataset.action === 'right') moveCaret(1);
+      else if (b.dataset.action === 'more') setPad('fn');
+      else if (b.dataset.action === 'main') setPad('main');
+    }
+    $('#keypad').addEventListener('click', onPad);
+    $('#keypadFn').addEventListener('click', onPad);
+
+    /** ± 取反：选了哪段就翻哪段，没选就翻整条表达式。 */
+    function toggleSign() {
+      const v = input.value;
+      const s = input.selectionStart ?? 0;
+      const e = input.selectionEnd ?? 0;
+      const hasSel = e > s;
+      const from = hasSel ? s : 0;
+      const to = hasSel ? e : v.length;
+      const sel = v.slice(from, to);
+      const next =
+        sel.startsWith('-')
+          ? v.slice(0, from) + sel.slice(1) + v.slice(to)
+          : v.slice(0, from) + '-' + sel + v.slice(to);
+      input.value = next;
+      input.focus();
+      input.setSelectionRange(next.length, next.length);
+      stopPen();
+      draw();
+      $('#sampleMeter').textContent = '实时预览';
+    }
+
+    /** 光标左右挪一格，手机上改中间某个字符不用长按。 */
+    function moveCaret(dir) {
+      const pos = Math.max(0, Math.min(input.value.length, (input.selectionStart ?? 0) + dir));
+      input.focus();
+      input.setSelectionRange(pos, pos);
+    }
 
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
@@ -1137,9 +1524,13 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       }
     });
     input.addEventListener('input', () => {
+      stopPen();
       draw();
       $('#sampleMeter').textContent = '实时预览';
     });
+
+    // 动画放着不管也能看完，但点的意思通常是「别磨蹭」。
+    canvas.addEventListener('pointerdown', () => finishPen());
 
     $('#hintBtn').addEventListener('click', showHint);
     $('#skipBtn').addEventListener('click', skip);

@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import GameArt from '../components/GameArt.astro';
 import { FEATURED, READY, TOTAL } from '../tools/registry.js';
 import { READY_GAMES } from '../games/registry.js';
 import { SITE } from '../config.js';
@@ -124,22 +125,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
       {READY_GAMES.map((g) => (
         <a class="play-card reveal" href={`/games/${g.slug}/`}>
           <div class="play-art" aria-hidden="true">
-            <svg viewBox="0 0 240 160">
-              <g class="play-grid">
-                {Array.from({ length: 8 }, (_, i) => (
-                  <line x1={i * 32} y1="0" x2={i * 32} y2="160" />
-                ))}
-                {Array.from({ length: 6 }, (_, i) => (
-                  <line x1="0" y1={i * 32} x2="240" y2={i * 32} />
-                ))}
-              </g>
-              <rect x="32" y="96" width="32" height="32" rx="4" class="play-target" />
-              <rect x="96" y="64" width="32" height="32" rx="4" class="play-target" />
-              <rect x="160" y="32" width="32" height="32" rx="4" class="play-target" />
-              <rect x="64" y="128" width="32" height="32" rx="4" class="play-danger" />
-              <rect x="128" y="96" width="32" height="32" rx="4" class="play-danger" />
-              <path d="M0 150 C 40 140, 60 120, 96 104 S 150 70, 240 8" class="play-curve" fill="none" />
-            </svg>
+            <GameArt slug={g.slug} cls="play" />
           </div>
           <div class="play-body">
             <div class="play-head">
@@ -250,26 +236,6 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     border-right: 1px solid var(--line);
   }
   .play-art svg { display: block; width: 100%; height: 100%; }
-  .play-grid line {
-    stroke: color-mix(in srgb, var(--ink) 12%, transparent);
-    stroke-width: 1;
-  }
-  .play-target {
-    fill: color-mix(in srgb, var(--ok) 20%, transparent);
-    stroke: var(--ok);
-    stroke-width: 1.4;
-  }
-  .play-danger {
-    fill: color-mix(in srgb, var(--err) 16%, transparent);
-    stroke: color-mix(in srgb, var(--err) 65%, transparent);
-    stroke-width: 1.2;
-  }
-  .play-curve {
-    stroke: var(--accent);
-    stroke-width: 2.6;
-    stroke-linecap: round;
-  }
-  .play-card:hover .play-curve { stroke-width: 3.2; }
 
   .play-body {
     padding: 24px 26px;

@@ -19,6 +19,18 @@ export const GAMES = [
     rules: '/games/function-chess/rules/',
     ready: true,
   },
+  {
+    slug: 'gate-workshop',
+    title: '门路工坊',
+    en: 'GATE WORKS',
+    desc: '用 AND、OR、NOT、XOR 把真值表接出来。十关，从异或一路搭到两位比较器。手机上横过来就能玩。',
+    icon: 'grid',
+    tags: ['逻辑', '解谜'],
+    mode: '单机',
+    pace: '一关五分钟',
+    rules: '/games/gate-workshop/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

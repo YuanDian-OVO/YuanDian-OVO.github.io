@@ -1,0 +1,96 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+import { LEVELS } from '../../../games/gate/levels.js';
+
+const sections = [
+  {
+    id: 'goal',
+    title: '这一关要干什么',
+    html: `
+      <p>每关给你一块电路板和一张<strong>真值表</strong>：左边几路输入，每一种组合都对应一个「应该得到的输出」。你要用几扇逻辑门把左边接到右边那盏灯上，让灯在每一行都对得上。</p>
+      <p>板的左边是输入开关，点一下在 0 和 1 之间切换；右边是灯；右下角是这张真值表，绿点是通过的组合，红点还没过。点一个红点，它会把对应的输入直接拨好，方便你复现问题。</p>
+      <p class="rule-tip">不用一次做对。真值表是实时的，改一根线它就跟着变，你可以边接边看。</p>
+    `,
+  },
+  {
+    id: 'place',
+    title: '放门与连线',
+    html: `
+      <p>这里不做拖拽——手指拖不准，还会把网页一起滚下去。全部是「点两下」：</p>
+      <ul>
+        <li><strong>放门</strong>：点板上任意一个虚线空格子，底部那排门会亮起来，点一扇就装进去了。</li>
+        <li><strong>连线</strong>：点一格右边的<em>输出小圆点</em>，能接的输入端会开始脉冲，点其中一个就连上。</li>
+        <li><strong>拆线</strong>：点一根线，它变红；<strong>再点一次</strong>就删掉。接错的线也可以直接点输入端断开。</li>
+        <li><strong>换门</strong>：点某一格里的门选中它，底下的「移除这扇门」会亮，删掉再放一扇。</li>
+      </ul>
+      <p>信号<strong>只能从左往右流</strong>。一格只能往它右边的格子送信号，所以电路里不可能接出环——这也是为什么这里不需要你操心「回路」这种事。</p>
+    `,
+  },
+  {
+    id: 'gates',
+    title: '四扇门',
+    html: `
+      <div class="rule-table-wrap">
+        <table>
+          <thead><tr><th>门</th><th>读法</th><th>什么时候输出 1</th></tr></thead>
+          <tbody>
+            <tr><td><code>AND</code></td><td>与</td><td>两路都是 1</td></tr>
+            <tr><td><code>OR</code></td><td>或</td><td>至少一路是 1</td></tr>
+            <tr><td><code>NOT</code></td><td>非</td><td>输入是 0</td></tr>
+            <tr><td><code>XOR</code></td><td>异或</td><td>两路不一样（一个 0 一个 1）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>不是每关都能用全部四扇门。底部门栏里出现什么，这一关就只给什么——有时候限制本身就是谜题的一部分。</p>
+    `,
+  },
+  {
+    id: 'levels',
+    title: '十关的路线',
+    html: `
+      <p>从最简单的异或开始，一路搭到能比较两个两位数。后面的关卡会用上前面的结论，但不会强行卡住你。</p>
+      <ol class="rule-list">
+        ${LEVELS.map((l) => `<li><strong>${l.name}</strong>：${l.goal}</li>`).join('')}
+      </ol>
+      <p class="rule-tip">卡住的时候看一眼真值表的红点，把它们逐个点开，通常能看出「哪一路没被管住」。</p>
+    `,
+  },
+  {
+    id: 'save',
+    title: '进度存在哪',
+    html: `
+      <p>通关记录和每关的电路草稿都存在你自己的浏览器里（<code>localStorage</code>），没有任何服务器。换设备、清缓存、换浏览器都会丢。</p>
+      <p>草稿是按关卡分开存的：中途退出去、刷新、切到别的关再回来，板子还是原样。</p>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <ul>
+        <li><strong>先看真值表有几行。</strong>五行输入就是 32 行，靠试是试不完的，得先想清楚这一关在做什么运算。</li>
+        <li><strong>XOR 是「不一样」。</strong>奇偶校验、加法器的和位，本质都是数 1 的个数是不是奇数。</li>
+        <li><strong>德摩根很有用。</strong>只有 AND 和 NOT 的时候，OR 要靠「反一反、与一与、再反一反」造出来。</li>
+        <li><strong>限制门数不是目标。</strong>页面只记录你通关用了多少扇门，没有排名，搭得啰嗦也没关系。</li>
+      </ul>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="门路工坊 · 规则"
+  lede="四扇门，十关，从异或搭到两位比较器。这里讲清楚怎么放门、怎么连线、以及每一关想让你做什么。"
+  description="门路工坊的玩法说明：放门、连线、真值表判定，以及十关的路线。"
+  path="/games/gate-workshop/rules/"
+  crumb={[
+    { href: '/games/', label: '游戏' },
+    { href: '/games/gate-workshop/', label: '门路工坊' },
+  ]}
+  sections={sections}
+  back={{ href: '/games/gate-workshop/', label: '回到门路工坊' }}
+  aside={`
+    <p><strong>纯前端</strong>：所有判定都在浏览器里跑，进度存在本地。</p>
+    <p><strong>手机</strong>：横过来就能玩，右上角有全屏按钮。</p>
+  `}
+/>

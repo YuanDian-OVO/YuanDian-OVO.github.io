@@ -575,9 +575,10 @@ async function main() {
     rules: [...document.querySelectorAll('.hall-card .hall-rules')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
-  check('游戏厅有 1 个可玩游戏', results.games.cards === 1, String(results.games.cards));
-  check('游戏厅链接指向函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
-  check('游戏厅有规则页入口', results.games.rules[0] === '/games/function-chess/rules/', String(results.games.rules[0]));
+  check('游戏厅有 2 个可玩游戏', results.games.cards === 2, String(results.games.cards));
+  check('游戏厅第一个链接是函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
+  check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
+  check('游戏厅两个游戏都有规则页入口', results.games.rules.length === 2 && results.games.rules[0] === '/games/function-chess/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/', JSON.stringify(results.games.rules));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
 
@@ -656,6 +657,76 @@ async function main() {
     badge: document.getElementById('levelBadge')?.textContent,
   })`);
   check('刷新后停在第 2 关', results.funcChess.reload.badge === '02', JSON.stringify(results.funcChess.reload));
+
+  // 键盘：常用 / 函数两组
+  results.funcChess.pad = await cdp.eval(`(() => ({
+    tabs: [...document.querySelectorAll('#padTabs .fc-tab')].map((b) => b.textContent.trim()),
+    mainKeys: document.querySelectorAll('#keypad .fc-key').length,
+    fnKeys: document.querySelectorAll('#keypadFn .fc-key').length,
+    fnHidden: document.getElementById('keypadFn').hidden,
+  }))()`);
+  check('键盘分成「常用」「函数」两组', results.funcChess.pad.tabs.join('/') === '常用/函数', results.funcChess.pad.tabs.join('/'));
+  check('函数键盘默认收起', results.funcChess.pad.fnHidden === true && results.funcChess.pad.fnKeys > 20, `${results.funcChess.pad.mainKeys}/${results.funcChess.pad.fnKeys}`);
+
+  await cdp.eval(`document.querySelector('#padTabs .fc-tab[data-pad="fn"]').click()`);
+  await sleep(160);
+  results.funcChess.padOpen = await cdp.eval(`({
+    fn: !document.getElementById('keypadFn').hidden,
+    main: !document.getElementById('keypad').hidden,
+  })`);
+  check('点「函数」翻到函数键盘', results.funcChess.padOpen.fn === true && results.funcChess.padOpen.main === false, JSON.stringify(results.funcChess.padOpen));
+
+  await cdp.eval(`document.querySelector('#keypadFn .fc-key[data-action="main"]').click()`);
+  await sleep(140);
+  results.funcChess.padBack = await cdp.eval(`document.getElementById('keypad').hidden === false && document.getElementById('keypadFn').hidden === true`);
+  check('「返回」翻回常用键盘', results.funcChess.padBack === true, String(results.funcChess.padBack));
+
+  // x² 插进去的是上标字符，解析时要当成 ^2
+  await cdp.eval(`(() => {
+    const i = document.querySelector('#expr');
+    i.value = '';
+    document.querySelector('#keypad .fc-key[data-insert="x"]').click();
+    document.querySelector('#keypad .fc-key[data-insert="²"]').click();
+  })()`);
+  results.funcChess.sup = await cdp.eval(`document.getElementById('expr').value`);
+  check('x² 按钮插入上标字符', results.funcChess.sup === 'x²', results.funcChess.sup);
+  await cdp.eval(`document.querySelector('#submitBtn').click()`);
+  await sleep(220);
+  results.funcChess.supMeter = await cdp.eval(`document.getElementById('sampleMeter').textContent`);
+  check('上标 ² 能当乘方解析', results.funcChess.supMeter !== '表达式错误', results.funcChess.supMeter);
+
+  // 画笔动画：提交后曲线是一段段画出来的，不是一下全给。
+  // 判定方式：同一帧间隔内画布自比，动画进行中还有新像素在出现，停笔后两帧完全一致。
+  await cdp.eval(`document.querySelector('#resetBtn').click()`);
+  await sleep(220);
+  await cdp.eval(`(() => { const i = document.querySelector('#expr'); i.value = '0.8x'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const snap = `(() => { const c = document.querySelector('#board'); window.__snap = c.getContext('2d').getImageData(0, 0, c.width, c.height).data.slice(); })()`;
+  const selfDiff = `(() => {
+    const c = document.querySelector('#board');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const s = window.__snap;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      if (Math.abs(d[i] - s[i]) + Math.abs(d[i + 1] - s[i + 1]) + Math.abs(d[i + 2] - s[i + 2]) > 24) n++;
+    }
+    return n;
+  })()`;
+  await cdp.eval(`document.querySelector('#submitBtn').click()`);
+  await sleep(130);
+  await cdp.eval(snap);
+  await sleep(200);
+  const inkEarly = await cdp.eval(selfDiff); // 动画途中：仍在长
+  await sleep(3000);
+  await cdp.eval(snap);
+  await sleep(220);
+  const inkSettled = await cdp.eval(selfDiff); // 停笔后：纹丝不动
+  check('提交后曲线逐帧画入', inkEarly > 800 && inkSettled === 0, `动画中变化 ${inkEarly}px，停笔后 ${inkSettled}px`);
+
+  // 截图留一张干净的：重置后只打字不提交，画布上是一条实时预览的蓝线。
+  await cdp.eval(`document.querySelector('#resetBtn').click()`);
+  await sleep(200);
+  await cdp.eval(`(() => { const i = document.querySelector('#expr'); i.value = '0.5x+1'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(250);
 
   if (WANT_SHOTS) await shot('game-1440', { height: 1000 });
 
@@ -768,7 +839,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 24 个页面', results.infra.sitemapCount === 24, String(results.infra.sitemapCount));
+  check('sitemap 收录 26 个页面', results.infra.sitemapCount === 26, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

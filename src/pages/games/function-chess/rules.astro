@@ -104,14 +104,15 @@ const sections = [
           <tr><td>四则与乘方</td><td><code>+ − × ÷ ^</code>（<code>×</code> <code>÷</code> 会自动换成 <code>*</code> <code>/</code>）</td></tr>
           <tr><td>括号</td><td><code>( )</code></td></tr>
           <tr><td>隐式乘法</td><td><code>2x</code> 等于 <code>2*x</code>，<code>3(x+1)</code> 等于 <code>3*(x+1)</code></td></tr>
-          <tr><td>函数</td><td><code>sin cos tan abs sqrt log exp asin acos atan floor ceil</code></td></tr>
+          <tr><td>函数</td><td><code>sin cos tan abs sqrt log exp asin acos atan floor ceil round sign</code></td></tr>
           <tr><td>双参数</td><td><code>min(a,b)</code> <code>max(a,b)</code></td></tr>
           <tr><td>常数</td><td><code>π</code>（也认 <code>pi</code>）、<code>e</code></td></tr>
         </tbody>
       </table>
       <p>两个硬限制：表达式最长 <strong>120 个字符</strong>，切出来的 token 不超过 <strong>140 个</strong>。超过会直接提示「太长」或「太复杂」，不给你算。</p>
       <p>幂是右结合的：<code>2^3^2</code> 是 <code>2^(3^2) = 512</code>。负号优先级低于乘方：<code>−x^2</code> 是 <code>−(x²)</code>，在 <code>x=3</code> 时得 <code>−9</code>。</p>
-      <div class="rule-tip">想试 <code>sin</code> 之类的东西，右边键盘上的按钮能直接插进去，比自己敲省事。</div>
+      <p>键盘上的 <code>x²</code> 插进去的是上标字符，解析时会自动当成 <code>^2</code>，写 <code>x²</code> 和写 <code>x^2</code> 是一回事。</p>
+      <div class="rule-tip">想试 <code>sin</code> 之类的东西，右边键盘上有按钮能直接插进去，比自己敲省事。键太多的话点键盘上的「更多」，能翻到 asin、floor、round、sign 这些不常用但很好用的函数。</div>
     `,
   },
   {

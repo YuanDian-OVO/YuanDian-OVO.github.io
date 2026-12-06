@@ -1,0 +1,1594 @@
+---
+/**
+ * 门路工坊
+ *
+ * 不做拖拽：手指拖不准，一拖就把浏览器下拉刷新了。全部改成「点选」——
+ *   放门：点空格子 → 底部门栏亮起 → 点一扇门
+ *   连线：点输出端 → 能接的输入端开始脉冲 → 点一个
+ *   拆线：点线变红 → 再点一次删掉
+ *
+ * 布局只有一套引擎：按电路板的实际可用宽高算出槽位像素尺寸，
+ * 桌面和手机横屏差在数值上，不差在结构上。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('gate-workshop');
+
+const howto = `
+  <p><strong>目标</strong>：把左边的输入接到右边的灯上，让灯的行为和这一关要求的一致。中间要经过几扇门。</p>
+  <ol>
+    <li><strong>放门</strong>：点一个虚线空格子，下面一排门会亮起来，点一扇就放进去了。</li>
+    <li><strong>连线</strong>：点一个<em>输出端</em>（格子右边的小圆点），所有能接的输入端会开始闪；点其中一个就连上了。</li>
+    <li><strong>拆线</strong>：点一根线，它变红加粗；再点一次就删掉。</li>
+    <li><strong>试</strong>：左边每一路都能点，点一下从 0 变 1。右边的真值表会实时跟着变。</li>
+  </ol>
+  <p>信号<strong>只能从左往右流</strong>，所以电路永远不会出现环。</p>
+`;
+---
+
+<GamePage game={game} lede="用 AND、OR、NOT、XOR 搭出要求的行为。没有拖拽——手指点两下就行。" howto={howto}>
+  <div class="gw-stage" id="stage">
+    <div class="gw-bar">
+      <div class="gw-bar-l">
+        <span class="gw-badge" id="badge">01</span>
+        <div class="gw-title-wrap">
+          <h2 class="gw-title" id="levelName">先认识 XOR</h2>
+          <p class="gw-goal" id="levelGoal"></p>
+        </div>
+      </div>
+      <div class="gw-bar-r">
+        <div class="gw-nav">
+          <button class="gw-icon" id="prevBtn" type="button" aria-label="上一关" title="上一关">‹</button>
+          <span class="gw-nav-num" id="navNum">1 / 10</span>
+          <button class="gw-icon" id="nextBtn" type="button" aria-label="下一关" title="下一关">›</button>
+        </div>
+        <button class="gw-btn" id="resetBtn" type="button" title="清空本关搭建">清空</button>
+        <button class="gw-btn gw-btn-fs" id="fsBtn" type="button" title="横屏全屏">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+          <span>全屏</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="gw-main">
+      <div class="gw-rail gw-rail-in" id="inRail" aria-label="输入开关"></div>
+
+      <div class="gw-board" id="board">
+        <svg class="gw-wires" id="wires" aria-hidden="true"></svg>
+        <div class="gw-grid" id="grid"></div>
+      </div>
+
+      <div class="gw-rail gw-rail-out">
+        <button class="gw-lamp" id="lamp" type="button" aria-label="输出灯">
+          <span class="gw-lamp-dot" id="lampDot"></span>
+          <span class="gw-lamp-val" id="lampVal">0</span>
+        </button>
+      </div>
+
+      <div class="gw-tt">
+        <div class="gw-tt-head">
+          <span>真值表</span>
+          <b id="ttCount">0 / 4</b>
+        </div>
+        <div class="gw-dots" id="dots"></div>
+        <div class="gw-tt-fail" id="ttFail"></div>
+      </div>
+    </div>
+
+    <div class="gw-drawer">
+      <div class="gw-drawer-l">
+        <span class="gw-drawer-label" id="drawerLabel">点一个空格子放门</span>
+        <button class="gw-btn gw-btn-rm" id="removeBtn" type="button" hidden>移除这扇门</button>
+      </div>
+      <div class="gw-gates" id="gates"></div>
+    </div>
+
+    <div class="gw-rotate" id="rotate">
+      <svg viewBox="0 0 64 64" width="50" height="50" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+        <rect x="20" y="10" width="24" height="44" rx="4"/>
+        <path d="M26 48h12"/>
+        <path d="M11 24a21 21 0 0 1 5-7" opacity=".6"/>
+        <path d="M7 15v9h9" opacity=".6"/>
+      </svg>
+      <p><strong>把手机横过来</strong></p>
+      <p class="gw-rotate-sub">电路是横向排的，竖屏塞不下。<br />横过来就能玩。</p>
+      <button class="gw-btn" id="rotateFs" type="button">横屏全屏</button>
+    </div>
+  </div>
+
+  <div class="gw-toast" id="toast" role="status" aria-live="polite"></div>
+</GamePage>
+
+<style is:global>
+  /* 必须全局：槽位、门、端口、线全是脚本动态建的，
+     Astro 的 scoped 样式给静态节点加 data-astro-cid-*，动态节点没有，会全部失效。
+     类名统一 gw- 前缀，只在本页生效，不会污染别处。 */
+  /* ============ 舞台 ============ */
+  .gw-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper-2);
+  }
+  .gw-stage:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(10px, env(safe-area-inset-left));
+    background: var(--paper);
+  }
+  .gw-stage:-webkit-full-screen {
+    width: 100vw;
+    height: 100vh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  /* ============ 顶栏 ============ */
+  .gw-bar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .gw-bar-l {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .gw-badge {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    min-width: 34px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+  .gw-title-wrap {
+    min-width: 0;
+  }
+  .gw-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gw-goal {
+    margin: 1px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gw-bar-r {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .gw-nav {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    background: var(--paper);
+  }
+  .gw-nav-num {
+    min-width: 46px;
+    padding: 0 4px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .gw-icon {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s var(--ease), color 0.15s var(--ease);
+  }
+  .gw-icon:hover:not(:disabled) {
+    background: var(--paper-3);
+    color: var(--accent);
+  }
+  .gw-icon:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .gw-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
+  }
+  .gw-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .gw-btn-rm,
+  .gw-btn-rm:hover {
+    border-color: color-mix(in srgb, var(--err) 45%, var(--line-2));
+    color: var(--err);
+  }
+  .gw-btn-rm:hover {
+    border-color: var(--err);
+    background: color-mix(in srgb, var(--err) 7%, var(--paper));
+  }
+
+  /* ============ 主体四列 ============ */
+  /* 高度给定，电路板才有确定的高，布局引擎才不会自己跟自己打架 */
+  .gw-main {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr) 54px 158px;
+    gap: 10px;
+    height: clamp(280px, 38vh, 360px);
+  }
+  .gw-stage:fullscreen .gw-main {
+    height: auto;
+    min-height: 0;
+  }
+
+  /* ---- 输入开关 ---- */
+  .gw-rail-in {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--gw-gap-y, 10px);
+    min-height: 0;
+  }
+  .gw-sw {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3px;
+    height: var(--gw-row-h, 46px);
+    padding: 0 3px 0 8px;
+    border: 1px solid var(--line-2);
+    border-radius: 9px;
+    background: var(--paper);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+  }
+  .gw-sw-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-2);
+  }
+  .gw-sw-bit {
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+  .gw-sw[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  }
+  .gw-sw[aria-pressed='true'] .gw-sw-name,
+  .gw-sw[aria-pressed='true'] .gw-sw-bit {
+    color: var(--accent);
+  }
+
+  /* 输出端：线从这里拉出去 */
+  .gw-src {
+    position: relative;
+    z-index: 3;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    margin-right: -16px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: crosshair;
+  }
+  .gw-src::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--line-2);
+    background: var(--paper);
+    transition: border-color 0.15s var(--ease), background 0.15s var(--ease), transform 0.15s var(--ease);
+  }
+  .gw-sw[aria-pressed='true'] .gw-src::after {
+    border-color: var(--accent);
+  }
+  .gw-src:hover::after {
+    transform: scale(1.35);
+    border-color: var(--accent-3);
+  }
+  .gw-src.is-src::after {
+    border-color: var(--accent-3);
+    background: var(--accent-3);
+    transform: scale(1.4);
+  }
+
+  /* ---- 电路板 ---- */
+  .gw-board {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background:
+      radial-gradient(130% 100% at 0% 0%, color-mix(in srgb, var(--accent) 5%, transparent), transparent 68%),
+      var(--paper);
+    overflow: hidden;
+  }
+  /* 网格按内容收缩，不参与 board 的尺寸计算 */
+  .gw-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 0;
+  }
+  .gw-wires {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .gw-wire {
+    fill: none;
+    stroke: var(--line-2);
+    stroke-width: 2;
+    stroke-linecap: round;
+    pointer-events: stroke;
+    cursor: pointer;
+    transition: stroke 0.14s var(--ease), stroke-width 0.14s var(--ease);
+  }
+  .gw-wire.on {
+    stroke: var(--accent);
+  }
+  .gw-wire:hover {
+    stroke: var(--accent-3);
+    stroke-width: 3;
+  }
+  .gw-wire.sel {
+    stroke: var(--err);
+    stroke-width: 3.6;
+  }
+  .gw-wire.ghost {
+    fill: none;
+    stroke: var(--accent-3);
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+    pointer-events: none;
+  }
+
+  .gw-grid {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    /* renderGrid 按「列优先」append（1-1,1-2,1-3…），这里必须让自动排布也跟着走列，
+       否则默认的行优先会把整块棋盘转置 90°，连线就会往回甩、穿过门框。 */
+    grid-auto-flow: column;
+    gap: var(--gw-gap-y, 10px) var(--gw-gap-x, 34px);
+  }
+
+  /* ---- 槽位 ---- */
+  .gw-slot {
+    position: relative;
+    width: var(--gw-col-w, 120px);
+    height: var(--gw-row-h, 46px);
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+  }
+  .gw-slot.is-empty {
+    border: 1.5px dashed var(--line-2);
+    background: color-mix(in srgb, var(--ink) 2%, transparent);
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+  }
+  .gw-slot.is-empty::after {
+    content: '+';
+    font-family: var(--font-mono);
+    font-size: 15px;
+    line-height: 1;
+    color: var(--ink-4);
+  }
+  .gw-slot.is-empty:hover {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  .gw-slot.is-empty:hover::after {
+    color: var(--accent);
+  }
+  .gw-slot.is-armed {
+    border-style: solid;
+    border-color: var(--accent-3);
+    background: color-mix(in srgb, var(--accent-3) 12%, transparent);
+  }
+  .gw-slot.is-armed::after {
+    color: var(--accent-3);
+  }
+
+  .gw-gate {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    padding: 0;
+    border: 1.5px solid var(--line-2);
+    border-radius: 9px;
+    background: var(--paper);
+    box-shadow: 0 1px 2px rgba(13, 23, 41, 0.05);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), color 0.15s var(--ease);
+  }
+  .gw-gate:hover {
+    border-color: var(--accent);
+  }
+  .gw-gate.on {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+  .gw-gate.is-sel {
+    border-color: var(--err);
+    color: var(--err);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 14%, transparent);
+  }
+  .gw-gate-sub {
+    display: block;
+    margin-top: 1px;
+    font-family: var(--font-body);
+    font-size: 8.5px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--ink-4);
+  }
+
+  /* ---- 端口 ---- */
+  .gw-port {
+    position: absolute;
+    z-index: 4;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: crosshair;
+  }
+  .gw-port::after {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--line-2);
+    background: var(--paper);
+    transition: border-color 0.14s var(--ease), background 0.14s var(--ease), transform 0.14s var(--ease);
+  }
+  .gw-port:hover::after {
+    transform: scale(1.35);
+    border-color: var(--accent-3);
+  }
+  .gw-port.is-filled::after {
+    border-color: var(--accent);
+  }
+  .gw-port.is-live::after {
+    border-color: var(--accent);
+    background: var(--accent);
+    transform: scale(1.4);
+  }
+  .gw-port-in {
+    left: -12px;
+  }
+  .gw-port-out {
+    right: -12px;
+  }
+  .gw-port.is-target::after {
+    border-color: var(--accent-3);
+    background: var(--accent-3);
+    animation: gw-pulse 0.95s var(--ease) infinite;
+  }
+  @keyframes gw-pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.6); opacity: 0.5; }
+  }
+
+  /* ---- 输出灯 ---- */
+  .gw-rail-out {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .gw-lamp {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    width: 100%;
+    height: var(--gw-row-h, 46px);
+    padding: 0;
+    border: 1.5px solid var(--line-2);
+    border-radius: 9px;
+    background: var(--paper);
+    cursor: crosshair;
+    transition: border-color 0.15s var(--ease);
+  }
+  .gw-lamp:hover {
+    border-color: var(--accent);
+  }
+  .gw-lamp.is-target {
+    border-color: var(--accent-3);
+    animation: gw-pulse 0.95s var(--ease) infinite;
+  }
+  .gw-lamp-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    border: 2px solid var(--line-2);
+    background: transparent;
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  }
+  .gw-lamp.on .gw-lamp-dot {
+    background: var(--ok);
+    border-color: var(--ok);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--ok) 70%, transparent);
+  }
+  .gw-lamp-val {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+  .gw-lamp.on .gw-lamp-val {
+    color: var(--ok);
+  }
+
+  /* ---- 真值表 ---- */
+  .gw-tt {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+    min-height: 0;
+  }
+  .gw-tt-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+  }
+  .gw-tt-head b {
+    font-size: 11px;
+    letter-spacing: 0;
+    color: var(--ink-2);
+  }
+  .gw-tt-head b.all {
+    color: var(--ok);
+  }
+  .gw-dots {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    gap: 4px;
+    align-content: start;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .gw-dot {
+    width: 100%;
+    max-width: 30px;
+    aspect-ratio: 1;
+    justify-self: start;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    cursor: pointer;
+    transition: transform 0.12s var(--ease), background 0.12s var(--ease);
+  }
+  .gw-dot.ok {
+    background: color-mix(in srgb, var(--ok) 62%, transparent);
+    border-color: var(--ok);
+  }
+  .gw-dot.bad {
+    background: color-mix(in srgb, var(--err) 58%, transparent);
+    border-color: var(--err);
+  }
+  .gw-dot:hover {
+    transform: scale(1.25);
+  }
+  .gw-tt-fail {
+    flex: 0 0 auto;
+    max-height: 46px;
+    overflow: hidden;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    line-height: 1.5;
+    color: var(--err);
+  }
+  .gw-tt-fail div {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---- 门栏 ---- */
+  .gw-drawer {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .gw-drawer-l {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .gw-drawer-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .gw-gates {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 7px;
+  }
+  .gw-gate-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 62px;
+    height: 40px;
+    padding: 0 10px;
+    border: 1.5px solid var(--line-2);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink-2);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.1;
+    cursor: pointer;
+    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
+  }
+  .gw-gate-btn span {
+    font-family: var(--font-body);
+    font-size: 9px;
+    font-weight: 400;
+    letter-spacing: 0;
+    color: var(--ink-4);
+  }
+  .gw-gate-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .gw-gate-btn.armed {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+    color: var(--accent);
+  }
+  .gw-gate-btn.armed span {
+    color: var(--accent);
+  }
+
+  /* ---- 竖屏提示 ---- */
+  .gw-rotate {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 24px;
+    border-radius: var(--radius);
+    background: var(--paper);
+    text-align: center;
+    color: var(--ink-3);
+  }
+  .gw-rotate svg {
+    margin-bottom: 8px;
+    color: var(--accent);
+  }
+  .gw-rotate p {
+    margin: 0;
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .gw-rotate-sub {
+    max-width: 260px;
+    font-size: 12.5px !important;
+    line-height: 1.7;
+    color: var(--ink-3) !important;
+  }
+  .gw-rotate .gw-btn {
+    height: 34px;
+    margin-top: 12px;
+  }
+
+  /* ---- 提示条 ---- */
+  .gw-toast {
+    position: fixed;
+    /* 贴在页面底部：以前 top:22px 正好压在导航栏上，桌面端能盖住「工具 / 游戏 / OI」。 */
+    bottom: 24px;
+    left: 50%;
+    z-index: 60;
+    padding: 9px 16px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 13px;
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    pointer-events: none;
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+  }
+  .gw-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ---- 竖屏手机：盖住舞台 ---- */
+  @media (orientation: portrait) and (max-width: 900px) {
+    .gw-stage {
+      min-height: 340px;
+    }
+    .gw-rotate {
+      display: flex;
+    }
+  }
+
+  /* ---- 窄屏（手机横屏） ---- */
+  @media (max-width: 900px) {
+    .gw-stage {
+      gap: 7px;
+      padding: 9px;
+    }
+    .gw-stage:fullscreen {
+      gap: 7px;
+      padding:
+        max(6px, env(safe-area-inset-top))
+        max(10px, env(safe-area-inset-right))
+        max(6px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+    }
+    .gw-main {
+      grid-template-columns: 60px minmax(0, 1fr) 44px 118px;
+      gap: 7px;
+      height: clamp(200px, 38vh, 300px);
+    }
+    .gw-title {
+      font-size: 13px;
+    }
+    .gw-goal {
+      font-size: 10.5px;
+    }
+    .gw-badge {
+      min-width: 28px;
+      height: 22px;
+      font-size: 10.5px;
+    }
+    .gw-btn {
+      height: 26px;
+      padding: 0 8px;
+      font-size: 11.5px;
+    }
+    .gw-icon {
+      width: 22px;
+      height: 22px;
+      font-size: 15px;
+    }
+    .gw-nav-num {
+      min-width: 38px;
+      font-size: 10px;
+    }
+    .gw-gate-btn {
+      min-width: 52px;
+      height: 34px;
+      padding: 0 7px;
+      font-size: 10.5px;
+    }
+    .gw-gate-btn span {
+      font-size: 8px;
+    }
+    .gw-drawer {
+      padding-top: 7px;
+    }
+    .gw-tt-head {
+      font-size: 9px;
+    }
+    .gw-sw-name {
+      font-size: 11px;
+    }
+    .gw-gate {
+      font-size: 11px;
+    }
+  }
+
+  /* 手机横屏全屏：高度吃满 */
+  @media (max-width: 900px) {
+    .gw-stage:fullscreen {
+      height: 100dvh;
+    }
+    .gw-stage:fullscreen .gw-main {
+      min-height: 0;
+    }
+    /* 底部抽屉里是门栏，抬起来别压住按钮 */
+    .gw-toast {
+      bottom: 68px;
+    }
+  }
+
+  /* ---- 极窄再收一档 ---- */
+  @media (max-width: 740px) {
+    .gw-toast {
+      bottom: 12px;
+      font-size: 12px;
+    }
+    .gw-main {
+      grid-template-columns: 52px minmax(0, 1fr) 38px 96px;
+      gap: 6px;
+    }
+    .gw-goal {
+      display: none;
+    }
+    .gw-gate-btn {
+      min-width: 46px;
+      font-size: 10px;
+    }
+    .gw-drawer-label {
+      display: none;
+    }
+    .gw-tt-fail {
+      max-height: 30px;
+      font-size: 8.5px;
+    }
+  }
+
+  /* 手机横屏：页头压到一行，把高度让给棋盘，电路在首屏就能完整看见。
+     竖屏不触发——竖屏请点「全屏」或把手机横过来。
+     选择器前面加 body 提高优先级：global.css 是 <link> 引入的，
+     在这段内联样式之后才落地，同优先级会被它盖掉。 */
+  @media (max-width: 900px) and (max-height: 540px) and (orientation: landscape) {
+    body .page-head {
+      padding-block: 10px 0;
+    }
+    body .page-head .crumb,
+    body .page-head .lede {
+      display: none;
+    }
+    body .page-head h1 {
+      margin-top: 0;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+    body .section {
+      padding-top: 8px;
+      padding-bottom: 16px;
+    }
+    body .prose-tool {
+      margin-top: 24px;
+    }
+    /* 舞台吃满剩下的高度，棋盘跟着长，不靠 clamp 猜 */
+    body .gw-stage {
+      height: calc(100dvh - 138px);
+      min-height: 240px;
+    }
+    body .gw-main {
+      flex: 1 1 auto;
+      height: auto;
+      min-height: 0;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .gw-btn-fs span {
+      display: none;
+    }
+    .gw-tt {
+      display: none;
+    }
+    .gw-main {
+      grid-template-columns: 52px minmax(0, 1fr) 40px;
+    }
+  }
+</style>
+
+<script>
+  import {
+    GATES, slotCol, slotRow, slotId, simulate, evaluate, status, canFeed, gateCount,
+  } from '../../games/gate/logic.js';
+  import { LEVELS, LEVEL_COUNT } from '../../games/gate/levels.js';
+  import { loadState, saveState, loadDraft, saveDraft } from '../../games/gate/storage.js';
+
+  (() => {
+    const $ = (s) => document.querySelector(s);
+    const stage = $('#stage');
+    const board = $('#board');
+    const gridEl = $('#grid');
+    const wiresEl = $('#wires');
+    const inRail = $('#inRail');
+    const dotsEl = $('#dots');
+    const gatesEl = $('#gates');
+
+    /* ---------------- 状态 ---------------- */
+    const saved = loadState(LEVELS);
+    let unlocked = saved.unlocked;
+    let completed = saved.completed;
+    let best = saved.best;
+
+    const draft = loadDraft() || {};
+    let index = Math.min(unlocked - 1, LEVEL_COUNT - 1);
+
+    let slots = {};
+    let lamp = '';
+    let switches = {};
+    let selSrc = null;     // 已选中的输出端 id
+    let armedSlot = null;  // 等着放门的槽位
+    let selSlot = null;    // 已选中的门（用来移除）
+    let selWire = null;    // 已选中的线（src|dst）
+    let won = false;
+
+    const level = () => LEVELS[index];
+
+    /* ---------------- 存档 ---------------- */
+    function persist() {
+      saveState({ unlocked, completed, best });
+    }
+
+    function persistDraft() {
+      draft[index] = { slots: JSON.parse(JSON.stringify(slots)), lamp };
+      saveDraft(draft);
+    }
+
+    /* ---------------- 布局：唯一一套引擎 ---------------- */
+    function layout() {
+      const L = level();
+      const availW = board.clientWidth;
+      const availH = board.clientHeight;
+      if (!availW || !availH) return;
+
+      const gapX = L.cols > 1 ? Math.max(16, Math.min(52, availW * 0.06)) : 0;
+      const gapY = Math.max(5, Math.min(16, availH * 0.05));
+
+      let colW = (availW - gapX * (L.cols - 1) - 20) / L.cols;
+      let rowH = (availH - gapY * (L.rows - 1) - 16) / L.rows;
+
+      colW = Math.max(44, Math.min(colW, 190));
+      rowH = Math.max(22, Math.min(rowH, 62));
+
+      stage.style.setProperty('--gw-col-w', colW + 'px');
+      stage.style.setProperty('--gw-row-h', rowH + 'px');
+      stage.style.setProperty('--gw-gap-x', gapX + 'px');
+      stage.style.setProperty('--gw-gap-y', gapY + 'px');
+
+      gridEl.style.gridTemplateColumns = `repeat(${L.cols}, ${colW}px)`;
+      gridEl.style.gridTemplateRows = `repeat(${L.rows}, ${rowH}px)`;
+    }
+
+    /* ---------------- 渲染 ---------------- */
+    function render() {
+      const L = level();
+
+      $('#badge').textContent = String(index + 1).padStart(2, '0');
+      $('#levelName').textContent = L.name;
+      $('#levelGoal').textContent = L.goal;
+      $('#navNum').textContent = `${index + 1} / ${LEVEL_COUNT}`;
+      $('#prevBtn').disabled = index === 0;
+      $('#nextBtn').disabled = index >= unlocked - 1 || index >= LEVEL_COUNT - 1;
+
+      renderInputs();
+      renderGrid();
+      renderGates();
+      layout();
+      requestAnimationFrame(() => {
+        drawWires();
+        evaluateLive();
+      });
+    }
+
+    function renderInputs() {
+      const L = level();
+      inRail.innerHTML = '';
+      L.ins.forEach((name) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gw-sw';
+        b.dataset.sw = name;
+        b.setAttribute('aria-pressed', switches[name] ? 'true' : 'false');
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'gw-sw-name';
+        nameEl.textContent = name;
+
+        const bit = document.createElement('span');
+        bit.className = 'gw-sw-bit';
+        bit.textContent = switches[name] ? '1' : '0';
+
+        const src = document.createElement('button');
+        src.type = 'button';
+        src.className = 'gw-src' + (selSrc === 'in:' + name ? ' is-src' : '');
+        src.dataset.src = 'in:' + name;
+        src.setAttribute('aria-label', `从输入 ${name} 拉一根线`);
+        src.addEventListener('click', (e) => {
+          e.stopPropagation();
+          pickSource('in:' + name);
+        });
+
+        b.append(nameEl, bit, src);
+        b.addEventListener('click', (e) => {
+          if (e.target === src || src.contains(e.target)) return;
+          switches[name] = switches[name] ? 0 : 1;
+          render();
+        });
+        inRail.appendChild(b);
+      });
+    }
+
+    function renderGrid() {
+      const L = level();
+      const live = simulate(slots, lamp, L, switches).val;
+      gridEl.innerHTML = '';
+
+      for (let c = 1; c <= L.cols; c++) {
+        for (let r = 1; r <= L.rows; r++) {
+          const id = slotId(c, r);
+          const s = slots[id];
+          const cell = document.createElement('div');
+
+          if (!s || !s.gate) {
+            cell.className = 'gw-slot is-empty' + (armedSlot === id ? ' is-armed' : '');
+            cell.dataset.slot = id;
+            cell.addEventListener('click', () => {
+              armedSlot = armedSlot === id ? null : id;
+              selSlot = null;
+              render();
+            });
+            gridEl.appendChild(cell);
+            continue;
+          }
+
+          cell.className = 'gw-slot';
+
+          const g = document.createElement('button');
+          g.type = 'button';
+          g.className = 'gw-gate'
+            + (live['slot:' + id] ? ' on' : '')
+            + (selSlot === id ? ' is-sel' : '');
+          g.dataset.slot = id;
+          g.innerHTML = `${GATES[s.gate].label}<span class="gw-gate-sub">${GATES[s.gate].en}</span>`;
+          g.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selSlot = selSlot === id ? null : id;
+            armedSlot = null;
+            render();
+          });
+          cell.appendChild(g);
+
+          const gate = GATES[s.gate];
+          const tops = gate.ins === 1 ? ['50%'] : ['30%', '70%'];
+          tops.forEach((top, i) => {
+            const filled = !!(s.inputs && s.inputs[i]);
+            const port = document.createElement('button');
+            port.type = 'button';
+            port.className = 'gw-port gw-port-in'
+              + (filled ? ' is-filled' : '')
+              + (selSrc && !filled && canFeed(selSrc, id) ? ' is-target' : '');
+            port.style.top = top;
+            port.dataset.portIn = `${id}:${i}`;
+            port.setAttribute('aria-label', `${gate.label} 第 ${i + 1} 个输入${filled ? '（已接，点击断开）' : ''}`);
+            port.addEventListener('click', (e) => {
+              e.stopPropagation();
+              onInputPort(id, i);
+            });
+            cell.appendChild(port);
+          });
+
+          const out = document.createElement('button');
+          out.type = 'button';
+          out.className = 'gw-port gw-port-out' + (selSrc === 'slot:' + id ? ' is-live' : '');
+          out.style.top = '50%';
+          out.dataset.out = id;
+          out.setAttribute('aria-label', `${gate.label} 的输出`);
+          out.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pickSource('slot:' + id);
+          });
+          cell.appendChild(out);
+
+          gridEl.appendChild(cell);
+        }
+      }
+
+      $('#lamp').classList.toggle('is-target', !!(selSrc && selSrc.startsWith('slot:')));
+    }
+
+    function renderGates() {
+      const L = level();
+      gatesEl.innerHTML = '';
+      L.gates.forEach((gid) => {
+        const g = GATES[gid];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'gw-gate-btn' + (armedSlot ? ' armed' : '');
+        b.dataset.gate = gid;
+        b.innerHTML = `${g.label}<span>${g.en}</span>`;
+        b.title = g.tip;
+        b.addEventListener('click', () => placeGate(gid));
+        gatesEl.appendChild(b);
+      });
+
+      const label = $('#drawerLabel');
+      const rm = $('#removeBtn');
+      if (selSlot) {
+        label.textContent = `选中 ${slotCol(selSlot)}-${slotRow(selSlot)} 的门`;
+        rm.hidden = false;
+      } else if (armedSlot) {
+        label.textContent = `给 ${slotCol(armedSlot)}-${slotRow(armedSlot)} 选一扇门`;
+        rm.hidden = true;
+      } else if (selWire) {
+        label.textContent = '再点一次这根线就删掉';
+        rm.hidden = true;
+      } else {
+        label.textContent = '点一个空格子放门';
+        rm.hidden = true;
+      }
+    }
+
+    /* ---------------- 连线几何 ---------------- */
+    function offset(el) {
+      const a = el.getBoundingClientRect();
+      const b = wiresEl.getBoundingClientRect();
+      return { x: a.left + a.width / 2 - b.left, y: a.top + a.height / 2 - b.top };
+    }
+
+    function srcEl(id) {
+      if (id.startsWith('in:')) return inRail.querySelector(`[data-src="${id}"]`);
+      return gridEl.querySelector(`[data-out="${id.slice(5)}"]`);
+    }
+
+    function wirePath(a, b) {
+      const dx = Math.max(16, Math.abs(b.x - a.x) * 0.45);
+      return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+    }
+
+    function drawWires() {
+      const L = level();
+      const w = wiresEl.clientWidth;
+      const h = wiresEl.clientHeight;
+      if (!w || !h) return;
+
+      wiresEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      wiresEl.innerHTML = '';
+
+      const val = simulate(slots, lamp, L, switches).val;
+      const links = [];
+
+      for (const [id, s] of Object.entries(slots)) {
+        if (!s || !s.gate) continue;
+        const gate = GATES[s.gate];
+        for (let i = 0; i < gate.ins; i++) {
+          const src = s.inputs && s.inputs[i];
+          if (src) links.push({ key: `${src}|${id}:${i}`, src, dst: `${id}:${i}` });
+        }
+      }
+      if (lamp && slots[lamp] && slots[lamp].gate) {
+        links.push({ key: `slot:${lamp}|lamp`, src: 'slot:' + lamp, dst: 'lamp' });
+      }
+
+      for (const link of links) {
+        const a = srcEl(link.src);
+        const bEl = link.dst === 'lamp'
+          ? $('#lamp')
+          : gridEl.querySelector(`[data-port-in="${link.dst}"]`);
+        if (!a || !bEl) continue;
+
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', wirePath(offset(a), offset(bEl)));
+        let cls = 'gw-wire';
+        if (val[link.src]) cls += ' on';
+        if (selWire === link.key) cls += ' sel';
+        p.setAttribute('class', cls);
+        p.dataset.wire = link.key;
+        p.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onWireClick(link.key);
+        });
+        wiresEl.appendChild(p);
+      }
+
+      if (selSrc) {
+        const a = srcEl(selSrc);
+        if (a) {
+          const p = offset(a);
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', p.x);
+          dot.setAttribute('cy', p.y);
+          dot.setAttribute('r', 9);
+          dot.setAttribute('class', 'gw-wire ghost');
+          wiresEl.appendChild(dot);
+        }
+      }
+    }
+
+    /* ---------------- 交互 ---------------- */
+    function toast(text) {
+      const t = $('#toast');
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => t.classList.remove('show'), 1900);
+    }
+
+    function pickSource(id) {
+      selSlot = null;
+      selWire = null;
+      selSrc = selSrc === id ? null : id;
+      if (selSrc && selSrc.startsWith('slot:')) {
+        const sid = selSrc.slice(5);
+        if (!slots[sid] || !slots[sid].gate) selSrc = null;
+      }
+      render();
+    }
+
+    function onInputPort(targetId, i) {
+      const s = slots[targetId];
+      if (!s || !s.gate) return;
+
+      if (s.inputs && s.inputs[i]) {
+        delete s.inputs[i];
+        selWire = null;
+        persistDraft();
+        render();
+        return;
+      }
+      if (!selSrc) {
+        toast('先点一个输出端（右边的小圆点）');
+        return;
+      }
+      if (!canFeed(selSrc, targetId)) {
+        toast('信号只能从左往右流');
+        return;
+      }
+      s.inputs = s.inputs || {};
+      s.inputs[i] = selSrc;
+      selSrc = null;
+      persistDraft();
+      render();
+    }
+
+    function onWireClick(key) {
+      if (selWire === key) {
+        const [src, dst] = key.split('|');
+        if (dst === 'lamp') {
+          lamp = '';
+        } else {
+          const [sid, i] = dst.split(':');
+          if (slots[sid] && slots[sid].inputs) delete slots[sid].inputs[Number(i)];
+        }
+        selWire = null;
+        persistDraft();
+        render();
+        return;
+      }
+      selWire = key;
+      renderGates();
+      drawWires();
+    }
+
+    function placeGate(gid) {
+      if (!armedSlot) {
+        toast('先点一个空格子');
+        return;
+      }
+      if (!level().gates.includes(gid)) {
+        toast('这一关不给用这扇门');
+        return;
+      }
+      slots[armedSlot] = { gate: gid, inputs: {} };
+      armedSlot = null;
+      selSlot = null;
+      persistDraft();
+      render();
+    }
+
+    function removeGate() {
+      if (!selSlot) return;
+      const dead = 'slot:' + selSlot;
+      delete slots[selSlot];
+      if (lamp === selSlot) lamp = '';
+      for (const s of Object.values(slots)) {
+        if (!s || !s.inputs) continue;
+        for (const [i, src] of Object.entries(s.inputs)) {
+          if (src === dead) delete s.inputs[i];
+        }
+      }
+      selSlot = null;
+      selSrc = null;
+      persistDraft();
+      render();
+    }
+
+    /* ---------------- 实时求值 ---------------- */
+    function labelOf(vals) {
+      return level().ins.map((n) => `${n}${vals[n]}`).join(' ');
+    }
+
+    function evaluateLive() {
+      const L = level();
+      const st = status(slots, lamp, L);
+      const ev = evaluate(slots, lamp, L);
+
+      dotsEl.innerHTML = '';
+      const cols = Math.ceil(Math.sqrt(ev.total));
+      dotsEl.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+
+      ev.rows.forEach((row) => {
+        const d = document.createElement('button');
+        d.type = 'button';
+        d.className = 'gw-dot ' + (row.ok ? 'ok' : 'bad');
+        d.title = `${labelOf(row.in)} → 要 ${row.want}，现在 ${row.got}`;
+        d.setAttribute('aria-label', d.title);
+        d.addEventListener('click', (e) => {
+          e.stopPropagation();
+          Object.assign(switches, row.in);
+          render();
+        });
+        dotsEl.appendChild(d);
+      });
+
+      const cnt = $('#ttCount');
+      cnt.textContent = `${ev.pass} / ${ev.total}`;
+      cnt.classList.toggle('all', ev.ok && st.ok);
+
+      const failEl = $('#ttFail');
+      failEl.innerHTML = '';
+      ev.rows.filter((r) => !r.ok).slice(0, 3).forEach((r) => {
+        const div = document.createElement('div');
+        div.textContent = `${labelOf(r.in)} → ${r.got}（要 ${r.want}）`;
+        failEl.appendChild(div);
+      });
+
+      const sim = simulate(slots, lamp, L, switches);
+      $('#lampVal').textContent = sim.value;
+      $('#lamp').classList.toggle('on', !!sim.value);
+
+      if (!st.ok) {
+        $('#drawerLabel').textContent = st.why;
+      }
+
+      maybeWin(st, ev);
+    }
+
+    function maybeWin(st, ev) {
+      if (won) return;
+      if (!st.ok || !ev.ok) return;
+      won = true;
+      completed[index] = true;
+      unlocked = Math.max(unlocked, Math.min(LEVEL_COUNT, index + 2));
+      const used = gateCount(slots, level());
+      if (!best[index] || used < best[index]) best[index] = used;
+      persist();
+      persistDraft();
+      toast(`过啦，用了 ${used} 扇门`);
+      $('#nextBtn').disabled = index >= unlocked - 1 || index >= LEVEL_COUNT - 1;
+      setTimeout(() => {
+        if (index < LEVEL_COUNT - 1) go(index + 1);
+        else toast('十关全通，收工。');
+      }, 1100);
+    }
+
+    /* ---------------- 关卡切换 ---------------- */
+    function go(i) {
+      if (i < 0 || i >= LEVEL_COUNT) return;
+      if (i > unlocked - 1) {
+        toast('先把前面的关过了');
+        return;
+      }
+      persistDraft();
+      index = i;
+      won = false;
+      selSrc = null;
+      armedSlot = null;
+      selSlot = null;
+      selWire = null;
+
+      const d = draft[index];
+      slots = d && d.slots ? JSON.parse(JSON.stringify(d.slots)) : {};
+      lamp = d && d.lamp ? d.lamp : '';
+      switches = {};
+      level().ins.forEach((n) => { switches[n] = 0; });
+      render();
+    }
+
+    /* ---------------- 全屏 ---------------- */
+    async function enterFullscreen() {
+      try {
+        if (!document.fullscreenElement && stage.requestFullscreen) {
+          await stage.requestFullscreen({ navigationUI: 'hide' });
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock('landscape').catch(() => {});
+        }
+      } catch {
+        toast('这个浏览器不给全屏，转一下手机就行');
+      }
+    }
+
+    function syncFullscreenBtn() {
+      const on = !!document.fullscreenElement;
+      const btn = $('#fsBtn');
+      btn.querySelector('span').textContent = on ? '退出' : '全屏';
+      btn.title = on ? '退出全屏' : '横屏全屏';
+      setTimeout(() => { layout(); drawWires(); }, 80);
+    }
+
+    /* ---------------- 事件 ---------------- */
+    $('#removeBtn').addEventListener('click', removeGate);
+    $('#prevBtn').addEventListener('click', () => go(index - 1));
+    $('#nextBtn').addEventListener('click', () => go(index + 1));
+
+    $('#resetBtn').addEventListener('click', () => {
+      if (!Object.keys(slots).length && !lamp) return;
+      if (!window.confirm('清空本关的搭建？已通关的记录不受影响。')) return;
+      slots = {};
+      lamp = '';
+      selSlot = null;
+      selSrc = null;
+      selWire = null;
+      armedSlot = null;
+      draft[index] = { slots: {}, lamp: '' };
+      saveDraft(draft);
+      render();
+    });
+
+    $('#fsBtn').addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); } catch {}
+        if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock();
+      } else {
+        await enterFullscreen();
+      }
+    });
+    $('#rotateFs').addEventListener('click', enterFullscreen);
+
+    $('#lamp').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (lamp) {
+        lamp = '';
+        persistDraft();
+        render();
+        return;
+      }
+      if (!selSrc) {
+        toast('先点一个输出端');
+        return;
+      }
+      if (!selSrc.startsWith('slot:')) {
+        toast('灯要接在某一扇门的输出上');
+        return;
+      }
+      const sid = selSrc.slice(5);
+      if (!slots[sid] || !slots[sid].gate) return;
+      lamp = sid;
+      selSrc = null;
+      persistDraft();
+      render();
+    });
+
+    document.addEventListener('fullscreenchange', syncFullscreenBtn);
+
+    // 点空白处取消选择
+    stage.addEventListener('click', (e) => {
+      if (e.target.closest('.gw-slot, .gw-port, .gw-gate, .gw-src, .gw-lamp, .gw-btn, .gw-icon, .gw-gate-btn, .gw-sw, .gw-dot, .gw-wire')) return;
+      if (!selSrc && !selSlot && !selWire && !armedSlot) return;
+      selSrc = null;
+      selSlot = null;
+      selWire = null;
+      armedSlot = null;
+      render();
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => { layout(); drawWires(); }).observe(board);
+    }
+    window.addEventListener('resize', () => { layout(); drawWires(); });
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => { layout(); drawWires(); }, 260);
+    });
+
+    let lastTheme = document.documentElement.dataset.theme;
+    new MutationObserver(() => {
+      const t = document.documentElement.dataset.theme;
+      if (t !== lastTheme) {
+        lastTheme = t;
+        drawWires();
+      }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    /* ---------------- 启动 ---------------- */
+    const d0 = draft[index];
+    slots = d0 && d0.slots ? JSON.parse(JSON.stringify(d0.slots)) : {};
+    lamp = d0 && d0.lamp ? d0.lamp : '';
+    level().ins.forEach((n) => { switches[n] = 0; });
+    syncFullscreenBtn();
+    render();
+  })();
+</script>
