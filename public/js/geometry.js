@@ -1262,7 +1262,9 @@
     if (!xs.length) { xs = [0, 10]; ys = [0, 10]; }
     var mnx = Math.min.apply(null, xs), mxx = Math.max.apply(null, xs);
     var mny = Math.min.apply(null, ys), mxy = Math.max.apply(null, ys);
-    var padX = Math.max(1.5, (mxx - mnx) * 0.18), padY = Math.max(1.5, (mxy - mny) * 0.18);
+    // 边距按图形尺寸的比例取，下限只用来保证标签不被裁。
+    // 之前写死 1.5，小图形（边长 2 的正方形）会被这个常数吃掉 75% 的画面。
+    var padX = Math.max(0.32, (mxx - mnx) * 0.18), padY = Math.max(0.32, (mxy - mny) * 0.18);
     return { xmin: mnx - padX, xmax: mxx + padX, ymin: mny - padY, ymax: mxy + padY };
   }
 

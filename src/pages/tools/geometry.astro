@@ -211,7 +211,9 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
 
     const dyn = Geo.hasDriver(dsl);
     state.doms = dyn ? Geo.domains(dsl) : [[0, 1]];
-    state.tv = state.doms.map((d) => d[0]);
+    // 从区间中点起手，而不是下界。很多题在 t=0 处是退化的（D 与 A 重合、
+    // 三角形压成一条线），首屏看起来像画错了。中点一定是一般位置。
+    state.tv = state.doms.map((d) => (d[0] + d[1]) / 2);
 
     const info = Geo.paramInfo(dsl);
     state.params = info.params || [];
