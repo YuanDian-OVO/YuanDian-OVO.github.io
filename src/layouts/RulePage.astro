@@ -1,0 +1,307 @@
+---
+/**
+ * 规则页 / 指南页公共外壳
+ *
+ * 一页长文，左边固定目录，右边正文。目录会自动跟随滚动高亮当前小节。
+ * 用法：
+ *   <RulePage
+ *     title="函数棋的规则"
+ *     lede="..."
+ *     path="/games/function-chess/rules/"
+ *     crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/function-chess/', label: '函数棋' }]}
+ *     sections={[{ id: 'board', title: '棋盘', html: `<p>…</p>` }, ...]}
+ *     back={{ href: '/games/function-chess/', label: '回到游戏' }}
+ *   />
+ *
+ * 每节的 html 会原样插入，所以写的时候自己注意转义；图表直接写内联 SVG 即可。
+ */
+import Base from './Base.astro';
+import Icon from '../components/Icon.astro';
+
+const {
+  title,
+  lede = '',
+  description = '',
+  path: pagePath,
+  crumb = [],
+  sections = [],
+  back = null,
+  aside = null,
+} = Astro.props;
+---
+
+<Base title={title} description={description || lede} path={pagePath}>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb">
+        <a href="/">首页</a>
+        {crumb.map((c) => (
+          <>
+            <span>/</span>
+            <a href={c.href}>{c.label}</a>
+          </>
+        ))}
+        <span>/</span>
+        <span class="crumb-here">规则</span>
+      </div>
+      <h1>{title}</h1>
+      {lede && <p class="lede">{lede}</p>}
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 34px;">
+    <div class="wrap">
+      <div class="rule-layout">
+        <nav class="rule-toc" aria-label="本页目录">
+          <p class="rule-toc-title">本页</p>
+          <ol>
+            {sections.map((s, i) => (
+              <li>
+                <a href={`#${s.id}`} data-toc={s.id}>
+                  <span class="rule-toc-no">{String(i + 1).padStart(2, '0')}</span>
+                  {s.title}
+                </a>
+              </li>
+            ))}
+          </ol>
+          {back && (
+            <a class="rule-back" href={back.href}>
+              <Icon name="arrowRight" size={13} /> {back.label}
+            </a>
+          )}
+        </nav>
+
+        <article class="rule-body">
+          {sections.map((s, i) => (
+            <section class="rule-sec" id={s.id}>
+              <h2>
+                <span class="rule-no">{String(i + 1).padStart(2, '0')}</span>
+                {s.title}
+              </h2>
+              <div class="rule-html" set:html={s.html} />
+            </section>
+          ))}
+
+          {aside && <div class="rule-aside" set:html={aside} />}
+
+          {back && (
+            <div class="rule-foot">
+              <a class="tt-btn" href={back.href}>
+                <Icon name="arrowRight" size={13} /> {back.label}
+              </a>
+            </div>
+          )}
+        </article>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .crumb-here {
+    color: var(--ink);
+  }
+
+  .rule-layout {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+    gap: clamp(28px, 4vw, 64px);
+    align-items: start;
+  }
+
+  /* ---- 左目录 ---- */
+  .rule-toc {
+    position: sticky;
+    top: 92px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding-top: 4px;
+  }
+  .rule-toc-title {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+  }
+  .rule-toc ol {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    border-left: 1px solid var(--line);
+  }
+  .rule-toc a {
+    display: flex;
+    gap: 9px;
+    align-items: baseline;
+    padding: 6px 0 6px 13px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    transition:
+      color 0.16s var(--ease),
+      border-color 0.16s var(--ease);
+  }
+  .rule-toc a:hover {
+    color: var(--ink);
+  }
+  .rule-toc a[aria-current='true'] {
+    color: var(--accent);
+    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+  .rule-toc-no {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    opacity: 0.7;
+  }
+  .rule-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .rule-back:hover {
+    color: var(--accent);
+  }
+
+  /* ---- 右正文 ---- */
+  .rule-body {
+    min-width: 0;
+    max-width: 74ch;
+  }
+  .rule-sec + .rule-sec {
+    margin-top: 46px;
+    padding-top: 36px;
+    border-top: 1px solid var(--line);
+  }
+  .rule-sec h2 {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    margin-bottom: 16px;
+    scroll-margin-top: 100px;
+  }
+  .rule-no {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 0.1em;
+    color: var(--accent);
+    opacity: 0.85;
+  }
+  .rule-sec {
+    scroll-margin-top: 96px;
+  }
+
+  .rule-html {
+    font-size: 14.5px;
+    line-height: 1.95;
+    color: var(--ink-2);
+  }
+  .rule-html :global(p) {
+    margin: 0 0 0.9em;
+  }
+
+  .rule-aside {
+    margin-top: 44px;
+    padding-top: 26px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    line-height: 1.85;
+    color: var(--ink-3);
+  }
+  .rule-foot {
+    margin-top: 40px;
+  }
+
+  /* ---- 窄屏：目录变成横向条 ---- */
+  @media (max-width: 860px) {
+    .rule-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 26px;
+    }
+    .rule-toc {
+      position: static;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .rule-toc ol {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-left: 0;
+    }
+    .rule-toc a {
+      padding: 5px 11px;
+      margin-left: 0;
+      border-left: 0;
+      border: 1px solid var(--line);
+      border-radius: 100px;
+      font-size: 12px;
+    }
+    .rule-toc a[aria-current='true'] {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .rule-toc-no {
+      display: none;
+    }
+    .rule-back {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  // 目录高亮：用 IntersectionObserver 记下所有进入视口的小节，
+  // 取最靠上的那个当「当前节」。
+  (() => {
+    const links = [...document.querySelectorAll('[data-toc]')];
+    if (!links.length) return;
+    const secs = links
+      .map((a) => document.getElementById(a.dataset.toc))
+      .filter(Boolean);
+    if (!secs.length) return;
+
+    const visible = new Set();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) visible.add(e.target.id);
+          else visible.delete(e.target.id);
+        }
+        const first = secs.find((s) => visible.has(s.id));
+        const active = first ? first.id : '';
+        for (const a of links) {
+          if (a.dataset.toc === active) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        }
+      },
+      { rootMargin: '-96px 0px -55% 0px', threshold: 0 }
+    );
+    for (const s of secs) io.observe(s);
+
+    // 点击时立刻高亮，不等滚动
+    for (const a of links) {
+      a.addEventListener('click', () => {
+        for (const b of links) b.removeAttribute('aria-current');
+        a.setAttribute('aria-current', 'true');
+      });
+    }
+  })();
+</script>

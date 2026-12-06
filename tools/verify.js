@@ -552,12 +552,14 @@ async function main() {
   await sleep(700);
   results.games = await cdp.eval(`(() => ({
     title: document.title,
-    cards: document.querySelectorAll('a.hall-card').length,
-    links: [...document.querySelectorAll('a.hall-card')].map((a) => a.getAttribute('href')),
+    cards: document.querySelectorAll('.hall-card').length,
+    links: [...document.querySelectorAll('.hall-card .hall-cover')].map((a) => a.getAttribute('href')),
+    rules: [...document.querySelectorAll('.hall-card .hall-rules')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
   check('游戏厅有 1 个可玩游戏', results.games.cards === 1, String(results.games.cards));
   check('游戏厅链接指向函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
+  check('游戏厅有规则页入口', results.games.rules[0] === '/games/function-chess/rules/', String(results.games.rules[0]));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
 
@@ -729,7 +731,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 20 个页面', results.infra.sitemapCount === 20, String(results.infra.sitemapCount));
+  check('sitemap 收录 21 个页面', results.infra.sitemapCount === 21, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

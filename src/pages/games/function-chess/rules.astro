@@ -1,0 +1,179 @@
+---
+/**
+ * 函数棋 · 规则页
+ * 逐条讲清楚判定规则、计分公式和表达式语法，配几张手画的示意图。
+ */
+import RulePage from '../../../layouts/RulePage.astro';
+import { specs } from '../../../games/function-chess/levels.js';
+
+const diffCount = specs.reduce((acc, s) => {
+  acc[s.diff] = (acc[s.diff] || 0) + 1;
+  return acc;
+}, {});
+const diffLine = Object.entries(diffCount)
+  .map(([k, v]) => `${k} ${v} 关`)
+  .join(' · ');
+
+// 示意图的公共部分：12×10 的棋盘底纹
+const boardDefs = `
+  <defs>
+    <pattern id="g" width="38" height="30" patternUnits="userSpaceOnUse">
+      <path d="M38 0H0V30" fill="none" stroke="var(--line)" stroke-width="1"/>
+    </pattern>
+  </defs>`;
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标是什么',
+    html: `
+      <p>棋盘横轴 <code>x ∈ [−6, 6]</code>，纵轴 <code>y ∈ [−5, 5]</code>。每次开局会生成一张棋盘，上面有两种格子：</p>
+      <ul>
+        <li><strong>绿色目标格</strong>：曲线必须穿过每一块，一块都不能漏。</li>
+        <li><strong>红色禁区</strong>：曲线一旦碰到任意一点，立刻失败。</li>
+      </ul>
+      <p>你要做的只有一件事：在右边写出一个关于 <code>x</code> 的函数，它的图像同时满足「穿过全部绿格」和「不碰任何红格」，并且全程不跑出棋盘边界。</p>
+      <figure>
+        <svg viewBox="0 0 456 330" role="img" aria-label="棋盘示意图：网格上散布绿色目标格与红色禁区，一条蓝色曲线穿过绿格并绕开红格">
+          ${boardDefs}
+          <rect width="456" height="330" fill="url(#g)"/>
+          <rect x="38" y="150" width="38" height="30" fill="var(--ok)" fill-opacity=".18" stroke="var(--ok)" stroke-width="1.4"/>
+          <rect x="152" y="120" width="38" height="30" fill="var(--ok)" fill-opacity=".18" stroke="var(--ok)" stroke-width="1.4"/>
+          <rect x="266" y="90" width="38" height="30" fill="var(--ok)" fill-opacity=".18" stroke="var(--ok)" stroke-width="1.4"/>
+          <rect x="380" y="60" width="38" height="30" fill="var(--ok)" fill-opacity=".18" stroke="var(--ok)" stroke-width="1.4"/>
+          <rect x="76" y="60" width="38" height="30" fill="var(--err)" fill-opacity=".16" stroke="var(--err)" stroke-width="1.2"/>
+          <rect x="228" y="210" width="38" height="30" fill="var(--err)" fill-opacity=".16" stroke="var(--err)" stroke-width="1.2"/>
+          <rect x="342" y="180" width="38" height="30" fill="var(--err)" fill-opacity=".16" stroke="var(--err)" stroke-width="1.2"/>
+          <path d="M0 210 C 90 196 150 172 228 150 S 360 96 456 54" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
+          <text x="12" y="322" font-family="monospace" font-size="10" fill="var(--ink-4)">x = −6</text>
+          <text x="410" y="322" font-family="monospace" font-size="10" fill="var(--ink-4)">x = 6</text>
+        </svg>
+        <figcaption>一条合格的曲线：四块绿格全穿过，三块红格都绕开，全程留在盘内。</figcaption>
+      </figure>
+    `,
+  },
+  {
+    id: 'judge',
+    title: '怎么判定',
+    html: `
+      <p>提交后，程序沿 x 轴均匀取 <strong>3000 个点</strong>，逐个套进你的函数算 y。这个密度大约每个格子横向 250 个点，所以「擦边而过」是过不去的——贴边就会被判到。</p>
+      <p>检查按下面的顺序走，第一个不通过的就是你看到的那条报错：</p>
+      <table>
+        <thead><tr><th>顺序</th><th>条件</th><th>报错里会写</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>某点落进红格</td><td><code>曲线进入禁区（约 x=…）</code></td></tr>
+          <tr><td>2</td><td>某点跑出棋盘</td><td><code>曲线在 x≈… 越出棋盘</code></td></tr>
+          <tr><td>3</td><td>某点无定义（分母为 0、负数开方…）</td><td><code>函数在部分位置无定义（N 个采样点）</code></td></tr>
+          <tr><td>4</td><td>绿格没穿全</td><td><code>安全通过，但还差 N 个目标格</code></td></tr>
+        </tbody>
+      </table>
+      <p>前三条任意一条命中就直接失败；第 4 条属于「曲线是安全的，但没完成任务」，不计分，也不清零连胜——它不算错答。</p>
+      <div class="rule-tip">红格排在越界前面判，因为「进了禁区」比「跑出去了」更具体，通常也更好改。</div>
+    `,
+  },
+  {
+    id: 'score',
+    title: '分数怎么算',
+    html: `
+      <p>通关得分 = <strong>基础分</strong> + <strong>短表达式奖励</strong> + <strong>少用提示奖励</strong>。</p>
+      <table>
+        <thead><tr><th>项目</th><th>闯关</th><th>无尽</th></tr></thead>
+        <tbody>
+          <tr><td>基础分</td><td>100</td><td>140</td></tr>
+          <tr><td>短表达式奖励</td><td colspan="2"><code>max(0, 45 − floor(长度 / 3)) × 2</code>，最多 90</td></tr>
+          <tr><td>少用提示奖励</td><td colspan="2"><code>(3 − 已用提示数) × 8</code>，最多 24</td></tr>
+        </tbody>
+      </table>
+      <p>以第 1 关写 <code>0.8x</code>、一条提示都没用为例：长度 4 → 长度项 <code>floor(4/3) = 1</code>，奖励 <code>(45−1)×2 = 88</code>；提示奖励 <code>3×8 = 24</code>；合计 <code>100 + 88 + 24 = 212</code>。</p>
+      <p>所以「写得短」和「不偷看提示」都值钱。同一个表达式换个写法（<code>0.8x</code> 与 <code>4x/5</code>）长度不同，分数也会不同。</p>
+      <ul>
+        <li><strong>跳过</strong>本关扣 50 分，会解锁下一关，但连胜清零。</li>
+        <li><strong>失败</strong>（碰红格、越界、无定义）连胜清零，分数不变。</li>
+        <li><strong>重玩</strong>已通关的关卡不会重复计分，但可以用来练手。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'syntax',
+    title: '能写什么',
+    html: `
+      <p>表达式是<b>递归下降解析</b>出来的，不走 <code>eval</code>，所以只会认下面这些。</p>
+      <table>
+        <thead><tr><th>类别</th><th>写法</th></tr></thead>
+        <tbody>
+          <tr><td>四则与乘方</td><td><code>+ − × ÷ ^</code>（<code>×</code> <code>÷</code> 会自动换成 <code>*</code> <code>/</code>）</td></tr>
+          <tr><td>括号</td><td><code>( )</code></td></tr>
+          <tr><td>隐式乘法</td><td><code>2x</code> 等于 <code>2*x</code>，<code>3(x+1)</code> 等于 <code>3*(x+1)</code></td></tr>
+          <tr><td>函数</td><td><code>sin cos tan abs sqrt log exp asin acos atan floor ceil</code></td></tr>
+          <tr><td>双参数</td><td><code>min(a,b)</code> <code>max(a,b)</code></td></tr>
+          <tr><td>常数</td><td><code>π</code>（也认 <code>pi</code>）、<code>e</code></td></tr>
+        </tbody>
+      </table>
+      <p>两个硬限制：表达式最长 <strong>120 个字符</strong>，切出来的 token 不超过 <strong>140 个</strong>。超过会直接提示「太长」或「太复杂」，不给你算。</p>
+      <p>幂是右结合的：<code>2^3^2</code> 是 <code>2^(3^2) = 512</code>。负号优先级低于乘方：<code>−x^2</code> 是 <code>−(x²)</code>，在 <code>x=3</code> 时得 <code>−9</code>。</p>
+      <div class="rule-tip">想试 <code>sin</code> 之类的东西，右边键盘上的按钮能直接插进去，比自己敲省事。</div>
+    `,
+  },
+  {
+    id: 'levels',
+    title: '关卡与无尽',
+    html: `
+      <p>主线一共 <strong>12 关</strong>，难度分 ${diffLine}。每关的棋盘是固定的——用同一个种子生成，你今天看到的和下周看到的完全一样，所以可以放心记住「上次差一点」的位置。</p>
+      <p>每关自带三条提示，按顺序给：第一条给方向，第二条给形状，第三条基本就是把答案说出来了。提示用完不影响能不能通关，只影响奖励分。</p>
+      <p>通关或跳过后解锁下一关。第 12 关之后没有新关卡，但你可以：</p>
+      <ul>
+        <li>回任意已解锁的关卡重玩（不计分）；</li>
+        <li>点「无尽」生成一张随机棋盘——目标格和禁区每次都不同，题目从斜线、浅碗、波形、折返、双频五种题型里随机组合。</li>
+      </ul>
+      <p>无尽模式的棋盘不存进度，换一张就没了，只记你这一次的得分。</p>
+    `,
+  },
+  {
+    id: 'save',
+    title: '进度存在哪',
+    html: `
+      <p>进度只存在你自己浏览器的 <code>localStorage</code> 里，键名 <code>yd-func-chess</code>，不联网、不登录、不上传。换一台机器、换一个浏览器、清理站点数据，进度就没了。</p>
+      <p>要搬家，用页面上方的两个按钮：</p>
+      <ul>
+        <li><strong>导出</strong>：下载一个 JSON 文件，名字形如 <code>function-chess-20261206-1305.json</code>，里面有积分、最佳、连胜、解锁进度和已通关关卡。</li>
+        <li><strong>导入</strong>：选一份导出的文件，确认后覆盖当前进度。文件不对会当场说明原因，比如「format 对不上」或「completed 里有越界的关卡编号」。</li>
+      </ul>
+      <p>导入前会弹一次确认，把文件里的「通关数 / 积分 / 解锁到第几关」和当前积分都列出来——覆盖是不可撤销的，看清楚再点。</p>
+      <p>文件里带了 <code>format</code> 和 <code>version</code> 两个字段。以后要是改了存档格式，旧文件会被认出来、给出提示，而不是读进一半坏掉。</p>
+      <div class="rule-tip">这个文件是纯文本，想改分数也可以自己改——不过改坏了导入时会被校验拦下来。</div>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <p>玩到后面几关会卡住，通常不是函数写错，而是思路不对。几个常用的套路：</p>
+      <ul>
+        <li><strong>先看对称性。</strong>目标格左右镜像的，大概率是偶函数（<code>cos</code>、<code>x²</code>、<code>abs(x)</code>）；中心对称的考虑奇函数。</li>
+        <li><strong>数格子估系数。</strong>一格横向是 1，纵向也是 1。曲线从 <code>x=0</code> 到 <code>x=2</code> 上升两格，斜率就是 1。</li>
+        <li><strong>禁区在告诉你「别往那边弯」。</strong>红格往往就摆在最诱人的那条线上，绕开它通常需要加一个小幅的高频扰动，而不是整体平移。</li>
+        <li><strong>用实时预览试。</strong>输入框里改一个字符，曲线就跟着动，不用提交也能看出大概形状。</li>
+        <li><strong>短不一定好。</strong>长度奖励最多 90 分、提示奖励最多 24 分，为了省几个字符把表达式写错，亏的比省的多。</li>
+      </ul>
+    `,
+  },
+];
+
+const aside = `
+  <p>这一页讲的是规则，不是攻略——每关的三条提示还在游戏里，按「给我一点提示」就能看到。规则里写死的数字都在 <code>src/games/function-chess/judge.js</code> 和 <code>levels.js</code> 里，想核对可以直接翻源码。</p>
+`;
+---
+
+<RulePage
+  title="函数棋的规则"
+  lede="三条判定、两档基础分、一套自己写的表达式语法。看一遍就能上手，卡关的时候回来查。"
+  description="函数棋的完整规则：判定顺序、计分公式、表达式语法、关卡与存档。"
+  path="/games/function-chess/rules/"
+  crumb={[
+    { href: '/games/', label: '游戏' },
+    { href: '/games/function-chess/', label: '函数棋' },
+  ]}
+  sections={sections}
+  back={{ href: '/games/function-chess/', label: '回到游戏' }}
+  aside={aside}
+/>

@@ -31,7 +31,12 @@ const upcoming = GAMES.filter((g) => !g.ready);
       </div>
       <div class="hall">
         {READY_GAMES.map((g) => (
-          <a class="hall-card reveal" href={`/games/${g.slug}/`}>
+          <div class="hall-card reveal">
+            <a
+              class="hall-cover"
+              href={`/games/${g.slug}/`}
+              aria-label={`打开 ${g.title}`}
+            ></a>
             <div class="hall-art" aria-hidden="true">
               <svg viewBox="0 0 240 160" class="hall-svg" preserveAspectRatio="xMidYMid slice">
                 <defs>
@@ -73,12 +78,19 @@ const upcoming = GAMES.filter((g) => !g.ready);
                   {g.tags.map((t) => <span class="tag">{t}</span>)}
                   <span class="tag">{g.pace}</span>
                 </div>
-                <span class="hall-play">
-                  <Icon name="play" size={12} /> 开始
-                </span>
+                <div class="hall-links">
+                  {g.rules && (
+                    <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>
+                      <Icon name="info" size={12} /> 规则
+                    </a>
+                  )}
+                  <span class="hall-play">
+                    <Icon name="play" size={12} /> 开始
+                  </span>
+                </div>
               </div>
             </div>
-          </a>
+          </div>
         ))}
 
         {upcoming.map((g) => (
@@ -138,7 +150,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
       border-color 0.35s var(--ease);
     color: var(--accent);
   }
-  a.hall-card:hover {
+  .hall-card:hover {
     transform: translateY(-3px);
     box-shadow: var(--shadow-lg);
     border-color: var(--line-2);
@@ -179,7 +191,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
     stroke-linecap: round;
     filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent));
   }
-  a.hall-card:hover .hall-curve {
+  .hall-card:hover .hall-curve {
     stroke-width: 3.2;
   }
 
@@ -241,6 +253,36 @@ const upcoming = GAMES.filter((g) => !g.ready);
     gap: 12px;
     flex-wrap: wrap;
   }
+  /* 整张卡片可点：封面链接铺满整个卡片，规则链接用 z-index 抬到它上面。
+     不能直接在 <a> 里套 <a>，所以用这层透明的 cover 链接。 */
+  .hall-cover {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+  }
+  .hall-cover:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .hall-links {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .hall-rules {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+  .hall-rules:hover {
+    color: var(--accent);
+  }
   .hall-play {
     display: inline-flex;
     align-items: center;
@@ -250,7 +292,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
     color: var(--accent);
     white-space: nowrap;
   }
-  a.hall-card:hover .hall-play {
+  .hall-card:hover .hall-play {
     color: var(--accent-2);
   }
 

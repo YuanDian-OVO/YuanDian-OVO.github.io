@@ -16,6 +16,7 @@ export const GAMES = [
     tags: ['数学', '解谜'],
     mode: '单机',
     pace: '一关三分钟',
+    rules: '/games/function-chess/rules/',
     ready: true,
   },
 ];

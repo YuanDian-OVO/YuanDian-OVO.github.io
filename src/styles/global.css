@@ -1317,3 +1317,81 @@ html[data-density='compact'] .hall-foot {
     height: 128px;
   }
 }
+
+/* ---------- 16. Rule page ---------- */
+/* 规则页正文是 set:html 插进来的，样式得写在全局，不能用 Astro 的作用域类 */
+.rule-html {
+  font-size: 14.5px;
+  line-height: 1.95;
+  color: var(--ink-2);
+}
+.rule-html p { margin: 0 0 .95em; }
+.rule-html p:last-child { margin-bottom: 0; }
+.rule-html strong { color: var(--ink); font-weight: 600; }
+.rule-html em { font-style: normal; color: var(--accent); font-weight: 500; }
+.rule-html code {
+  font-family: var(--font-mono);
+  font-size: .9em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.rule-html a {
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.rule-html ul,
+.rule-html ol { padding-left: 20px; margin: 0 0 .95em; }
+.rule-html li + li { margin-top: 4px; }
+.rule-html h3 {
+  font-family: var(--font-display);
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 1.6em 0 .6em;
+}
+.rule-html table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 1em; }
+.rule-html th {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 400;
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.rule-html td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rule-html td:last-child,
+.rule-html th:last-child { padding-right: 0; }
+.rule-html figure { margin: 20px 0 0; }
+.rule-html figcaption { margin-top: 9px; font-size: 12px; color: var(--ink-4); }
+.rule-html svg {
+  display: block;
+  width: 100%;
+  max-width: 460px;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+}
+.rule-html .rule-tip {
+  margin-top: 18px;
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: color-mix(in srgb, var(--accent) 7%, var(--paper));
+  font-size: 13px;
+  line-height: 1.8;
+}
+.rule-html kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--paper);
+}

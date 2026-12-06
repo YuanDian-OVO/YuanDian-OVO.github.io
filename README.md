@@ -47,7 +47,8 @@ yuandian-blog/
 │  ├─ layouts/
 │  │  ├─ Base.astro         # HTML 壳：主题预置、header、footer
 │  │  ├─ ToolPage.astro     # 工具页外壳：面包屑 + 工作区 + how-to
-│  │  └─ GamePage.astro     # 游戏页外壳：面包屑 + 标题 + how-to
+│  │  ├─ GamePage.astro     # 游戏页外壳：面包屑 + 标题 + how-to
+│  │  └─ RulePage.astro     # 规则页外壳：左侧目录 + 右侧正文
 │  ├─ pages/
 │  │  ├─ index.astro        # 首页
 │  │  ├─ about.astro        # 关于
@@ -57,7 +58,8 @@ yuandian-blog/
 │  │  │  └─ [slug].astro    # 笔记详情
 │  │  ├─ games/
 │  │  │  ├─ index.astro     # 游戏厅
-│  │  │  └─ <slug>.astro    # 每个游戏一个文件
+│  │  │  ├─ <slug>.astro    # 每个游戏一个文件
+│  │  │  └─ <slug>/rules.astro  # 该游戏的规则页（可选）
 │  │  └─ tools/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
 │  │     └─ <slug>.astro    # 每个工具一个文件
@@ -65,7 +67,8 @@ yuandian-blog/
 │  ├─ lib/mp4-audio.js      # MP4 音轨原样提取（AAC → ADTS 裸流），零依赖
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
 │  ├─ content.config.ts     # 笔记 collection 的 schema
-│  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready
+│  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready / rules
+│  ├─ games/function-chess/ # 函数棋的四层实现，见下
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  └─ config.js             # 站点信息与导航
 ├─ worker/                  # 可选的识别中转（Cloudflare Worker）
@@ -224,6 +227,50 @@ const game = getGame('slug-name');
 ```
 
 游戏一律纯前端，进度存 localStorage；不要引后端。
+
+### 加一页规则
+
+游戏规则复杂到需要单独讲的时候，新建 `src/pages/games/<slug>/rules.astro`，外壳用 `RulePage`。正文按小节拆成数组传进去，左边目录是自动生成的，滚动时跟着高亮：
+
+```astro
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  { id: 'goal', title: '目标是什么', html: `<p>……</p>` },
+  { id: 'score', title: '分数怎么算', html: `<table>……</table>` },
+];
+---
+
+<RulePage
+  title="函数棋的规则"
+  lede="三行讲清楚怎么玩。"
+  path="/games/function-chess/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/function-chess/', label: '函数棋' }]}
+  sections={sections}
+  back={{ href: '/games/function-chess/', label: '回到游戏' }}
+/>
+```
+
+两个坑：
+
+- `sections[].html` 是 `set:html` 插进去的，**不带 Astro 作用域类**。所以 `.rule-html` 的子元素样式只能写进 `global.css`，写在这个文件的 `<style>` 里不生效。
+- 内容里的 `<table>`、`<figure>`、`<svg>` 都已经在 `global.css` 的 `.rule-html` 下铺过样式，直接写就行。
+
+要让游戏厅卡片上出现「规则」入口，在 `src/games/registry.js` 的对应条目里加上 `rules: '/games/<slug>/rules/'`。
+
+### 函数棋的代码分层
+
+`src/games/function-chess/` 里是纯逻辑，不碰 DOM，可以单独 import 到 Node 里跑测试：
+
+| 文件 | 作用 |
+| --- | --- |
+| `expr.js` | 表达式词法 / 递归下降解析，输出 `(x) => y`。不用 `eval`。 |
+| `levels.js` | 棋盘常量、关卡表、按 seed 生成网格，无尽模式的题型池。 |
+| `judge.js` | 3000 点采样判定、分数公式、中文诊断句。 |
+| `storage.js` | 存档读写、字段收敛、可移植 JSON 的导出与校验。 |
+
+页面文件只负责画面、键盘和事件绑定。改规则改前三层，改界面改最后这层。
 
 ### 加一篇笔记
 
