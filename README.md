@@ -62,7 +62,8 @@ yuandian-blog/
 │  │  │  └─ <slug>/rules.astro  # 该游戏的规则页（可选）
 │  │  └─ tools/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
-│  │     └─ <slug>.astro    # 每个工具一个文件
+│  │     ├─ <slug>.astro    # 每个工具一个文件
+│  │     └─ <slug>/guide.astro  # 该工具的用法页（可选，外壳同 RulePage）
 │  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画、卡片密度
 │  ├─ lib/mp4-audio.js      # MP4 音轨原样提取（AAC → ADTS 裸流），零依赖
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
@@ -258,6 +259,10 @@ const sections = [
 - 内容里的 `<table>`、`<figure>`、`<svg>` 都已经在 `global.css` 的 `.rule-html` 下铺过样式，直接写就行。
 
 要让游戏厅卡片上出现「规则」入口，在 `src/games/registry.js` 的对应条目里加上 `rules: '/games/<slug>/rules/'`。
+
+工具页同理：`src/pages/tools/<slug>/guide.astro` 是用法页，`.astro` 和同名目录可以并存（Astro 会分别生成 `/<slug>/` 和 `/<slug>/guide/`）。现在只有几何助手有，入口是工具页右上角的「使用说明」链接。
+
+面包屑最后一节默认写「规则」，工具页那种场景传 `crumbLabel="用法"`。
 
 ### 函数棋的代码分层
 

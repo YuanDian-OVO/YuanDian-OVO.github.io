@@ -11,6 +11,7 @@
  *     crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/function-chess/', label: '函数棋' }]}
  *     sections={[{ id: 'board', title: '棋盘', html: `<p>…</p>` }, ...]}
  *     back={{ href: '/games/function-chess/', label: '回到游戏' }}
+ *     crumbLabel="规则"          // 面包屑最后一节，默认「规则」
  *   />
  *
  * 每节的 html 会原样插入，所以写的时候自己注意转义；图表直接写内联 SVG 即可。
@@ -27,6 +28,7 @@ const {
   sections = [],
   back = null,
   aside = null,
+  crumbLabel = '规则',
 } = Astro.props;
 ---
 
@@ -42,7 +44,7 @@ const {
           </>
         ))}
         <span>/</span>
-        <span class="crumb-here">规则</span>
+        <span class="crumb-here">{crumbLabel}</span>
       </div>
       <h1>{title}</h1>
       {lede && <p class="lede">{lede}</p>}

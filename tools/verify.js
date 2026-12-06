@@ -547,6 +547,24 @@ async function main() {
   await sleep(600);
   if (WANT_SHOTS) await shot('tool-geometry-1440', { height: 1000 });
 
+  /* 几何助手的用法页 */
+  await goto(BASE + '/tools/geometry/guide/');
+  await sleep(700);
+  results.geoGuide = await cdp.eval(`(() => ({
+    title: document.title,
+    secs: document.querySelectorAll('.rule-sec').length,
+    toc: document.querySelectorAll('.rule-toc a').length,
+    tables: document.querySelectorAll('.rule-html table').length,
+    back: document.querySelector('.rule-foot a')?.getAttribute('href'),
+    here: document.querySelector('.crumb-here')?.textContent,
+  }))()`);
+  check('几何用法页 6 个小节', results.geoGuide.secs === 6, String(results.geoGuide.secs));
+  check('几何用法页目录 7 条', results.geoGuide.toc === 7, String(results.geoGuide.toc));
+  check('几何用法页有表格', results.geoGuide.tables === 2, String(results.geoGuide.tables));
+  check('几何用法页面包屑写「用法」', results.geoGuide.here === '用法', String(results.geoGuide.here));
+  check('几何用法页能返回工具', results.geoGuide.back === '/tools/geometry/', String(results.geoGuide.back));
+  if (WANT_SHOTS) await shot('tool-geometry-guide-1440', { height: 1000 });
+
   /* ---------- 游戏 ---------- */
   await goto(BASE + '/games/');
   await sleep(700);
@@ -731,7 +749,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 21 个页面', results.infra.sitemapCount === 21, String(results.infra.sitemapCount));
+  check('sitemap 收录 22 个页面', results.infra.sitemapCount === 22, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);
