@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import { TOOLS, READY, groupByCategory } from '../../tools/registry.js';
 import { CATEGORIES } from '../../config.js';
+import DensityToggle from '../../components/DensityToggle.astro';
 
 const grouped = groupByCategory();
 const cats = CATEGORIES.filter((c) => grouped.has(c.key));
@@ -28,17 +29,20 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
   <section class="section" style="padding-top: 32px;">
     <div class="wrap">
       <div class="toolbar">
-        <div class="search-box">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            id="tool-search"
-            placeholder="搜工具名、描述或标签…"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="搜索工具"
-          />
-          <kbd class="kbd" id="search-kbd">/</kbd>
+        <div class="toolbar-row">
+          <div class="search-box">
+            <Icon name="search" size={16} />
+            <input
+              type="search"
+              id="tool-search"
+              placeholder="搜工具名、描述或标签…"
+              autocomplete="off"
+              spellcheck="false"
+              aria-label="搜索工具"
+            />
+            <kbd class="kbd" id="search-kbd">/</kbd>
+          </div>
+          <DensityToggle />
         </div>
         <div class="chips" id="chips">
           <button class="chip" data-cat="all" aria-pressed="true">全部 <b>{TOOLS.length}</b></button>

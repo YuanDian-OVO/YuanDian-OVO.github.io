@@ -98,6 +98,46 @@
     }
   }
 
+  /* ---------- 卡片密度 ---------- */
+  // 跟主题一样：状态挂在 <html> 上，CSS 负责长相，这里只负责改属性和存下来。
+  // 顺手监听 storage，两个标签页开着一个工具列表时切密度会跟着走。
+  const DENSITY_KEY = 'yd-density';
+  function readDensity() {
+    try {
+      return localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'comfy';
+    } catch (e) {
+      return 'comfy';
+    }
+  }
+  function paintDensity() {
+    const now = root.dataset.density === 'compact' ? 'compact' : 'comfy';
+    document.querySelectorAll('[data-density-set]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.densitySet === now));
+    });
+  }
+  function setDensity(v) {
+    if (v === 'compact') root.dataset.density = 'compact';
+    else delete root.dataset.density;
+    try {
+      localStorage.setItem(DENSITY_KEY, v);
+    } catch (e) {}
+    paintDensity();
+  }
+  paintDensity();
+  document.querySelectorAll('[data-density-toggle]').forEach((box) => {
+    box.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-density-set]');
+      if (!btn) return;
+      setDensity(btn.dataset.densitySet);
+    });
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key !== DENSITY_KEY) return;
+    if (readDensity() === 'compact') root.dataset.density = 'compact';
+    else delete root.dataset.density;
+    paintDensity();
+  });
+
   /* ---------- 年份 ---------- */
   const year = new Date().getFullYear();
   document.querySelectorAll('[data-year]').forEach((el) => {

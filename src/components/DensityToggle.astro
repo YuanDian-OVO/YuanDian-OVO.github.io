@@ -1,0 +1,27 @@
+---
+// 卡片密度切换：经典 / 紧凑。
+// 状态写在 <html data-density> 上，由 global.css 第 15 节统一接管，
+// 所以任何一个页面放上这个组件都能用，且跨标签页同步（见 scripts/site.js）。
+const { compact = false } = Astro.props;
+---
+
+<div class="density" role="group" aria-label="卡片密度" data-density-toggle>
+  <button
+    type="button"
+    class="density-btn"
+    data-density-set="comfy"
+    aria-pressed={compact ? 'false' : 'true'}
+    title="经典视图：卡片大一些，看得清描述"
+  >
+    经典
+  </button>
+  <button
+    type="button"
+    class="density-btn"
+    data-density-set="compact"
+    aria-pressed={compact ? 'true' : 'false'}
+    title="紧凑视图：一屏塞下更多"
+  >
+    紧凑
+  </button>
+</div>

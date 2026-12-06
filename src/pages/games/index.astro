@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import { GAMES, READY_GAMES } from '../../games/registry.js';
+import DensityToggle from '../../components/DensityToggle.astro';
 
 const upcoming = GAMES.filter((g) => !g.ready);
 ---
@@ -24,6 +25,10 @@ const upcoming = GAMES.filter((g) => !g.ready);
 
   <section class="section" style="padding-top: 32px;">
     <div class="wrap">
+      <div class="hall-toolbar">
+        <p class="hall-count">{READY_GAMES.length} 个能玩 · 都在浏览器里跑</p>
+        <DensityToggle />
+      </div>
       <div class="hall">
         {READY_GAMES.map((g) => (
           <a class="hall-card reveal" href={`/games/${g.slug}/`}>
@@ -98,6 +103,21 @@ const upcoming = GAMES.filter((g) => !g.ready);
 </Base>
 
 <style>
+  .hall-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .hall-count {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+  }
+
   .hall {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

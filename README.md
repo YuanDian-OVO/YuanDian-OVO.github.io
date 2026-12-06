@@ -61,7 +61,8 @@ yuandian-blog/
 │  │  └─ tools/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
 │  │     └─ <slug>.astro    # 每个工具一个文件
-│  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画
+│  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画、卡片密度
+│  ├─ lib/mp4-audio.js      # MP4 音轨原样提取（AAC → ADTS 裸流），零依赖
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
 │  ├─ content.config.ts     # 笔记 collection 的 schema
 │  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready
@@ -283,6 +284,22 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 部署完把那个地址填进页面「识别设置 → 中转地址」，再填邀请码即可。
 想开每日额度就 `npx wrangler kv namespace create QUOTA`，把返回的 id 填进 `wrangler.toml` 的 `[[kv_namespaces]]`。
 允许的前端来源在 `wrangler.toml` 的 `ALLOWED_ORIGIN` 里，换域名记得同步改。
+
+## 视频转音频是怎么做的
+
+没有后端、没有 ffmpeg.wasm，全靠浏览器自己的能力，`src/pages/tools/audio.astro` 一个页面搞定：
+
+| 输出 | 做法 | 适用 |
+| --- | --- | --- |
+| `.aac`（原样提取） | 解析 MP4 盒结构，把 AAC 采样帧从 `mdat` 里剪出来，套 7 字节 ADTS 头 | 源是 AAC 时零损失、几毫秒完成 |
+| `.opus` | `AudioEncoder`（WebCodecs）编 48kHz，再手写 Ogg 页封装 | 同体积音质最好，Chrome/Firefox/Edge |
+| `.m4a` | `AudioEncoder` 编 AAC，手写 MP4/moov/样本表封装 | 苹果设备原生支持，Chromium 内核 |
+| `.wav` | 解码后的 PCM 直接写 RIFF 头 | 到处都能放，文件很大 |
+
+- 解码统一走 `AudioContext.decodeAudioData`，MP4 / MOV / WebM / MKV 都能进。
+- 重采样用 `OfflineAudioContext`，之后才喂给 `AudioEncoder`。
+- 格式可用性开机就探测（`AudioEncoder.isConfigSupported`），不支持的直接禁用并写明原因。
+- `src/lib/mp4-audio.js` 是独立的、可被 Node 和浏览器同时 import 的纯函数模块，用 `node` 单独跑也能验。
 
 ## 一些约定
 

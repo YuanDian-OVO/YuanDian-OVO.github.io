@@ -44,6 +44,11 @@ const current = path || Astro.url.pathname;
       (function () {
         var d = document.documentElement;
         d.classList.add('js');
+        // 密度也要在首帧前定好，不然会闪一下再变
+        try {
+          var dn = localStorage.getItem('yd-density');
+          if (dn === 'compact') d.dataset.density = 'compact';
+        } catch (e) {}
         var t;
         try {
           t = localStorage.getItem('yd-theme');

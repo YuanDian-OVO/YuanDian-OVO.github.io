@@ -20,6 +20,17 @@ export const TOOLS = [
     ready: true,
   },
   {
+    slug: 'audio',
+    title: '视频转音频',
+    en: 'VIDEO TO AUDIO',
+    desc: '把视频里的音轨抽出来，转成 Opus / M4A / WAV。全程在浏览器里解码编码，文件不上传。',
+    category: 'image',
+    icon: 'play',
+    tags: ['音轨提取', '转码', '本地'],
+    featured: true,
+    ready: true,
+  },
+  {
     slug: 'json',
     title: 'JSON 格式化',
     en: 'JSON FORMATTER',

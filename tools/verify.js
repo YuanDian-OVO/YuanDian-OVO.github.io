@@ -9,11 +9,15 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SHOTS = path.join(__dirname, 'shots');
+const root = path.resolve(__dirname, '..');
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const PORT_ARG = process.argv.find((a) => a.startsWith('--port='));
 const PORT = PORT_ARG ? PORT_ARG.split('=')[1] : '5180';
 const BASE = `http://127.0.0.1:${PORT}`;
 const WANT_SHOTS = process.argv.includes('--shots');
+// 需要真实素材的断言（音频页要拖一个 MP4 进去）：素材放在 .tooling/v2a/ 下，
+// 没有就跳过——别让自检依赖一堆二进制文件。
+const WANT_FIXTURES = !process.argv.includes('--no-fixtures');
 
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -294,6 +298,8 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
+  check('工具卡共 14 张（含 3 个未上线）', results.tools.cardCount === 14, String(results.tools.cardCount));
+  check('可用工具链接 11 个', results.tools.links.length === 11, String(results.tools.links.length));
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 5 张', results.tools.filterCode.visible === 5, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
@@ -456,6 +462,56 @@ async function main() {
   }))()`);
   check('文本统计中文 4 字', results.text.stats.includes('4'), results.text.stats);
 
+  /* ---------- 视频转音频 ---------- */
+  await goto(BASE + '/tools/audio/');
+  await sleep(700);
+  results.audio = await cdp.eval(`(() => ({
+    title: document.title,
+    formats: document.querySelectorAll('input[name="fmt"]').length,
+    drop: !!document.getElementById('drop'),
+    workHidden: document.getElementById('work').hidden,
+    convertDisabled: document.getElementById('btn-convert').disabled,
+    emptyShown: !document.getElementById('empty-note').hidden,
+  }))()`);
+  check('视频转音频 4 种格式', results.audio.formats === 4, String(results.audio.formats));
+  check('空态时转换按钮禁用', results.audio.convertDisabled === true, String(results.audio.convertDisabled));
+
+  // 拖一个真的 MP4 进去：从 /api 拿不到素材，改用页面里现成的一张录音不行，
+  // 所以这里只在有 fixture 时才跑（verify 保持不依赖外部文件）。
+  if (WANT_FIXTURES) {
+    const fixture = process.env.AUDIO_FIXTURE || path.resolve(root, '..', '.tooling', 'v2a', 'test.mp4');
+    if (fs.existsSync(fixture)) {
+      const b64 = fs.readFileSync(fixture).toString('base64');
+      await cdp.eval(`(async () => {
+        const bin = Uint8Array.from(atob('${b64}'), (c) => c.charCodeAt(0));
+        const dt = new DataTransfer();
+        dt.items.add(new File([bin], 'fixture.mp4', { type: 'video/mp4' }));
+        document.getElementById('drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+        await new Promise((r) => setTimeout(r, 2200));
+      })()`);
+      results.audioLoaded = await cdp.eval(`(() => ({
+        workHidden: document.getElementById('work').hidden,
+        badge: document.getElementById('track-badge').textContent,
+        rows: document.querySelectorAll('#track-info tr').length,
+        painted: (() => {
+          const c = document.getElementById('wave');
+          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+          return n;
+        })(),
+        status: document.getElementById('status-text').textContent,
+      }))()`);
+      check('音频页载入 MP4 后可用', results.audioLoaded.workHidden === false, JSON.stringify(results.audioLoaded));
+      check('波形已绘制', results.audioLoaded.painted > 1000, String(results.audioLoaded.painted));
+      await cdp.eval(`document.querySelector('input[name="fmt"][value="wav"]').click()`);
+      await sleep(200);
+      results.audioBtn = await cdp.eval(`document.getElementById('btn-convert').disabled`);
+      check('选好格式后转换按钮可用', results.audioBtn === false, String(results.audioBtn));
+      if (WANT_SHOTS) await shot('tool-audio-1440', { height: 1100 });
+    }
+  }
+
   /* ---------- 几何助手 ---------- */
   await goto(BASE + '/tools/geometry/');
   await sleep(900);
@@ -595,6 +651,54 @@ async function main() {
   await goto(BASE + '/nope-xyz/');
   results.notFound = await cdp.eval(`document.querySelector('h1')?.textContent`);
 
+  /* ---------- 卡片密度：工具页 / 游戏厅 ---------- */
+  await goto(BASE + '/tools/');
+  results.density = await cdp.eval(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const cols = () => getComputedStyle(document.getElementById('tool-grid')).gridTemplateColumns.split(' ').length;
+    const card = () => document.querySelector('.tool-card');
+    const before = { btn: document.querySelectorAll('[data-density-set]').length, cols: cols(), pad: getComputedStyle(card()).paddingTop };
+    document.querySelector('[data-density-set="compact"]').click();
+    await sleep(260);
+    const compact = {
+      attr: document.documentElement.dataset.density,
+      ls: localStorage.getItem('yd-density'),
+      cols: cols(),
+      pad: getComputedStyle(card()).paddingTop,
+    };
+    // 紧凑下筛选不能坏（卡片高度变了，可见性要按几何量）
+    document.querySelector('[data-cat="code"]').click();
+    await sleep(220);
+    compact.filtered = [...document.querySelectorAll('.tool-card')].filter((c) => c.getBoundingClientRect().height > 0).length;
+    document.querySelector('[data-cat="all"]').click();
+    document.querySelector('[data-density-set="comfy"]').click();
+    await sleep(200);
+    return { before, compact, restored: document.documentElement.dataset.density || '(none)' };
+  })()`);
+  check('工具页有密度切换按钮', results.density.before.btn === 2, JSON.stringify(results.density.before));
+  check('默认经典 3 列', results.density.before.cols === 3, String(results.density.before.cols));
+  check('紧凑后 4 列', results.density.compact.cols === 4, JSON.stringify(results.density.compact));
+  check('紧凑后卡片内边距变小', results.density.compact.pad === '16px', results.density.compact.pad);
+  check('密度存在 localStorage', results.density.compact.ls === 'compact', String(results.density.compact.ls));
+  check('紧凑下筛选仍正确', results.density.compact.filtered === 5, String(results.density.compact.filtered));
+  check('切回经典后属性清空', results.density.restored === '(none)', results.density.restored);
+  if (WANT_SHOTS) await shot('tools-compact-1440', { height: 900 });
+
+  await goto(BASE + '/games/');
+  results.densityHall = await cdp.eval(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const card = () => document.querySelector('.hall-card');
+    const before = { toggle: document.querySelectorAll('[data-density-set]').length, h: Math.round(card().getBoundingClientRect().height) };
+    document.querySelector('[data-density-set="compact"]').click();
+    await sleep(260);
+    const after = { attr: document.documentElement.dataset.density, h: Math.round(card().getBoundingClientRect().height) };
+    document.querySelector('[data-density-set="comfy"]').click();
+    await sleep(200);
+    return { before, after };
+  })()`);
+  check('游戏厅有密度切换按钮', results.densityHall.before.toggle === 2, String(results.densityHall.before.toggle));
+  check('紧凑后游戏卡变矮', results.densityHall.after.h < results.densityHall.before.h, JSON.stringify(results.densityHall));
+
   /* ---------- 站点基建：favicon / manifest / sitemap / robots ---------- */
   await goto(BASE + '/tools/');
   results.infra = await cdp.eval(`(async () => {
@@ -625,7 +729,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 19 个页面', results.infra.sitemapCount === 19, String(results.infra.sitemapCount));
+  check('sitemap 收录 20 个页面', results.infra.sitemapCount === 20, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

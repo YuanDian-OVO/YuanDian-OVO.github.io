@@ -1202,3 +1202,118 @@ main { flex: 1; }
   .hero-actions { flex-direction: column; align-items: stretch; }
   .btn { justify-content: center; }
 }
+
+/* ---------- 15. Density（卡片密度） ---------- */
+/* 状态挂在 <html data-density="comfy|compact"> 上。
+   只改尺寸与信息密度，不改结构，所以卡片本身不用写第二套。
+   默认 comfy 不写属性，省掉一次重排。 */
+.density {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line-2);
+  border-radius: 100px;
+  background: var(--paper-2);
+  flex-shrink: 0;
+}
+.density-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  padding: 6px 12px;
+  border-radius: 100px;
+  color: var(--ink-3);
+  transition:
+    color 0.2s var(--ease),
+    background-color 0.2s var(--ease);
+}
+.density-btn:hover {
+  color: var(--ink);
+}
+.density-btn[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toolbar-row .search-box {
+  flex: 1;
+  min-width: 0;
+}
+
+/* —— 紧凑：卡片更瘦，一屏多塞两行 —— */
+html[data-density='compact'] .tool-card {
+  gap: 9px;
+  padding: 16px 16px 14px;
+}
+html[data-density='compact'] .tool-glyph {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+html[data-density='compact'] .tool-glyph svg {
+  width: 17px;
+  height: 17px;
+}
+html[data-density='compact'] .tool-title {
+  font-size: 16.5px;
+  margin-top: 0;
+}
+html[data-density='compact'] .tool-desc {
+  font-size: 12.5px;
+  line-height: 1.62;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+html[data-density='compact'] .tool-meta {
+  padding-top: 10px;
+}
+
+html[data-density='compact'] .hall-card {
+  grid-template-columns: 236px minmax(0, 1fr);
+}
+html[data-density='compact'] .hall-body {
+  padding: 16px 20px 18px;
+}
+html[data-density='compact'] .hall-title {
+  font-size: 19px;
+  margin-top: 10px;
+}
+html[data-density='compact'] .hall-desc {
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+html[data-density='compact'] .hall-foot {
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+@media (min-width: 941px) {
+  html[data-density='compact'] .tool-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+@media (min-width: 721px) and (max-width: 940px) {
+  html[data-density='compact'] .tool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+}
+@media (max-width: 860px) {
+  html[data-density='compact'] .hall-body {
+    padding: 14px 18px 16px;
+  }
+  html[data-density='compact'] .hall-art {
+    height: 128px;
+  }
+}
