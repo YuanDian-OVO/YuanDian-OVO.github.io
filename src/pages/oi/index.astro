@@ -1,0 +1,183 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { OI_SECTIONS, READY_SECTIONS } from '../../oi/registry.js';
+
+const total = OI_SECTIONS.length;
+---
+
+<Base
+  title="OI"
+  description="做题这件事的长期记录：训练怎么排、模板存哪、每道题卡在哪、比赛输在哪。"
+  path="/oi/"
+>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb"><a href="/">首页</a><span>/</span>OI</div>
+      <h1>OI</h1>
+      <p class="lede">
+        做题不是一次性的。这里放那些会一直往里加的东西：训练怎么排、模板存哪、
+        每道题卡在第几步、哪场比赛输在哪一步。
+      </p>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 36px;">
+    <div class="wrap">
+      <div class="oi-bar">
+        <p class="oi-count">
+          {READY_SECTIONS.length} / {total} 块已就位 · 其余先占个位置
+        </p>
+      </div>
+
+      <div class="oi-grid">
+        {OI_SECTIONS.map((s, i) => (
+          s.ready ? (
+            <a class="oi-card reveal" href={`/oi/${s.slug}/`}>
+              <div class="oi-top">
+                <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
+                <span class="tool-no">NO. {String(i + 1).padStart(2, '0')}</span>
+              </div>
+              <h2 class="oi-title">{s.title}<span class="en">{s.en}</span></h2>
+              <p class="oi-desc">{s.desc}</p>
+              <div class="oi-meta">
+                <span class="tag">{s.note}</span>
+                <span class="tool-go">进去看看 <Icon name="arrowRight" size={13} /></span>
+              </div>
+            </a>
+          ) : (
+            <div class="oi-card is-soon reveal">
+              <div class="oi-top">
+                <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
+                <span class="tool-no">SOON</span>
+              </div>
+              <h2 class="oi-title">{s.title}<span class="en">{s.en}</span></h2>
+              <p class="oi-desc">{s.desc}</p>
+              <div class="oi-meta">
+                <span class="tag">{s.note}</span>
+                <span class="tool-go">还没开始写</span>
+              </div>
+            </div>
+          )
+        ))}
+      </div>
+
+      <p class="oi-note">
+        这块还在往外长。想先看别的？<a href="/tools/">工具</a>、<a href="/games/">游戏</a>、<a href="/notes/">笔记</a>。
+      </p>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .oi-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+  .oi-count {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: .08em;
+    color: var(--ink-4);
+  }
+
+  .oi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+  }
+
+  .oi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 24px 24px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    transition: transform .3s var(--ease), box-shadow .3s var(--ease),
+                border-color .3s var(--ease);
+  }
+  .oi-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lg);
+    border-color: var(--line-2);
+  }
+  .oi-card.is-soon {
+    border-style: dashed;
+    background: var(--paper-2);
+  }
+  .oi-card.is-soon:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--line);
+  }
+
+  .oi-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .oi-title {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: .02em;
+  }
+  .oi-title .en {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    font-weight: 400;
+    letter-spacing: .16em;
+    color: var(--ink-4);
+  }
+  .oi-desc {
+    font-size: 13px;
+    line-height: 1.72;
+    color: var(--ink-2);
+  }
+  .oi-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .oi-card.is-soon .oi-title,
+  .oi-card.is-soon .oi-desc { color: var(--ink-3); }
+  .oi-card.is-soon .tool-glyph {
+    background: transparent;
+    border-color: var(--line-2);
+    color: var(--ink-3);
+  }
+  .oi-card.is-soon .tool-go { color: var(--ink-4); }
+
+  .oi-note {
+    margin-top: 26px;
+    font-size: 12.5px;
+    line-height: 1.8;
+    color: var(--ink-3);
+  }
+  .oi-note a {
+    color: var(--ink-2);
+    border-bottom: 1px solid var(--line-2);
+    transition: color .2s var(--ease), border-color .2s var(--ease);
+  }
+  .oi-note a:hover {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  @media (max-width: 860px) {
+    .oi-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

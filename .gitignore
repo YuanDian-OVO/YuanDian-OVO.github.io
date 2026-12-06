@@ -22,3 +22,6 @@ tools/shots/
 
 # 临时截图
 shots/
+
+# 本地临时脚本
+.tooling/

@@ -581,6 +581,25 @@ async function main() {
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
 
+  await goto(BASE + '/oi/');
+  await sleep(800);
+  results.oi = await cdp.eval(`(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent.trim(),
+    cards: document.querySelectorAll('.oi-card').length,
+    soon: document.querySelectorAll('.oi-card.is-soon').length,
+    links: [...document.querySelectorAll('.oi-card')].map((c) => c.getAttribute('href')),
+    current: document.querySelector('.nav a[aria-current="page"]')?.textContent.trim(),
+    nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
+    height: Math.round(document.querySelector('.oi-card')?.getBoundingClientRect().height || 0),
+  }))()`);
+  check('OI 页标题', results.oi.title === 'OI · 原点', results.oi.title);
+  check('OI 页有 4 个板块', results.oi.cards === 4, String(results.oi.cards));
+  check('OI 板块暂时都是占位（点不开）', results.oi.links.every((h) => h === null), JSON.stringify(results.oi.links));
+  check('OI 页导航高亮', results.oi.current === 'OI', String(results.oi.current));
+  check('导航里有「OI」', results.oi.nav.includes('OI'), results.oi.nav.join('/'));
+  if (WANT_SHOTS) await shot('oi-1440', { height: 900 });
+
   await goto(BASE + '/games/function-chess/');
   await sleep(900);
   results.funcChess = await cdp.eval(`(() => ({
@@ -749,7 +768,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 22 个页面', results.infra.sitemapCount === 22, String(results.infra.sitemapCount));
+  check('sitemap 收录 23 个页面', results.infra.sitemapCount === 23, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

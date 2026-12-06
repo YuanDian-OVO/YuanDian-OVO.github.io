@@ -60,6 +60,8 @@ yuandian-blog/
 │  │  │  ├─ index.astro     # 游戏厅
 │  │  │  ├─ <slug>.astro    # 每个游戏一个文件
 │  │  │  └─ <slug>/rules.astro  # 该游戏的规则页（可选）
+│  │  ├─ oi/
+│  │  │  └─ index.astro     # OI 分区目录（板块清单见 src/oi/registry.js）
 │  │  └─ tools/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
 │  │     ├─ <slug>.astro    # 每个工具一个文件
@@ -71,6 +73,7 @@ yuandian-blog/
 │  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready / rules
 │  ├─ games/function-chess/ # 函数棋的四层实现，见下
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
+│  ├─ oi/registry.js        # OI 分区清单：slug / 名称 / 简介 / 图标 / ready
 │  └─ config.js             # 站点信息与导航
 ├─ worker/                  # 可选的识别中转（Cloudflare Worker）
 │  ├─ src/index.js          # /recognize /list-parts，托管 Key + 邀请码 + 额度
@@ -228,6 +231,34 @@ const game = getGame('slug-name');
 ```
 
 游戏一律纯前端，进度存 localStorage；不要引后端。
+
+### 加一个 OI 板块
+
+OI 分区的四张卡由 `src/oi/registry.js` 决定。要让某一块能点开：
+
+1. 把它在 `OI_SECTIONS` 里的 `ready` 改成 `true`
+2. 新建 `src/pages/oi/<slug>.astro`，外壳照样用 `Base`，面包屑写「首页 / OI / 板块名」
+
+```astro
+---
+import Base from '../../layouts/Base.astro';
+import { getSection } from '../../oi/registry.js';
+
+const section = getSection('slug-name');
+---
+
+<Base title={section.title} path={`/oi/${section.slug}/`}>
+  <section class="page-head">
+    <div class="wrap">
+      <div class="crumb"><a href="/">首页</a><span>/</span><a href="/oi/">OI</a></div>
+      <h1>{section.title}</h1>
+    </div>
+  </section>
+  <!-- 正文 -->
+</Base>
+```
+
+`ready: false` 的板块渲染成虚线占位卡，`href` 是空的，不会产生死链。
 
 ### 加一页规则
 

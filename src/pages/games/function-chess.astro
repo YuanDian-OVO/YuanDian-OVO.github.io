@@ -93,7 +93,6 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
                   class="fc-input"
                   autocomplete="off"
                   spellcheck="false"
-                  value="x"
                   aria-label="函数表达式"
                   placeholder="0.8x"
                 />
@@ -628,11 +627,9 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     SAMPLES,
     clamp,
     keyOf,
-    mulberry32,
     levelFor,
     randomSpec,
     makeLevel,
-    specs,
   } from '../../games/function-chess/levels.js';
   import { judge, scoreFor, explain } from '../../games/function-chess/judge.js';
   import {
@@ -670,6 +667,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     let toastTimer = 0;
 
     function save() {
+      // current 永远指主线关卡；无尽模式不会改它（见 startEndless）。
       saveState({ score, record, streak, unlocked, completed, current });
     }
 
@@ -913,7 +911,8 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       rewarded = false;
       const seed = (Math.random() * 0xffffffff) >>> 0;
       level = makeLevel(randomSpec(seed), -1, seed);
-      current = -1;
+      // 这里不能动 current：它记的是主线进度，写成 -1 会存进 localStorage，
+      // 刷新后 normalizeState 把玩家退回前面几关。
       input.value = '';
       $('#boardMsg').textContent = '随机棋盘：目标位置每局都不同。';
       updateHeader();
@@ -940,7 +939,10 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
 
       if (!r.ok) {
         setFeedback(explain(r), r.reason === 'miss' ? 'warn' : 'bad');
-        lose();
+        // miss 是「曲线安全但没穿全目标格」，规则页写明它不算错答，不清连胜。
+        // 已经通关的关卡只是随手试，同样不算错答。
+        const practicing = won || rewarded || (!endless && !!completed[current]);
+        if (r.reason !== 'miss' && !practicing) lose();
         return;
       }
 
@@ -951,7 +953,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       if (rewarded || (!endless && completed[current])) {
         won = true;
         setFeedback('已完成本关。重玩可以练习，但不会重复得分。', 'ok');
-        $('#nextBtn').hidden = current >= LEVEL_COUNT - 1;
+        $('#nextBtn').hidden = !endless && current >= LEVEL_COUNT - 1;
         draw();
         return;
       }
@@ -968,7 +970,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       }
       save();
       updateHeader();
-      $('#nextBtn').hidden = current >= LEVEL_COUNT - 1;
+      $('#nextBtn').hidden = !endless && current >= LEVEL_COUNT - 1;
       $('#hitMeter').textContent = `命中目标：${r.hitCount} / ${r.targetCount}`;
       setFeedback(
         `漂亮！3000 点全检通过，+${gained.total} 分。${hintsUsed ? '' : '无提示解出，额外奖励已计入。'}`,
@@ -1025,10 +1027,11 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       if (!endless) {
         unlocked = Math.max(unlocked, Math.min(LEVEL_COUNT, current + 2));
         loadLevel(current < LEVEL_COUNT - 1 ? current + 1 : 0, { silent: true });
-        save();
       } else {
         startEndless();
       }
+      // 两种模式都要落盘：以前只有主线分支调 save()，无尽里扣的分刷新就回来了。
+      save();
       toast('已跳过，扣除 50 分。');
     }
 
@@ -1118,8 +1121,11 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       if (b.dataset.insert) insertAtCursor(b.dataset.insert);
       else if (b.dataset.action === 'clear') {
         input.value = '';
+        // 曲线已经擦掉，画布上的 ✓ CLEAR 标记也要跟着消失。
+        won = false;
         input.focus();
         draw();
+        $('#sampleMeter').textContent = '实时预览';
       } else if (b.dataset.action === 'back') backspace();
       else if (b.dataset.action === 'sign') insertAtCursor('-');
     });
