@@ -27,11 +27,18 @@
 yuandian-blog/
 ├─ public/                  # 原样拷贝到 dist/
 │  ├─ CNAME                 # 自定义域名，GitHub Pages 靠它固定域名
-│  ├─ favicon.svg
+│  ├─ favicon.svg           # 浅色版（标签栏是浅底时用）
+│  ├─ favicon-dark.svg      # 深色版（跟着主题自动换）
+│  ├─ favicon.ico           # 16/32/48 多尺寸兜底，老浏览器和快捷方式用
+│  ├─ apple-touch-icon.png  # 180×180，iOS 加到主屏
+│  ├─ icon-192/512.png      # manifest 图标
+│  ├─ manifest.webmanifest  # 可「添加到主屏幕」，不注册 SW
+│  ├─ robots.txt            # 指向 sitemap
 │  └─ js/geometry.js        # 几何引擎（83KB 纯 JS，无依赖，window.Geo）
 ├─ src/
 │  ├─ components/
-│  │  └─ Icon.astro         # 线性图标集，24×24，走 currentColor
+│  │  ├─ Icon.astro         # 线性图标集，24×24，走 currentColor
+│  │  └─ State.astro        # 统一三态占位块：空 / 错 / 算
 │  ├─ content/
 │  │  └─ notes/*.md         # 笔记正文（frontmatter: title / date / tag / summary / draft）
 │  ├─ data/geometry/
@@ -56,6 +63,7 @@ yuandian-blog/
 │  │     └─ <slug>.astro    # 每个工具一个文件
 │  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
+│  ├─ content.config.ts     # 笔记 collection 的 schema
 │  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  └─ config.js             # 站点信息与导航
@@ -104,6 +112,42 @@ npm run shots        # 断言 + 截图
 ```
 
 输出里最后一段 `=== 失败项 ===` 为「（无）」即通过。Windows 上需要 `msedge.exe` 存在（默认路径 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）。
+
+## 站点基建
+
+这几样东西是给浏览器和搜索引擎看的，平时不用碰，但少了会掉「不像个正经站」的分。
+
+| 文件 | 作用 | 改动时机 |
+| --- | --- | --- |
+| `public/favicon.svg` / `favicon-dark.svg` | 标签栏图标，深色主题自动换亮蓝那版 | 换品牌色时 |
+| `public/favicon.ico` | 16/32/48 多尺寸，老浏览器和桌面快捷方式用 | 同上 |
+| `public/apple-touch-icon.png` | 180×180，iOS「添加到主屏幕」 | 同上 |
+| `public/icon-192.png` / `icon-512.png` | manifest 图标 | 同上 |
+| `public/manifest.webmanifest` | 可安装为 PWA（**不注册 service worker**，没有缓存问题） | 改站名 / 主题色时 |
+| `public/robots.txt` | 指向 sitemap | 一般不碰 |
+| `sitemap-index.xml` | 由 `@astrojs/sitemap` 构建时生成，自动收录所有页面、排除 404 | 不需要手动改 |
+
+图标的源图是同一张「原」字蓝渐变方块，用 PIL 从字体渲染，尺寸和圆角保持一致。
+
+主题切换时 `src/scripts/site.js` 里的 `paintIcons()` 会同时改三样东西：`<meta name="theme-color">`、明暗图标，以及 `document.documentElement.dataset.theme`。加页面时如果要写死颜色，记得这三处是唯一事实来源。
+
+### 状态提示
+
+空列表、出错、加载中，统一用 `src/components/State.astro`：
+
+```astro
+---
+import State from '../components/State.astro';
+---
+
+<State kind="error" title="这份 JSON 读不了" hint="第 3 行少了一个逗号。" />
+```
+
+- `kind`：`empty`（虚线框，什么都没找到）/ `error`（实线警示色边框 + 感叹号，`role="alert"`）/ `loading`（呼吸动画）
+- `title` 和 `hint` 都是可选的，`<slot>` 里可以再塞一个「下一步」链接
+- `compact` 用于工具面板内部，留白更小
+
+表单里的即时状态（「等待输入」「已复制」）继续用 `.tt-status` 那一行小字，别用 `State`——那个是整块占位，不是行内反馈。
 
 ## 怎么加东西
 
@@ -247,6 +291,8 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 - **不留痕迹**：不写 cookie，不接统计，不引第三方脚本。
 - **主题**：跟随系统，手动切换后存 `localStorage` 的 `yd-theme`，刷新前就会应用，不闪白。
 - **动效**：`prefers-reduced-motion: reduce` 时全部关掉；入场动画在 JS 不可用时有天然降级（`.reveal` 只在 `html.js` 下才隐藏）。
+- **隐藏元素只用 `hidden` 属性**：`global.css` 里有一条 `[hidden]{display:none!important}` 兜底，因为组件类名普遍写了 `display:flex`，会顶掉浏览器默认的 `[hidden]`。判断有没有生效要用 `getBoundingClientRect().height > 0`，看属性值是看不出来的。
+- **自检断言要量几何，不要量属性**：`tools/verify.js` 里的可见性检查一律量矩形高度。上一版就是查 `!el.hidden`，属性对、页面错，测试照样全绿，放过了整站筛选失效的 bug。
 
 ## 许可
 

@@ -595,6 +595,41 @@ async function main() {
   await goto(BASE + '/nope-xyz/');
   results.notFound = await cdp.eval(`document.querySelector('h1')?.textContent`);
 
+  /* ---------- 站点基建：favicon / manifest / sitemap / robots ---------- */
+  await goto(BASE + '/tools/');
+  results.infra = await cdp.eval(`(async () => {
+    const head = {
+      ico: !!document.querySelector('link[rel="icon"][href="/favicon.ico"]'),
+      svg: !!document.querySelector('link[rel="icon"][href="/favicon.svg"]'),
+      apple: document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'),
+      manifest: document.querySelector('link[rel="manifest"]')?.getAttribute('href'),
+      sitemap: document.querySelector('link[rel="sitemap"]')?.getAttribute('href'),
+      ogImage: document.querySelector('meta[property="og:image"]')?.content,
+      colorScheme: document.querySelector('meta[name="color-scheme"]')?.content,
+      favHref: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
+    };
+    const m = await fetch('/manifest.webmanifest').then(r => r.json()).catch(() => null);
+    const sm = await fetch('/sitemap-0.xml').then(r => r.text()).catch(() => '');
+    const rb = await fetch('/robots.txt').then(r => r.text()).catch(() => '');
+    return {
+      ...head,
+      manifestName: m?.name, manifestIcons: m?.icons?.length, manifestDisplay: m?.display,
+      sitemapCount: (sm.match(/<loc>/g) || []).length,
+      sitemapHas404: sm.indexOf('/404') >= 0,
+      robotsHasSitemap: rb.indexOf('Sitemap: https') >= 0,
+    };
+  })()`);
+  check('favicon.ico 已声明', results.infra.ico, JSON.stringify(results.infra));
+  check('favicon.svg 已声明', results.infra.svg, JSON.stringify(results.infra));
+  check('apple-touch-icon 指向 PNG', results.infra.apple === '/apple-touch-icon.png', results.infra.apple);
+  check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
+  check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
+  check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
+  check('sitemap 收录 19 个页面', results.infra.sitemapCount === 19, String(results.infra.sitemapCount));
+  check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
+  check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
+  check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);
+
   /* ---------- 深色 ---------- */
   await goto(BASE + '/');
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
@@ -604,8 +639,12 @@ async function main() {
     stored: localStorage.getItem('yd-theme'),
     bg: getComputedStyle(document.body).backgroundColor,
     paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
+    favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
+    themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
   check('深色模式', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
+  check('深色换亮蓝图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
+  check('深色 theme-color 同步', results.dark.themeColor === '#080e1a', String(results.dark.themeColor));
   await shot('home-dark-1440', { full: true });
 
   /* ---------- 移动端 ---------- */

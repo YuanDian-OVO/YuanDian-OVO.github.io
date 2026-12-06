@@ -1,0 +1,35 @@
+---
+/**
+ * 统一的「空 / 错误 / 加载」占位块。
+ *
+ * 站里原来每种状态各写各的：工具页的搜索结果用 .empty，
+ * 工具表单里用 .tt-status 的小圆点，笔记页又拼了一个 .empty。
+ * 文案风格和留白都不一致，出错时还容易只是一行灰字，用户根本看不见。
+ *
+ * kind:
+ *   empty   什么都没找到 / 还没有内容（灰框 + 说明）
+ *   error   出错了（朱砂边 + 可以先读的下一步）
+ *   loading 正在算（细线框 + 呼吸）
+ *
+ * 用法：
+ *   <State kind="error" title="这份 JSON 读不了" hint="第 3 行少了逗号。">
+ *     把光标放到「定位」按钮上可以直接跳过去。
+ *   </State>
+ */
+const { kind = 'empty', title, hint, compact = false } = Astro.props;
+const cls = ['state', `state-${kind}`, compact && 'state-compact'].filter(Boolean).join(' ');
+const role = kind === 'error' ? 'alert' : 'status';
+---
+
+<div class={cls} role={role} aria-live={kind === 'error' ? 'assertive' : 'polite'}>
+  <span class="state-mark" aria-hidden="true">
+    {kind === 'error' ? '!' : kind === 'loading' ? '·' : '—'}
+  </span>
+  <div class="state-body">
+    {title && <b class="state-title">{title}</b>}
+    {hint && <p class="state-hint">{hint}</p>}
+    {Astro.slots.has('default') && (
+      <div class="state-extra"><slot /></div>
+    )}
+  </div>
+</div>

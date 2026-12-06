@@ -80,9 +80,12 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
         ))}
       </div>
 
-      <div class="empty" id="empty" hidden>
-        <b>没找到符合条件的工具</b>
-        换个关键词，或者点「全部」看看。
+      <div class="state state-empty" id="empty" role="status" aria-live="polite" hidden>
+        <span class="state-mark" aria-hidden="true">—</span>
+        <div class="state-body">
+          <b class="state-title">没找到符合条件的工具</b>
+          <p class="state-hint">换个关键词，或者点「全部」看看。</p>
+        </div>
       </div>
     </div>
   </section>

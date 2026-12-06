@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
+import State from '../../components/State.astro';
 
 const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
@@ -28,10 +29,11 @@ const years = [...new Set(notes.map((n) => n.data.date.getFullYear()))];
   <section class="section" style="padding-top: 32px;">
     <div class="wrap">
       {notes.length === 0 ? (
-        <div class="empty">
-          <b>还没有笔记</b>
-          在 <code>src/content/notes/</code> 下新建一个 <code>.md</code> 文件就会出现在这里。
-        </div>
+        <State
+          kind="empty"
+          title="还没有笔记"
+          hint="在 src/content/notes/ 下新建一个 .md 文件就会出现在这里。"
+        />
       ) : (
         <div class="notes">
           {notes.map((n) => (

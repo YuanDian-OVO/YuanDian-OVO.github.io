@@ -14,6 +14,7 @@
     "shots": "node tools/verify.js --port=5180 --shots"
   },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.7",
     "astro": "^5.18.2"
   }
 }

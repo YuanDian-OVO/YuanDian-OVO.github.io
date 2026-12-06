@@ -606,6 +606,101 @@ main { flex: 1; }
   margin-bottom: 8px;
 }
 
+/* 统一的三态占位块（空 / 错 / 算）。见 components/State.astro */
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 34px 26px;
+  border: 1px dashed var(--line-2);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--paper-2) 55%, var(--paper));
+  color: var(--ink-2);
+  text-align: left;
+}
+.state-mark {
+  flex-shrink: 0;
+  width: 26px; height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-3);
+  background: var(--paper-3);
+  line-height: 1;
+}
+.state-body { min-width: 0; }
+.state-title {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  letter-spacing: -.01em;
+  margin-bottom: 5px;
+}
+.state-hint {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--ink-3);
+}
+.state-extra {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.state-extra a {
+  color: var(--accent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.state-extra a:hover { border-bottom-color: var(--accent); }
+.state-extra code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--paper-3);
+  color: var(--ink-2);
+}
+
+/* 错误态：边框和图标都转成警示色，但不用大红块轰人 */
+.state-error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--err) 32%, var(--line));
+  background: color-mix(in srgb, var(--err) 5%, var(--paper));
+}
+.state-error .state-mark {
+  color: #fff;
+  background: var(--err);
+}
+.state-error .state-title { color: var(--err); }
+
+/* 加载态：轻一点，别抢注意力 */
+.state-loading {
+  border-style: solid;
+  border-color: var(--line);
+  background: var(--paper-2);
+}
+.state-loading .state-mark {
+  animation: state-breath 1.5s var(--ease) infinite;
+}
+@keyframes state-breath {
+  0%, 100% { opacity: .35; transform: scale(.85); }
+  50%      { opacity: 1;   transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .state-loading .state-mark { animation: none; }
+}
+
+.state-compact {
+  padding: 18px 16px;
+  gap: 10px;
+}
+.state-compact .state-mark { width: 20px; height: 20px; font-size: 11px; }
+.state-compact .state-title { font-size: 14px; }
+
 /* ---------- 9. Page header ---------- */
 .page-head { padding-block: clamp(44px, 6vw, 72px) 0; }
 .page-head h1 {

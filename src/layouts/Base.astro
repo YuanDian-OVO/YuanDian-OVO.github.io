@@ -22,21 +22,39 @@ const current = path || Astro.url.pathname;
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={desc} />
     <meta property="og:url" content={new URL(current, SITE.url).href} />
+    <meta property="og:site_name" content={SITE.name} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:image" content={new URL('/icon-512.png', SITE.url).href} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={desc} />
+    <meta name="twitter:image" content={new URL('/icon-512.png', SITE.url).href} />
     <meta name="theme-color" content="#f5f8fd" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="format-detection" content="telephone=no" />
 
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" data-yd-favicon />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
 
     <script is:inline>
       // 主题要在首帧前定好，避免闪白
       (function () {
         var d = document.documentElement;
         d.classList.add('js');
+        var t;
         try {
-          var t = localStorage.getItem('yd-theme');
+          t = localStorage.getItem('yd-theme');
           if (!t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           d.dataset.theme = t;
-        } catch (e) {}
+        } catch (e) {
+          t = 'light';
+        }
+        // 深色下换一版亮蓝图标，不然在深色标签栏里发闷
+        var link = document.querySelector('[data-yd-favicon]');
+        if (link && t === 'dark') link.setAttribute('href', '/favicon-dark.svg');
       })();
     </script>
   </head>

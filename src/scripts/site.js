@@ -15,6 +15,12 @@
     if (darkIcon) darkIcon.hidden = !dark;
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', dark ? '#080e1a' : '#f5f8fd');
+    // 图标跟着主题走，否则深色标签栏里那枚深蓝图标会糊成一块
+    const fav = document.querySelector('[data-yd-favicon]');
+    if (fav) {
+      const want = dark ? '/favicon-dark.svg' : '/favicon.svg';
+      if (fav.getAttribute('href') !== want) fav.setAttribute('href', want);
+    }
   }
   paintIcons();
 
