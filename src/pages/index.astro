@@ -19,7 +19,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
           <span class="hl">小工具</span>。
         </h1>
         <p class="hero-desc">
-          全部在浏览器里跑，<strong>不上传、不登录、不埋点</strong>。关掉标签页，数据就没了——
+          基本上都在浏览器里跑，<strong>不登录、不埋点</strong>。关掉标签页，数据就没了——
           这是特性，不是缺陷。现在有 {READY.length} 个能用的，还有 {TOTAL - READY.length} 个在图纸上。
         </p>
         <div class="hero-actions">
@@ -41,13 +41,14 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
             <span class="stat-label">个账号要注册</span>
           </div>
           <div class="stat">
-            <span class="stat-num" data-count="1">1</span>
-            <span class="stat-label">个工具可以选择联网</span>
+            <span class="stat-num" data-count="2">2</span>
+            <span class="stat-label">个工具要联网</span>
           </div>
         </div>
         <p class="stat-note">
           没有后端，没有数据库，没有账号。整个站就是几个 HTML 文件和一堆 <code>.js</code>，
-          扔在 GitHub Pages 上。只有几何助手的「认题」会往外发一次图片，而且要你自己开。
+          扔在 GitHub Pages 上。只有两块会把东西发出去：几何助手的「认题」发一次图片，
+          C++ 编译器发一次源码，两个都得你自己点。
         </p>
       </aside>
     </div>

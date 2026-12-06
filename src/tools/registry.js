@@ -42,6 +42,16 @@ export const TOOLS = [
     ready: true,
   },
   {
+    slug: 'cpp',
+    title: 'C++ 编译器',
+    en: 'C++ COMPILER',
+    desc: '写 C++ 直接编译运行，标准从 C++11 到 C++23 可选。代码会发到 wandbox.org 编译，不在本地执行。',
+    category: 'code',
+    icon: 'play',
+    tags: ['C++', '编译运行'],
+    ready: true,
+  },
+  {
     slug: 'base64',
     title: 'Base64',
     en: 'BASE64 CODEC',

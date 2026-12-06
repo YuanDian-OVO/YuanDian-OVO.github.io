@@ -12,7 +12,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
 
 <Base
   title="工具"
-  description={`${READY.length} 个在浏览器里本地运行的小工具，不上传、不登录、不埋点。`}
+  description={`${READY.length} 个能上手的小工具。除了 C++ 编译器和几何识别要联网，其余都在浏览器里本地运行。`}
   path="/tools/"
 >
   <section class="page-head">
@@ -20,8 +20,8 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
       <div class="crumb"><a href="/">首页</a><span>/</span>工具</div>
       <h1>全部工具</h1>
       <p class="lede">
-        {READY.length} 个已经能用的小工具，全部在浏览器里跑。<strong>不上传、不登录、不埋点</strong
-        >——关掉标签页，数据就没了，这是特性不是缺陷。
+        {READY.length} 个已经能用的小工具，绝大多数在浏览器里跑。<strong>不登录、不埋点</strong
+        >——关掉标签页，数据就没了，这是特性不是缺陷。只有 C++ 编译器和几何识别会把东西发出去，而且都得你自己点。
       </p>
     </div>
   </section>

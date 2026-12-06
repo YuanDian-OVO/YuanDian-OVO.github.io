@@ -1,0 +1,420 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('cpp');
+---
+
+<ToolPage
+  tool={tool}
+  howto="<p>代码不是在本机跑的：点「运行」会把源码、标准输入和编译选项打包发到 <code>wandbox.org</code>，在那边用 GCC 或 Clang 编译执行，再把结果传回来。所以这是本站唯二需要联网的工具之一——不想让代码离开浏览器的话，别点运行。</p><ul><li>编译器可选 <code>gcc-13.2.0</code> 或 <code>clang-17.0.1</code>，标准可选 C++11 / 14 / 17 / 20 / 23。</li><li>编译警告和错误都会原样显示，报错里的 <code>prog.cc: 行号</code> 对应编辑区的行号。</li><li>每次往返慢的，通常要二三十秒——wandbox 那边编译完才回包，不是卡住了，别急着再点一次。</li><li>程序运行时间有上限（约 10 秒），死循环会被那边掐掉。</li><li>标准输入留空就是空输入。编辑区里按 <kbd>Tab</kbd> 插入四个空格，<kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>Enter</kbd> 直接运行。</li><li>wandbox 偶尔会返回 <code>OCI runtime error</code>，工具会自动重试两次；还失败就再点一次运行。</li></ul>"
+>
+  <div class="tt-row">
+    <label class="tt-check">
+      <span class="tt-label" style="letter-spacing:.12em;">编译器</span>
+      <select class="tt-select" id="opt-compiler" style="width:auto;padding:6px 10px;">
+        <option value="gcc-13.2.0">GCC 13.2.0</option>
+        <option value="clang-17.0.1">Clang 17.0.1</option>
+      </select>
+    </label>
+    <label class="tt-check">
+      <span class="tt-label" style="letter-spacing:.12em;">标准</span>
+      <select class="tt-select" id="opt-std" style="width:auto;padding:6px 10px;">
+        <option value="c++11">C++11</option>
+        <option value="c++14">C++14</option>
+        <option value="c++17" selected>C++17</option>
+        <option value="c++20">C++20</option>
+        <option value="c++23">C++23</option>
+      </select>
+    </label>
+    <div class="tt-spacer"></div>
+    <button class="tt-btn" id="btn-sample" type="button">
+      <Icon name="code" size={13} /> 示例
+    </button>
+    <button class="tt-btn danger" id="btn-clear" type="button">
+      <Icon name="trash" size={13} /> 清空
+    </button>
+    <button class="tt-btn primary" id="btn-run" type="button">
+      <Icon name="play" size={13} /> 运行
+    </button>
+  </div>
+
+  <div class="tt-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">代码</span>
+        <div class="tt-head-actions">
+          <span class="tt-note" id="code-meta">0 行</span>
+        </div>
+      </div>
+      <textarea
+        class="tt-ta tall"
+        id="code"
+        spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
+        wrap="off"
+        placeholder="// 在这儿写 C++，Ctrl / ⌘ + Enter 运行"
+      ></textarea>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">输出</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="btn-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+        </div>
+      </div>
+      <div class="out-wrap" id="out-wrap">
+        <div class="out-empty" id="out-empty">还没运行。写好代码，点右上角「运行」。</div>
+        <div class="out-blocks" id="out-blocks" hidden></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="tt-panel">
+    <div class="tt-head">
+      <span class="tt-label">标准输入 (stdin)</span>
+      <div class="tt-head-actions">
+        <span class="tt-note" id="stdin-meta"></span>
+      </div>
+    </div>
+    <textarea
+      class="tt-ta short"
+      id="stdin"
+      spellcheck="false"
+      autocomplete="off"
+      placeholder="程序从 cin / scanf 读的内容，原样贴这儿。留空就是空输入。"
+    ></textarea>
+  </section>
+
+  <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span>代码会发送到 wandbox.org 编译运行</p>
+</ToolPage>
+
+<style>
+  #code { min-height: 400px; white-space: pre; overflow-x: auto; }
+  .out-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 400px;
+    max-height: 620px;
+    overflow-y: auto;
+  }
+  .out-empty {
+    padding: 16px;
+    font-size: 12.5px;
+    color: var(--ink-4);
+    line-height: 1.7;
+  }
+  .out-blocks { display: flex; flex-direction: column; }
+  .out-block { border-bottom: 1px solid var(--line); }
+  .out-block:last-child { border-bottom: 0; }
+  .out-cap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    background: var(--paper-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .out-cap b { font-weight: 400; color: var(--ink-3); }
+  .out-body {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    padding: 12px 14px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+    color: var(--ink);
+  }
+  .out-block.is-err .out-cap { color: var(--err); }
+  .out-block.is-err .out-body { color: var(--err); }
+  .out-block.is-warn .out-cap { color: var(--warn); }
+  .out-block.is-warn .out-body { color: var(--ink-2); }
+  .out-block.is-meta .out-body { color: var(--ink-3); }
+  @media (max-width: 940px) {
+    #code, .out-wrap { min-height: 300px; }
+  }
+</style>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const codeEl = $('code');
+  const stdinEl = $('stdin');
+  const status = $('status');
+  const btnRun = $('btn-run');
+  const outEmpty = $('out-empty');
+  const outBlocks = $('out-blocks');
+  const codeMeta = $('code-meta');
+  const stdinMeta = $('stdin-meta');
+
+  const ENDPOINT = 'https://wandbox.org/api/compile.json';
+  const MAX_RETRY = 3;
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function updateMeta() {
+    const lines = codeEl.value ? codeEl.value.split('\n').length : 0;
+    codeMeta.textContent = lines + ' 行';
+    const chars = stdinEl.value.length;
+    stdinMeta.textContent = chars ? chars + ' 字符' : '空';
+  }
+
+  function clearOutput() {
+    outBlocks.innerHTML = '';
+    outBlocks.hidden = true;
+    outEmpty.hidden = false;
+    outEmpty.textContent = '还没运行。写好代码，点右上角「运行」。';
+  }
+
+  function addBlock(kind, cap, text) {
+    const block = document.createElement('div');
+    block.className = 'out-block' + (kind ? ' is-' + kind : '');
+    const head = document.createElement('div');
+    head.className = 'out-cap';
+    head.innerHTML = cap;
+    const body = document.createElement('pre');
+    body.className = 'out-body';
+    body.textContent = text;
+    block.append(head, body);
+    outBlocks.append(block);
+  }
+
+  /** wandbox 的临时容器错误：重试一次通常就好 */
+  function isFlaky(payload) {
+    const blob = (payload.compiler_error || '') + (payload.program_error || '') + (payload.compiler_message || '');
+    return /OCI runtime error|crun: clone|Resource temporarily unavailable/i.test(blob);
+  }
+
+  /** 编译失败时错误信息里一定有 "error:"；只有 warning 说明编译是过的 */
+  function compileFailed(payload) {
+    const err = payload.compiler_error || '';
+    if (!err) return false;
+    if (/warning:/i.test(err) && !/error:/i.test(err)) return false;
+    return /\berror\b\s*:/i.test(err) || /fatal error/i.test(err);
+  }
+
+  async function post(body, signal) {
+    const res = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+    const text = await res.text();
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error('wandbox 返回了非 JSON 内容（HTTP ' + res.status + '）');
+    }
+    if (!res.ok) {
+      throw new Error('wandbox 返回 HTTP ' + res.status + (data && data.error ? '：' + data.error : ''));
+    }
+    return data;
+  }
+
+  let running = false;
+
+  async function run() {
+    if (running) return;
+    const code = codeEl.value;
+    if (!code.trim()) {
+      setStatus('err', '代码是空的');
+      return;
+    }
+
+    running = true;
+    btnRun.disabled = true;
+    btnRun.classList.add('is-busy');
+    outBlocks.innerHTML = '';
+    outBlocks.hidden = true;
+    outEmpty.hidden = false;
+    const startedAt = performance.now();
+    const tick = () => {
+      const s = Math.round((performance.now() - startedAt) / 1000);
+      outEmpty.textContent = `正在发给 wandbox 编译运行…已等 ${s} 秒。这一步通常要二三十秒，别重复点。`;
+    };
+    tick();
+    const ticker = setInterval(tick, 1000);
+    const stopTicker = () => clearInterval(ticker);
+
+    const std = $('opt-std').value;
+    const compiler = $('opt-compiler').value;
+    const body = {
+      compiler,
+      code,
+      'compiler-option-raw': '-std=' + std,
+      options: 'warning',
+    };
+    if (stdinEl.value) body.stdin = stdinEl.value;
+
+    const t0 = performance.now();
+    let payload = null;
+    let lastErr = null;
+
+    for (let attempt = 1; attempt <= MAX_RETRY; attempt++) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 60000);
+      try {
+        if (attempt > 1) setStatus('', `wandbox 那边抽风了，第 ${attempt} 次重试…`);
+        payload = await post(body, ctrl.signal);
+        lastErr = null;
+        if (isFlaky(payload) && attempt < MAX_RETRY) {
+          payload = null;
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+        break;
+      } catch (e) {
+        lastErr = e;
+        if (e.name === 'AbortError') {
+          lastErr = new Error('等了 60 秒还没回应，wandbox 可能正忙，过会儿再试');
+          break;
+        }
+        if (attempt < MAX_RETRY) {
+          await new Promise((r) => setTimeout(r, 800));
+          continue;
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    const ms = Math.round(performance.now() - t0);
+    stopTicker();
+    running = false;
+    btnRun.disabled = false;
+    btnRun.classList.remove('is-busy');
+
+    if (!payload) {
+      outEmpty.hidden = false;
+      outEmpty.textContent = '运行失败：' + (lastErr ? lastErr.message : '未知错误');
+      setStatus('err', '运行失败，代码没有执行');
+      return;
+    }
+
+    outEmpty.hidden = true;
+    outBlocks.hidden = false;
+
+    const failed = compileFailed(payload);
+    const cErr = (payload.compiler_error || '').trim();
+    const cOut = (payload.compiler_output || '').trim();
+    const pOut = payload.program_output || '';
+    const pErr = (payload.program_error || '').trim();
+    const code0 = payload.status;
+
+    if (cOut) addBlock('meta', '编译器输出 <b>compiler</b>', cOut);
+
+    if (failed) {
+      addBlock('err', '编译错误 <b>compile error</b>', cErr);
+      setStatus('err', '编译失败，程序没有运行');
+      return;
+    }
+
+    // 编译过了，还有编译警告就先摆出来
+    if (cErr) addBlock('warn', '编译警告 <b>warning</b>', cErr);
+
+    if (pOut) addBlock('', '标准输出 <b>stdout</b>', pOut);
+    if (pErr) addBlock('err', '标准错误 <b>stderr</b>', pErr);
+
+    if (!pOut && !pErr && !cErr) {
+      addBlock('meta', '结果 <b>empty</b>', '程序正常退出，但没有输出任何内容。');
+    }
+
+    const exitCode = String(code0);
+    if (exitCode === '0') {
+      setStatus('ok', `运行完成 · 退出码 0 · ${ms} ms`);
+    } else if (exitCode === '139') {
+      addBlock('meta', '退出状态 <b>signal</b>', '程序收到了 SIGSEGV —— 通常是数组越界、空指针或者爆栈。');
+      setStatus('err', `程序崩溃了 · 退出码 ${exitCode} · ${ms} ms`);
+    } else if (exitCode === '134') {
+      addBlock('meta', '退出状态 <b>abort</b>', '程序被 abort —— 多半是没接住的异常或者断言失败。');
+      setStatus('err', `程序异常终止 · 退出码 ${exitCode} · ${ms} ms`);
+    } else if (exitCode === '124') {
+      addBlock('meta', '退出状态 <b>timeout</b>', '运行超时，被 wandbox 掐掉了。检查死循环或者复杂度过高。');
+      setStatus('err', `运行超时 · 退出码 ${exitCode} · ${ms} ms`);
+    } else {
+      setStatus('', `运行结束 · 退出码 ${exitCode}（非 0）· ${ms} ms`);
+    }
+  }
+
+  btnRun.addEventListener('click', run);
+
+  codeEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      const s = codeEl.selectionStart;
+      const t = codeEl.selectionEnd;
+      codeEl.setRangeText('    ', s, t, 'end');
+      updateMeta();
+      return;
+    }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      run();
+    }
+  });
+
+  codeEl.addEventListener('input', updateMeta);
+  stdinEl.addEventListener('input', updateMeta);
+
+  $('btn-sample').addEventListener('click', () => {
+    codeEl.value = SAMPLE_CODE;
+    if (!stdinEl.value) stdinEl.value = '5\n3 1 4 1 5\n';
+    updateMeta();
+    setStatus('', '示例已载入，点「运行」试试');
+  });
+
+  $('btn-clear').addEventListener('click', () => {
+    codeEl.value = '';
+    stdinEl.value = '';
+    updateMeta();
+    clearOutput();
+    setStatus('', '已清空');
+  });
+
+  $('btn-copy').addEventListener('click', async () => {
+    const parts = [...outBlocks.querySelectorAll('.out-body')].map((n) => n.textContent);
+    if (!parts.length) return setStatus('err', '还没有输出可以复制');
+    try {
+      await navigator.clipboard.writeText(parts.join('\n'));
+      setStatus('ok', '已复制输出');
+    } catch {
+      setStatus('err', '复制失败');
+    }
+  });
+
+  const SAMPLE_CODE = `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+    sort(a.begin(), a.end());
+    for (int i = 0; i < n; i++) {
+        if (i) cout << ' ';
+        cout << a[i];
+    }
+    cout << '\\n';
+}
+`;
+
+  updateMeta();
+  clearOutput();
+</script>
