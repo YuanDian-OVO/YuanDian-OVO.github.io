@@ -113,6 +113,13 @@ button { background: none; border: 0; cursor: pointer; }
   border-radius: var(--radius-sm);
 }
 
+/* hidden 必须赢过组件自己的 display。
+   浏览器默认样式里 [hidden]{display:none} 的优先级是 (0,1,0)，而我们给
+   .tool-card / .tt-panel / .tt-btn 这些类都写了 display:flex / inline-flex
+   (同样的 0,1,0，作者样式在后，直接把 hidden 顶掉)。
+   筛选、切面板、切换按钮全靠 hidden，不写这条会全线失灵。 */
+[hidden] { display: none !important; }
+
 /* ---------- 3. Layout ---------- */
 .wrap {
   width: 100%;

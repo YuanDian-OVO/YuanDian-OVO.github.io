@@ -232,11 +232,17 @@ async function main() {
   await goto(BASE + '/tools/');
   results.tools = await cdp.eval(`(() => ({
     cards: document.querySelectorAll('.tool-card').length,
+    cardCount: document.querySelectorAll('.tool-card').length,
     soon: document.querySelectorAll('.tool-card.is-soon').length,
     chips: document.querySelectorAll('.chip').length,
     countLine: document.getElementById('count-line')?.textContent,
     links: [...document.querySelectorAll('.tool-card:not(.is-soon)')].map(a => a.getAttribute('href')),
   }))()`);
+  // 首屏所有卡片都该真实绘制（不是只靠 hidden 属性判断）
+  results.tools.cards = (await cdp.eval(
+    `[...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length`,
+  ));
+  results.tools.cardCount = await cdp.eval(`document.querySelectorAll('.tool-card').length`);
 
   // 搜索
   await cdp.eval(`(() => {
@@ -245,8 +251,11 @@ async function main() {
     s.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await sleep(320);
+  // 注意：必须量真实布局（getBoundingClientRect），不能只看 c.hidden 属性。
+  // 曾经因为 CSS 里缺 [hidden]{display:none}，属性设对了但卡片照样渲染，
+  // 只断言属性的测试会「通过」，而用户看到的筛选根本没生效。
   results.tools.searchJson = await cdp.eval(`(() => ({
-    visible: [...document.querySelectorAll('.tool-card')].filter(c => !c.hidden).length,
+    visible: [...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length,
     count: document.getElementById('count-line')?.textContent,
   }))()`);
 
@@ -262,7 +271,8 @@ async function main() {
   await cdp.eval(`document.querySelector('.chip[data-cat="code"]').click()`);
   await sleep(200);
   results.tools.filterCode = await cdp.eval(`(() => ({
-    visible: [...document.querySelectorAll('.tool-card')].filter(c => !c.hidden).length,
+    visible: [...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length,
+    painted: [...document.querySelectorAll('.tool-card')].filter((c, i) => c.getBoundingClientRect().height > 0 && !c.dataset.ready).length,
     pressed: document.querySelector('.chip[aria-pressed="true"]')?.dataset.cat,
   }))()`);
   await cdp.eval(`document.querySelector('.chip[data-cat="all"]').click()`);
@@ -282,6 +292,12 @@ async function main() {
     s.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await sleep(300);
+
+  check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
+  check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
+  check('分类筛选只剩编码类 5 张', results.tools.filterCode.visible === 5, JSON.stringify(results.tools.filterCode));
+  check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
+  check('搜不到时显示空态', results.tools.empty === true, String(results.tools.empty));
 
   await shot('tools-1440', { full: true });
 
