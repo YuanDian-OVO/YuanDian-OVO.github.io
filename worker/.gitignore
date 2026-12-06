@@ -1,0 +1,8 @@
+
+# 本地开发密钥，绝不提交
+.dev.vars
+.wrangler/
+node_modules/
+
+# wrangler 本地模拟状态
+.wrangler-state/

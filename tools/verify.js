@@ -433,6 +433,41 @@ async function main() {
   }))()`);
   check('文本统计中文 4 字', results.text.stats.includes('4'), results.text.stats);
 
+  /* ---------- 几何助手 ---------- */
+  await goto(BASE + '/tools/geometry/');
+  await sleep(900);
+  results.geometry = await cdp.eval(`(() => ({
+    title: document.getElementById('case-title')?.textContent,
+    chips: document.querySelectorAll('.geo-chip').length,
+    rows: document.querySelectorAll('#data-body tr').length,
+    geo: typeof window.Geo,
+    painted: (() => {
+      const c = document.getElementById('board');
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+      return n;
+    })(),
+  }))()`);
+  check('几何助手 4 道样题', results.geometry.chips === 4, String(results.geometry.chips));
+  check('几何引擎已加载', results.geometry.geo === 'object', results.geometry.geo);
+  check('几何图形已绘制', results.geometry.painted > 5000, String(results.geometry.painted));
+
+  await cdp.eval(`document.querySelectorAll('.geo-chip')[1].click()`);
+  await sleep(600);
+  results.geometry.chip3 = await cdp.eval(`(() => ({
+    title: document.getElementById('case-title')?.textContent,
+    rows: document.querySelectorAll('#data-body tr').length,
+    curve: getComputedStyle(document.getElementById('curve').parentElement).display,
+  }))()`);
+  check('切换第 2 道样题（圆）', /圆/.test(results.geometry.chip3.title || ''), results.geometry.chip3.title);
+  check('曲线面板可见', results.geometry.chip3.curve !== 'none', results.geometry.chip3.curve);
+
+  // 回到第一题截图
+  await cdp.eval(`document.querySelectorAll('.geo-chip')[0].click()`);
+  await sleep(600);
+  if (WANT_SHOTS) await shot('tool-geometry-1440', { height: 1000 });
+
   /* ---------- 笔记 ---------- */
   await goto(BASE + '/notes/');
   results.notes = await cdp.eval(`(() => ({

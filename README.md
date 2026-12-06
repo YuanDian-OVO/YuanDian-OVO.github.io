@@ -27,12 +27,16 @@
 yuandian-blog/
 ├─ public/                  # 原样拷贝到 dist/
 │  ├─ CNAME                 # 自定义域名，GitHub Pages 靠它固定域名
-│  └─ favicon.svg
+│  ├─ favicon.svg
+│  └─ js/geometry.js        # 几何引擎（83KB 纯 JS，无依赖，window.Geo）
 ├─ src/
 │  ├─ components/
 │  │  └─ Icon.astro         # 线性图标集，24×24，走 currentColor
 │  ├─ content/
 │  │  └─ notes/*.md         # 笔记正文（frontmatter: title / date / tag / summary / draft）
+│  ├─ data/geometry/
+│  │  ├─ samples.js         # 内置样题（DSL + 题干）
+│  │  └─ prompt.js          # 识别用的 system prompt（直连模式也要用）
 │  ├─ layouts/
 │  │  ├─ Base.astro         # HTML 壳：主题预置、header、footer
 │  │  └─ ToolPage.astro     # 工具页外壳：面包屑 + 工作区 + how-to
@@ -50,6 +54,9 @@ yuandian-blog/
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  └─ config.js             # 站点信息与导航
+├─ worker/                  # 可选的识别中转（Cloudflare Worker）
+│  ├─ src/index.js          # /recognize /list-parts，托管 Key + 邀请码 + 额度
+│  └─ wrangler.toml
 ├─ tools/
 │  ├─ serve.js              # 零依赖静态服务器（预览 dist）
 │  └─ verify.js             # headless Edge + CDP 自检与截图
@@ -185,9 +192,34 @@ draft: false
 
 如果用的是 `用户名.github.io` 这种用户站点仓库，产物会发布在根路径，`astro.config.mjs` 里的 `base` 保持 `'/'`。
 
+## 几何助手的识别（可选）
+
+内置的四道样题完全在本地跑，不需要任何配置。只有「拍张照识别题目」要把图片发给模型，有两条路：
+
+**A. 直连 DeepSeek（最省事，一人一份 Key）**
+在页面的「识别设置」里把模式切到「直连」，填自己的 `sk-` Key，存在这台机器的 `localStorage` 里，只用来调 `api.deepseek.com`。
+缺点：Key 在浏览器里，只适合你自己用，别把这个站公开给一群人。
+
+**B. 用 `worker/` 里的中转（适合分享给别人）**
+把 Key 放在服务端，顺便加邀请码和每日额度：
+
+```bash
+cd worker
+npm install
+npx wrangler login
+npx wrangler secret put DEEPSEEK_API_KEY     # 填 sk- 开头的 Key
+npx wrangler secret put INVITE_CODES         # 可选，如 "math2026"，留空则不限
+npm run deploy                                # 得到 https://yuandian-geo.<账号>.workers.dev
+```
+
+部署完把那个地址填进页面「识别设置 → 中转地址」，再填邀请码即可。
+想开每日额度就 `npx wrangler kv namespace create QUOTA`，把返回的 id 填进 `wrangler.toml` 的 `[[kv_namespaces]]`。
+允许的前端来源在 `wrangler.toml` 的 `ALLOWED_ORIGIN` 里，换域名记得同步改。
+
 ## 一些约定
 
 - **数据不出浏览器**：工具的计算全在前端。任何需要上传文件的工具都不接受——那不是这个站要做的事。
+  （唯一例外是几何助手的识别：只有你主动点「识别这张图」时才发一次图片，而且要先自己配地址和 Key。）
 - **不留痕迹**：不写 cookie，不接统计，不引第三方脚本。
 - **主题**：跟随系统，手动切换后存 `localStorage` 的 `yd-theme`，刷新前就会应用，不闪白。
 - **动效**：`prefers-reduced-motion: reduce` 时全部关掉；入场动画在 JS 不可用时有天然降级（`.reveal` 只在 `html.js` 下才隐藏）。

@@ -9,6 +9,17 @@
  */
 export const TOOLS = [
   {
+    slug: 'geometry',
+    title: '几何助手',
+    en: 'GEOMETRY LAB',
+    desc: '把几何题写成约束，让浏览器实时求解：拖点看联动、扫参数找最值。还能拍照识别题目。',
+    category: 'calc',
+    icon: 'ruler',
+    tags: ['动态几何', '最值', '识别'],
+    featured: true,
+    ready: true,
+  },
+  {
     slug: 'json',
     title: 'JSON 格式化',
     en: 'JSON FORMATTER',

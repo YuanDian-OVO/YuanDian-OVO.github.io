@@ -1,0 +1,14 @@
+{
+  "name": "yuandian-geo-worker",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "原点 · 几何助手 识别代理（Cloudflare Worker）",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}
