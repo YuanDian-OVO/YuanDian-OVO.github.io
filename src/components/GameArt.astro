@@ -60,8 +60,27 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'carry' && (
+    <>
+      {/* 一根阶梯往上走：八层世代，每层一个方块，越往上越大
+          最上面那个亮的，是当前正在堆的那层。 */}
+      <g class={`${cls}-wire`} fill="none">
+        <path d="M30 132 H72 V112 H114 V92 H156 V72 H198" />
+      </g>
+      <g class={`${cls}-node`}>
+        <rect x="34" y="124" width="16" height="16" rx="2" class={`${cls}-target`} />
+        <rect x="76" y="104" width="22" height="22" rx="2" class={`${cls}-target`} />
+        <rect x="118" y="84" width="28" height="28" rx="2" class={`${cls}-target`} />
+        <rect x="160" y="56" width="34" height="34" rx="2" class={`${cls}-lamp`} />
+      </g>
+      <g class={`${cls}-gate-mark`} fill="none">
+        <path d="M40 132 h4 M84 115 h6 M126 98 h8 M170 73 h12" />
+      </g>
+    </>
+  )}
+
   {/* 还没有专属图案的游戏：给一张中性的网格，别留空 */}
-  {slug !== 'function-chess' && slug !== 'gate-workshop' && (
+  {slug !== 'function-chess' && slug !== 'gate-workshop' && slug !== 'carry' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

@@ -1,0 +1,112 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+import { TIERS, BATCH, RESET_BASE, OFFLINE_CAP_MS, HEAT_RATE, BASE_CAP, BASE_COOL, CAP_PER_COOLER, COOL_PER_COOLER, SHUTDOWN_MS } from '../../../games/carry/economy.js';
+
+const tierRows = TIERS.map((t) => `
+  <tr>
+    <td>${t.name}</td>
+    <td><code>${t.en}</code></td>
+    <td>${t.cost.toLocaleString('en-US')}</td>
+    <td>${t.rate.toLocaleString('en-US')}</td>
+  </tr>`).join('');
+
+const sections = [
+  {
+    id: 'goal',
+    title: '这是个什么游戏',
+    html: `
+      <p>没有关卡，没有失败，也没有最后一关。你从一只继电器起家，一路买到数据中心，看着屏幕上的数字从个位爬到十几位。</p>
+      <p>玩法只有一件事：<strong>钱够就买</strong>。买的越早，滚得越快。但光等会很慢，所以还有一条主动线——<strong>超频</strong>。</p>
+      <p class="rule-tip">这类游戏最大的问题是前十分钟没事干。这里是靠超频解决的：前半小时你其实在打一场和温度的拉锯战。</p>
+    `,
+  },
+  {
+    id: 'tiers',
+    title: '八个世代',
+    html: `
+      <div class="rule-table-wrap">
+        <table>
+          <thead><tr><th>世代</th><th>英文</th><th>首价</th><th>每台每秒</th></tr></thead>
+          <tbody>${tierRows}</tbody>
+        </table>
+      </div>
+      <p>每一层都比上一层贵得多、也产得多。但<strong>旧层不会过期</strong>：每买满 ${BATCH} 台，那一层的产量就翻一倍。所以到后面你会回头补第十九只继电器——它比新东西便宜得多，翻倍之后也不慢。</p>
+      <p>价格是按 <code>1.15</code> 的幂往上爬的，买得越多，下一台越贵。</p>
+    `,
+  },
+  {
+    id: 'overclock',
+    title: '超频与散热',
+    html: `
+      <p>中间那个大圆钮有两种按法：</p>
+      <ul>
+        <li><strong>点一下</strong>：算力 +1 左右。开局没钱买第二只继电器时，靠它启动。</li>
+        <li><strong>按住</strong>：产量 ×5，同时温度按每秒 ${HEAT_RATE} 往上走。</li>
+      </ul>
+      <p>松手就开始降温，每秒 ${BASE_COOL}。但温度越高降得越慢，所以别一直贴着红线按——那样你大部分时间都在宕机。</p>
+      <p>温度填满会<strong>宕机</strong>：${SHUTDOWN_MS / 1000} 秒内一点产出都没有，然后从零重新开始涨。</p>
+      <p><strong>散热器</strong>是这条线的解法。每买一台，温度上限 +${CAP_PER_COOLER}、降温速度 +${COOL_PER_COOLER}/秒，安全窗越来越长。买到三十台左右，你就能一直按着不松手了——从那一刻起它才变成真正的放置游戏。</p>
+      <p class="rule-tip">最划算的打法是「推到快红、松手降到一半、再推」。刚开始周期只有几秒，练熟之后你会发现自己盯着温度条的时间比盯着数字还多。</p>
+    `,
+  },
+  {
+    id: 'reset',
+    title: '制程重置',
+    html: `
+      <p>累计算力攒到 ${RESET_BASE.toLocaleString('en-US')} 之后，底部会出现重置按钮。按下去：八层建筑、散热器、手头现金全部归零，换回来一级<strong>制程</strong>。</p>
+      <p>每一级制程是<strong>永久 +10% 产量</strong>，永久有效，重置多少次都不会掉。名字依次是「微米 → 纳米 → 埃」，再往后就是「埃+N」。</p>
+      <p>下一级的门槛是上一级的十二倍。所以重置不是「无聊了就来一发」，而是确实攒到了一个量级再推。</p>
+      <p class="rule-tip">第一级大概五分钟就能拿到。拿到之后你会发现回到开局的样子，但所有东西都快了 10%——那个「重新起步但明显更快」的感觉就是这类游戏的糖。</p>
+    `,
+  },
+  {
+    id: 'offline',
+    title: '离线收益',
+    html: `
+      <p>关掉页面之后，它还是按你离开时的产速在跑，但只算 <strong>50%</strong> 效率，而且最多只补 <strong>${OFFLINE_CAP_MS / 3600000} 小时</strong>。</p>
+      <p>封顶这条很重要：不封的话，关掉一周再打开，一进来就把所有前期内容跳过去了，反而没得玩。</p>
+      <p>回来的时候顶部会有一行提示，告诉你离开了多久、补了多少。</p>
+    `,
+  },
+  {
+    id: 'save',
+    title: '进度存在哪',
+    html: `
+      <p>存在这台设备的浏览器里（<code>localStorage</code> 的 <code>yd-carry</code>），不联网，不上传。</p>
+      <p>换设备或者清了浏览器数据，进度就没了。所以顶栏有<strong>导出</strong>和<strong>导入</strong>：导出一个 JSON 文件存着，换机器时导入回去。</p>
+      <p>清缓存、用无痕模式、换浏览器都会各存一份，互相不通。</p>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <ul>
+        <li><strong>先买散热器</strong>，再买建筑。散热器是唯一能改变「超频窗口」的东西，早买早舒服。</li>
+        <li><strong>别攒钱</strong>。钱在手里不生钱，只要买得起就买，越早买越快回本。</li>
+        <li><strong>翻倍点很值</strong>。某一层到 9 台时，第 10 台会让整层翻倍，这时候就算贵也值得硬买。</li>
+        <li><strong>MAX 按钮</strong>能一次买到钱刚好花完，后期几百台时省事。</li>
+        <li>手机上手指按住那个圆钮就行，不用点；松手即降温。</li>
+      </ul>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="进位 · 规则"
+  description="从一只继电器堆到数据中心。八个世代、超频与散热、制程重置、离线收益。"
+  path="/games/carry/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/carry/', label: '进位' }]}
+  sections={sections}
+  back={{ href: '/games/carry/', label: '回到游戏' }}
+  aside={`
+    <p>源码分两层：</p>
+    <ul>
+      <li><code>src/games/carry/economy.js</code> — 价格、产量、温度、重置门槛，全是纯函数</li>
+      <li><code>src/games/carry/storage.js</code> — 存档与导入导出</li>
+      <li><code>src/pages/games/carry.astro</code> — 画面与交互</li>
+    </ul>
+    <p>数值是用 <code>tools/carry-tune.mjs</code> 模拟校准的，不是拍脑袋定的。</p>
+  `}
+/>

@@ -1,0 +1,1085 @@
+---
+/**
+ * 进位 CARRY
+ *
+ * 一个放置游戏。八个世代从继电器堆到数据中心。
+ *
+ * 前半段不无聊的关键是「按住超频」：产量 ×5，但芯片会热，热到头宕机十秒。
+ * 所以前几天你不是傻等，是在推和收之间找节奏；等散热器堆够，
+ * 安全窗长到可以一直按住，它才自己退化成纯挂机——这个退化本身就是奖励。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+import { TIERS } from '../../games/carry/economy.js';
+
+const game = getGame('carry');
+
+const howto = `
+  <p><strong>目标</strong>：从一只继电器开始，把算力堆到数据中心。没有关卡，没有结束。</p>
+  <ol>
+    <li><strong>点一下</strong>大圆钮，算力 +1。攒够 ${TIERS[0].cost} 买第二只继电器。</li>
+    <li><strong>按住</strong>它不放，进入超频：产量 ${'×5'}，但温度开始涨。温度条填满就宕机，十秒没产出。</li>
+    <li><strong>松手</strong>降温。温度越高降得越慢，所以别总贴着红线按。</li>
+    <li><strong>买散热器</strong>：温度上限变高、降温更快，安全窗越拉越长。</li>
+    <li>每层买满 <strong>10 台</strong>，那一层产量翻倍。第一层永远不过时。</li>
+  </ol>
+  <p>攒够<strong>制程</strong>门槛可以重置：每层归零，换来永久 ${'+10%'} 的产量。离线按 50% 效率补，最多补 8 小时。</p>
+`;
+---
+
+<GamePage game={game} lede="从一只继电器开始，堆到数据中心。按住超频，让芯片热起来。" howto={howto}>
+  <div class="cy-stage" id="stage">
+    <div class="cy-head">
+      <div class="cy-readout cy-readout-main">
+        <span class="cy-label">算力</span>
+        <strong class="cy-money" id="money">0</strong>
+      </div>
+      <div class="cy-readout">
+        <span class="cy-label">每秒</span>
+        <strong id="rate">1</strong>
+        <span class="cy-boost" id="boost" hidden>×5</span>
+      </div>
+      <div class="cy-readout">
+        <span class="cy-label">制程</span>
+        <strong id="processName">微米</strong>
+        <span class="cy-mult" id="processMult">+0%</span>
+      </div>
+      <div class="cy-head-actions">
+        <button class="cy-ghost-btn" id="exportBtn" type="button">导出</button>
+        <button class="cy-ghost-btn" id="importBtn" type="button">导入</button>
+        <input type="file" id="fileInput" accept="application/json,.json" hidden />
+      </div>
+    </div>
+
+    <p class="cy-offline" id="offline" hidden></p>
+
+    <div class="cy-main">
+      <section class="cy-desk">
+        <button class="cy-maestro" id="holdBtn" type="button" aria-label="按住超频，松开降温">
+          <span class="cy-maestro-ring" aria-hidden="true"></span>
+          <span class="cy-maestro-core">
+            <b id="holdLabel">按住</b>
+            <em>超频 ×5</em>
+          </span>
+        </button>
+
+        <div class="cy-thermal">
+          <div class="cy-thermal-head">
+            <span>芯片温度</span>
+            <b id="heatText">0 / 100</b>
+          </div>
+          <div class="cy-thermal-bar">
+            <i id="heatFill"></i>
+            <span class="cy-thermal-limit" id="heatLimit"></span>
+          </div>
+          <p class="cy-thermal-note" id="heatNote">按住出货 ×5，松开散热。</p>
+        </div>
+
+        <div class="cy-cooler">
+          <div class="cy-cooler-l">
+            <b>散热器</b>
+            <span id="coolerCount">0 台</span>
+            <em id="coolerEffect">安全窗 100 · 降温 14/秒</em>
+          </div>
+          <button class="cy-buy" id="coolerBtn" type="button">
+            <span class="cy-buy-n">购买</span>
+            <span class="cy-buy-cost" id="coolerCost">90</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="cy-list-wrap">
+        <div class="cy-list-head">
+          <h2>世代</h2>
+          <div class="cy-bulk" id="bulk" role="group" aria-label="购买数量">
+            <button type="button" data-bulk="1" aria-pressed="true">×1</button>
+            <button type="button" data-bulk="10" aria-pressed="false">×10</button>
+            <button type="button" data-bulk="max" aria-pressed="false">MAX</button>
+          </div>
+        </div>
+        <div class="cy-list" id="tiers"></div>
+      </section>
+    </div>
+
+    <section class="cy-reset">
+      <div class="cy-reset-l">
+        <b>制程重置</b>
+        <p id="resetNote">攒够门槛可以重置换永久加成。</p>
+      </div>
+      <button class="cy-reset-btn" id="resetBtn" type="button" disabled>还差很多</button>
+    </section>
+  </div>
+</GamePage>
+
+<script>
+  import {
+    TIERS, bulkCost, affordableCount, tierRate, baseRate, untilNextDouble,
+    HEAT_RATE, SHUTDOWN_MS, heatCap, coolRate, coolerCost,
+    totalRate, offlineGain, format, formatRate, formatDuration,
+    resetThreshold, processName, processMultiplier, processGain,
+  } from '../../games/carry/economy.js';
+  import {
+    loadState, saveState, toPortable, fileNameFor, parsePortable, MAX_FILE_BYTES,
+  } from '../../games/carry/storage.js';
+
+  const $ = (sel) => document.querySelector(sel);
+
+  /* ---------- 状态 ---------- */
+
+  let state = loadState();
+  let heat = 0;
+  let holding = false;
+  let downUntil = 0;      // 时间点，毫秒
+  let bulkMode = '1';
+  let pressAt = 0;        // 按下那一刻，用来区分「点一下」和「按住」
+
+  /* ---------- 离线结算 ---------- */
+
+  (function settleOffline() {
+    const elapsed = Date.now() - state.savedAt;
+    if (!state.savedAt || elapsed < 60 * 1000) return;
+    const rate = baseRate(state.owned) * processMultiplier(state.process);
+    const gain = offlineGain(rate, elapsed);
+    if (gain < 1) return;
+    state.money += gain;
+    state.earned += gain;
+    state.lifetime += gain;
+    const el = $('#offline');
+    el.hidden = false;
+    el.innerHTML = `离开了 <b>${formatDuration(elapsed)}</b>，按 50% 效率补了 <b>${format(gain)}</b> 算力。`;
+  }());
+
+  /* ---------- 绘制：顶部读数 ---------- */
+
+  // downUntil 是用 rAF 的 performance.now() 写进去的，读的时候也必须用同一个钟。
+  // 之前这里混用了 Date.now()（纪元毫秒，比 performance.now() 大十几个数量级），
+  // 结果「宕机」永远判定为 false：温度条不变红、产出也不停。
+  const isDown = () => downUntil > performance.now();
+
+  function moneyPerSecond() {
+    return totalRate({ owned: state.owned, process: state.process, holding, shutDown: isDown() });
+  }
+
+  function paintHead() {
+    const rate = moneyPerSecond();
+    $('#money').textContent = format(state.money);
+    $('#rate').textContent = formatRate(rate);
+    $('#processName').textContent = processName(state.process);
+    $('#processMult').textContent = `+${Math.round((processMultiplier(state.process) - 1) * 100)}%`;
+    $('#boost').hidden = !(holding && !isDown());
+  }
+
+  /* ---------- 绘制：温度 ---------- */
+
+  function paintHeat() {
+    const cap = heatCap(state.coolers);
+    const down = isDown();
+    const pct = Math.min(100, (heat / cap) * 100);
+    const fill = $('#heatFill');
+    fill.style.width = `${pct}%`;
+    fill.className = down ? 'is-down' : pct > 82 ? 'is-hot' : pct > 55 ? 'is-warm' : '';
+    $('#heatText').textContent = down
+      ? `宕机 ${Math.ceil((downUntil - performance.now()) / 1000)} 秒`
+      : `${Math.round(heat)} / ${Math.round(cap)}`;
+
+    const note = $('#heatNote');
+    if (down) {
+      note.textContent = '过热宕机，产出归零。等它凉下来。';
+    } else if (holding) {
+      note.textContent = pct > 82 ? '快到红线了，松手。' : '正在超频，温度在爬。';
+    } else if (pct > 55) {
+      note.textContent = '正在散热，温度越低降得越快。';
+    } else {
+      note.textContent = '按住出货 ×5，松开散热。';
+    }
+  }
+
+  /* ---------- 绘制：建筑列表 ---------- */
+
+  function buildTiers() {
+    const host = $('#tiers');
+    host.innerHTML = TIERS.map((tier) => `
+      <div class="cy-tier" data-tier="${tier.id}">
+        <span class="cy-tier-no">${String(tier.id).padStart(2, '0')}</span>
+        <div class="cy-tier-body">
+          <b class="cy-tier-name">${tier.name}<em>${tier.en}</em></b>
+          <p class="cy-tier-blurb">${tier.blurb}</p>
+        </div>
+        <div class="cy-tier-stat">
+          <b class="cy-tier-owned" data-owned="${tier.id}">0</b>
+          <span class="cy-tier-rate" data-rate="${tier.id}">+0/秒</span>
+          <span class="cy-tier-next" data-next="${tier.id}"></span>
+        </div>
+        <button class="cy-buy" type="button" data-buy="${tier.id}">
+          <span class="cy-buy-n">×1</span>
+          <span class="cy-buy-cost">0</span>
+        </button>
+      </div>`).join('');
+  }
+
+  function paintTiers() {
+    for (const tier of TIERS) {
+      const n = state.owned[tier.id] || 0;
+      const row = document.querySelector(`.cy-tier[data-tier="${tier.id}"]`);
+      if (!row) continue;
+      const buy = row.querySelector('[data-buy]');
+      const want = bulkMode === 'max' ? Math.max(1, affordableCount(tier, n, state.money, 200).count) : Number(bulkMode);
+      const cost = bulkCost(tier, n, want);
+      const can = state.money >= cost;
+
+      row.querySelector('[data-owned]').textContent = n;
+      row.querySelector('[data-rate]').textContent = `+${formatRate(tierRate(tier, n))}/秒`;
+      row.querySelector('[data-next]').textContent = n >= 0 ? `再 ${untilNextDouble(n)} 台翻倍` : '';
+      buy.querySelector('.cy-buy-n').textContent = `×${want}`;
+      buy.querySelector('.cy-buy-cost').textContent = format(cost);
+      buy.classList.toggle('is-locked', !can);
+      buy.disabled = want < 1;
+      row.classList.toggle('is-owned', n > 0);
+    }
+  }
+
+  /* ---------- 绘制：散热与重置 ---------- */
+
+  function paintCooler() {
+    const cost = coolerCost(state.coolers);
+    $('#coolerCount').textContent = `${state.coolers} 台`;
+    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCap(state.coolers))} · 降温 ${Math.round(coolRate(state.coolers))}/秒`;
+    $('#coolerCost').textContent = format(cost);
+    const buy = $('#coolerBtn');
+    buy.classList.toggle('is-locked', state.money < cost);
+    buy.disabled = state.money < cost;
+    $('#heatLimit').style.left = '82%';
+  }
+
+  function paintReset() {
+    const need = resetThreshold(state.process);
+    const gain = processGain(state.earned, state.process);
+    const btn = $('#resetBtn');
+    const note = $('#resetNote');
+    if (gain > 0) {
+      btn.disabled = false;
+      btn.textContent = `重置 → 制程 ${processName(state.process + gain)}`;
+      btn.classList.add('is-ready');
+      note.textContent = `本轮已攒 ${format(state.earned)}，够升 ${gain} 级。重置后 ${processName(state.process + gain)}：永久 +${Math.round((processMultiplier(state.process + gain) - 1) * 100)}%。`;
+    } else {
+      btn.disabled = true;
+      btn.textContent = `还差 ${format(Math.max(0, need - state.earned))}`;
+      btn.classList.remove('is-ready');
+      note.textContent = `攒够 ${format(need)} 累计算力可以重置，换来永久 +10% 产量。现在 ${format(state.earned)}。`;
+    }
+  }
+
+  /* ---------- 主循环 ---------- */
+
+  let last = performance.now();
+  let saveAt = 0;
+  let paintAt = 0;
+
+  function tick(now) {
+    // 正常情况下 dt 是 16ms 上下。标签页被浏览器降频时可能一次跳几百毫秒，
+    // 这里按 250ms 一段拆开积分，免得温度和产出在跳帧时算少。
+    // 真正的「关掉了」由下面的 visibilitychange 处理，不靠这个上限。
+    let rest = Math.min(now - last, 2000);
+    last = now;
+
+    while (rest > 0) {
+      const dt = Math.min(rest, 250);
+      rest -= dt;
+      step(dt, now);
+    }
+
+    paintHead();
+    paintHeat();
+
+    if (now - paintAt > 90) {
+      paintAt = now;
+      paintTiers();
+      paintCooler();
+      paintReset();
+    }
+
+    if (now - saveAt > 5000) {
+      saveAt = now;
+      save();
+    }
+
+    requestAnimationFrame(tick);
+  }
+
+  /** 推进 dt 毫秒：温度、宕机、产出 */
+  function step(dt, now) {
+    const down = downUntil > now;
+
+    // 温度
+    if (holding && !down) {
+      heat += (HEAT_RATE * dt) / 1000;
+      const cap = heatCap(state.coolers);
+      if (heat >= cap) {
+        heat = cap;
+        downUntil = now + SHUTDOWN_MS;
+      }
+    } else {
+      heat = Math.max(0, heat - (coolRate(state.coolers) * dt) / 1000);
+    }
+
+    // 产出
+    const mult = totalRate({ owned: state.owned, process: state.process, holding: holding && !down, shutDown: down });
+    if (mult > 0) {
+      const gain = (mult * dt) / 1000;
+      state.money += gain;
+      state.earned += gain;
+      state.lifetime += gain;
+      if (mult > state.best) state.best = mult;
+    }
+  }
+
+  /* ---------- 存档 ---------- */
+
+  function save() {
+    state.savings = baseRate(state.owned) * processMultiplier(state.process);
+    state.savedAt = Date.now();
+    saveState(state);
+  }
+
+  /* ---------- 交互：超频 ---------- */
+
+  function press() {
+    if (holding) return;
+    if (isDown()) return;
+    holding = true;
+    pressAt = performance.now();
+    $('#holdBtn').classList.add('is-holding');
+    $('#holdLabel').textContent = '超频中';
+  }
+
+  function release() {
+    if (!holding) return;
+    holding = false;
+    $('#holdBtn').classList.remove('is-holding');
+    $('#holdLabel').textContent = '按住';
+
+    // 200ms 以内的按压算「点一下」：早期没产出时靠它启动
+    if (performance.now() - pressAt < 200) {
+      const gain = Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * 0.15);
+      state.money += gain;
+      state.earned += gain;
+      state.lifetime += gain;
+      heat = Math.min(heatCap(state.coolers), heat + 1);
+      popNumber(gain);
+    }
+  }
+
+  const btn = $('#holdBtn');
+  let pressed = false;
+
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    pressed = true;
+    // 指针被拖出圆钮时也要能收到 up，否则会一直卡在超频状态
+    try { btn.setPointerCapture(e.pointerId); } catch { /* 老浏览器没这个 API，忽略 */ }
+    press();
+  });
+  btn.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    pressed = false;
+    release();
+  });
+  btn.addEventListener('pointercancel', () => {
+    pressed = false;
+    release();
+  });
+
+  btn.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      if (!e.repeat) press();
+    }
+  });
+  btn.addEventListener('keyup', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      release();
+    }
+  });
+  btn.addEventListener('blur', () => {
+    pressed = false;
+    release();
+  });
+
+  // 手指/鼠标在按钮外面松开时，也要解除超频。
+  // （按钮上的 pointerup 通常先触发，这里只是兜底，重复调用 release 无害。）
+  window.addEventListener('pointerup', () => {
+    pressed = false;
+    release();
+  });
+
+  /** 点一下就飘一个 +N，给反馈但不要拦住操作 */
+  function popNumber(gain) {
+    const el = document.createElement('span');
+    el.className = 'cy-pop';
+    el.textContent = `+${format(gain)}`;
+    btn.appendChild(el);
+    setTimeout(() => el.remove(), 900);
+  }
+
+  /* ---------- 交互：购买 ---------- */
+
+  $('#tiers').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-buy]');
+    if (!b || b.disabled) return;
+    const id = Number(b.dataset.buy);
+    const tier = TIERS.find((t) => t.id === id);
+    const n = state.owned[id] || 0;
+    const want = bulkMode === 'max' ? Math.max(1, affordableCount(tier, n, state.money, 200).count) : Number(bulkMode);
+    const cost = bulkCost(tier, n, want);
+    if (state.money < cost) return;
+    state.money -= cost;
+    state.owned[id] = n + want;
+    paintTiers();
+    paintCooler();
+    paintReset();
+    save();
+  });
+
+  $('#bulk').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bulk]');
+    if (!b) return;
+    bulkMode = b.dataset.bulk;
+    for (const el of $('#bulk').querySelectorAll('button')) {
+      el.setAttribute('aria-pressed', String(el === b));
+    }
+    paintTiers();
+  });
+
+  $('#coolerBtn').addEventListener('click', () => {
+    const cost = coolerCost(state.coolers);
+    if (state.money < cost) return;
+    state.money -= cost;
+    state.coolers += 1;
+    paintCooler();
+    paintReset();
+    save();
+  });
+
+  /* ---------- 交互：重置 ---------- */
+
+  $('#resetBtn').addEventListener('click', () => {
+    const gain = processGain(state.earned, state.process);
+    if (gain <= 0) return;
+    const ok = confirm(
+      `重置本轮进度，制程从「${processName(state.process)}」升到「${processName(state.process + gain)}」，永久 +${Math.round((processMultiplier(state.process + gain) - 1) * 100)}% 产量。\n\n八层建筑和散热器都会归零，确定吗？`,
+    );
+    if (!ok) return;
+    state.process += gain;
+    for (const tier of TIERS) state.owned[tier.id] = 0;
+    state.owned[1] = 1;
+    state.coolers = 0;
+    state.money = 0;
+    state.earned = 0;
+    state.best = 0;
+    heat = 0;
+    downUntil = 0;
+    paintTiers();
+    paintCooler();
+    paintReset();
+    save();
+  });
+
+  /* ---------- 交互：导入导出 ---------- */
+
+  $('#exportBtn').addEventListener('click', () => {
+    const data = toPortable(state);
+    const blob = new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileNameFor();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $('#importBtn').addEventListener('click', () => $('#fileInput').click());
+
+  $('#fileInput').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      alert('文件太大了，不像是这个游戏的存档。');
+      return;
+    }
+    const text = await file.text();
+    const res = parsePortable(text);
+    if (!res.ok) {
+      alert(res.error);
+      return;
+    }
+    const S = res.summary;
+    const ok = confirm(
+      `导入这份存档会覆盖当前进度：\n\n制程 ${processName(S.process)} · 建筑共 ${S.total} 台 · 累计 ${format(S.lifetime)} 算力\n\n确定吗？`,
+    );
+    if (!ok) return;
+    state = res.state;
+    heat = 0;
+    downUntil = 0;
+    paintTiers();
+    paintCooler();
+    paintReset();
+    save();
+  });
+
+  /* ---------- 收尾 ---------- */
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      release();
+      save();
+    }
+  });
+  window.addEventListener('pagehide', save);
+
+  buildTiers();
+  paintTiers();
+  paintCooler();
+  paintReset();
+  paintHead();
+  paintHeat();
+  requestAnimationFrame(tick);
+
+  // 调试口子：控制台里可以直接看和改状态，自动化测试也用它。
+  // 只读不写不会影响游戏本身。
+  window.__carry = {
+    get state() { return state; },
+    get heat() { return heat; },
+    setHeat(v) { heat = Math.max(0, Number(v) || 0); },
+    flush() { save(); },
+    resync() { paintTiers(); paintCooler(); paintReset(); paintHead(); paintHeat(); },
+  };
+</script>
+
+<style is:global>
+  /* 必须全局：世代列表是脚本动态建的，Astro 的 scoped 样式盖不到。
+     类名统一 cy- 前缀。 */
+  .cy-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+    --cy-soft: color-mix(in srgb, var(--ink) 6%, transparent);
+    --cy-line: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+
+  /* ============ 顶部读数 ============ */
+  .cy-head {
+    display: flex;
+    align-items: flex-end;
+    gap: 22px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cy-readout {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .cy-readout-main {
+    flex: 1 1 auto;
+  }
+  .cy-label {
+    font-size: 11.5px;
+    letter-spacing: .14em;
+    color: var(--ink-3);
+  }
+  .cy-readout strong {
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+  .cy-money {
+    font-size: clamp(28px, 5vw, 40px) !important;
+    letter-spacing: .01em;
+  }
+  .cy-boost {
+    align-self: flex-start;
+    margin-top: 2px;
+    padding: 1px 6px;
+    font-size: 11px;
+    font-style: normal;
+    border-radius: var(--radius-pill);
+    background: var(--grad);
+    color: #fff;
+  }
+  .cy-mult {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .cy-head-actions {
+    display: flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .cy-ghost-btn {
+    padding: 7px 13px;
+    font-size: 12.5px;
+    font-family: inherit;
+    color: var(--ink-2);
+    background: transparent;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color .18s, color .18s;
+  }
+  .cy-ghost-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .cy-offline {
+    padding: 9px 14px;
+    font-size: 13px;
+    border-radius: var(--radius-sm);
+    background: var(--accent-soft);
+    color: var(--ink-2);
+  }
+  .cy-offline b {
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ============ 两栏 ============ */
+  .cy-main {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  /* ============ 超频台 ============ */
+  .cy-desk {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    /* 八层列表比左边这一栏高得多。让超频台跟着滚，
+       翻到下面几层买东西的时候手还按得到按钮。 */
+    position: sticky;
+    top: 84px;
+  }
+
+  .cy-maestro {
+    position: relative;
+    display: grid;
+    place-items: center;
+    /* 用 max-width 而不是 max-height 收口：宽高都取同一个值才是正圆。
+       之前写的是 width:100% + max-height:210px，容器比 210 宽时
+       宽还是 100%（266px）、高被砍到 210px，border-radius:50% 就画成了竖椭圆。 */
+    width: min(100%, 210px);
+    margin: 0 auto;
+    aspect-ratio: 1;
+    padding: 0;
+    font-family: inherit;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cy-maestro-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--line-2);
+    background:
+      radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 66%),
+      color-mix(in srgb, var(--paper) 60%, transparent);
+    transition: transform .22s var(--ease-out), border-color .22s;
+  }
+  .cy-maestro-core {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    pointer-events: none;
+  }
+  .cy-maestro-core b {
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: .1em;
+  }
+  .cy-maestro-core em {
+    font-size: 11.5px;
+    font-style: normal;
+    letter-spacing: .12em;
+    color: var(--ink-3);
+  }
+  .cy-maestro:hover .cy-maestro-ring {
+    border-color: var(--accent);
+  }
+  .cy-maestro:active .cy-maestro-ring,
+  .cy-maestro.is-holding .cy-maestro-ring {
+    border-color: var(--accent);
+    transform: scale(.965);
+    box-shadow: 0 0 0 6px var(--accent-soft);
+  }
+  .cy-maestro:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+  .cy-pop {
+    position: absolute;
+    top: 22%;
+    left: 50%;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    pointer-events: none;
+    animation: cy-float .9s var(--ease-out) forwards;
+  }
+  @keyframes cy-float {
+    from { opacity: 1; transform: translate(-50%, 0); }
+    to { opacity: 0; transform: translate(-50%, -34px); }
+  }
+
+  /* 温度 */
+  .cy-thermal {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .cy-thermal-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .cy-thermal-head b {
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-thermal-bar {
+    position: relative;
+    height: 9px;
+    border-radius: var(--radius-pill);
+    background: var(--cy-soft);
+    overflow: hidden;
+  }
+  .cy-thermal-bar i {
+    display: block;
+    height: 100%;
+    width: 0;
+    border-radius: inherit;
+    background: var(--accent);
+    transition: width .1s linear, background-color .3s;
+  }
+  .cy-thermal-bar i.is-warm {
+    background: var(--warn);
+  }
+  .cy-thermal-bar i.is-hot {
+    background: var(--err);
+  }
+  .cy-thermal-bar i.is-down {
+    background: var(--err);
+    animation: cy-blink .7s steps(2, end) infinite;
+  }
+  @keyframes cy-blink {
+    50% { opacity: .3; }
+  }
+  .cy-thermal-limit {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    width: 1px;
+    background: color-mix(in srgb, var(--err) 55%, transparent);
+  }
+  .cy-thermal-note {
+    min-height: 2.8em;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--ink-3);
+  }
+
+  /* 散热器 */
+  .cy-cooler {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .cy-cooler-l {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+  .cy-cooler-l b {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .cy-cooler-l span {
+    font-size: 12px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-cooler-l em {
+    font-size: 11.5px;
+    font-style: normal;
+    color: var(--ink-3);
+  }
+
+  /* ============ 购买按钮 ============ */
+  .cy-buy {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-width: 78px;
+    padding: 7px 10px;
+    font-family: inherit;
+    color: #fff;
+    background: var(--grad);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: filter .16s, transform .16s;
+  }
+  .cy-buy:hover {
+    filter: brightness(1.06);
+  }
+  .cy-buy:active {
+    transform: translateY(1px);
+  }
+  .cy-buy-n {
+    font-size: 10.5px;
+    letter-spacing: .08em;
+    opacity: .85;
+  }
+  .cy-buy-cost {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-buy.is-locked {
+    background: var(--cy-soft);
+    color: var(--ink-4);
+    cursor: not-allowed;
+    filter: none;
+  }
+  .cy-buy:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+
+  /* ============ 世代列表 ============ */
+  .cy-list-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+  .cy-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .cy-list-head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    color: var(--ink-3);
+  }
+  .cy-bulk {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--cy-soft);
+  }
+  .cy-bulk button {
+    padding: 3px 11px;
+    font-family: inherit;
+    font-size: 11.5px;
+    color: var(--ink-3);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: background-color .16s, color .16s;
+  }
+  .cy-bulk button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+
+  .cy-list {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .cy-tier {
+    display: grid;
+    grid-template-columns: 26px minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+    transition: border-color .18s, background-color .18s;
+  }
+  .cy-tier.is-owned {
+    border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  .cy-tier-no {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-4);
+  }
+  .cy-tier-body {
+    min-width: 0;
+  }
+  .cy-tier-name {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .cy-tier-name em {
+    font-size: 9.5px;
+    font-style: normal;
+    letter-spacing: .16em;
+    color: var(--ink-4);
+  }
+  .cy-tier-blurb {
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--ink-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cy-tier-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+    min-width: 74px;
+  }
+  .cy-tier-owned {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-tier-rate {
+    font-size: 11.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-tier-next {
+    font-size: 10.5px;
+    color: var(--ink-4);
+  }
+
+  /* ============ 重置 ============ */
+  .cy-reset {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  .cy-reset-l b {
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .cy-reset-l p {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .cy-reset-btn {
+    flex: 0 0 auto;
+    padding: 9px 18px;
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink-3);
+    background: transparent;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    cursor: not-allowed;
+  }
+  .cy-reset-btn.is-ready {
+    color: #fff;
+    background: var(--grad);
+    border-color: transparent;
+    cursor: pointer;
+    box-shadow: var(--shadow-glow);
+  }
+
+  /* ============ 窄屏 ============ */
+  @media (max-width: 860px) {
+    .cy-main {
+      grid-template-columns: 1fr;
+    }
+    .cy-maestro {
+      width: min(100%, 168px);
+    }
+    .cy-head {
+      gap: 14px;
+    }
+    .cy-head-actions {
+      width: 100%;
+      margin-left: 0;
+    }
+    .cy-tier {
+      grid-template-columns: 22px minmax(0, 1fr) auto;
+      gap: 9px;
+      padding: 9px 10px;
+    }
+    .cy-tier-blurb {
+      display: none;
+    }
+    .cy-tier-stat {
+      min-width: 62px;
+    }
+    .cy-tier-next {
+      display: none;
+    }
+    .cy-tier > .cy-buy {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      gap: 8px;
+      min-width: 0;
+      padding: 8px;
+    }
+    .cy-reset {
+      flex-direction: column;
+      align-items: stretch;
+    }
+  }
+</style>

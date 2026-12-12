@@ -32,6 +32,18 @@ export const GAMES = [
     rules: '/games/gate-workshop/rules/',
     ready: true,
   },
+  {
+    slug: 'carry',
+    title: '进位',
+    en: 'CARRY',
+    desc: '从一只继电器堆到数据中心。按住超频让算力翻五倍，但芯片会热。八层世代，没有关卡，也没有结束。',
+    icon: 'grid',
+    tags: ['放置', '养成'],
+    mode: '单机',
+    pace: '随时来一下',
+    rules: '/games/carry/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);
