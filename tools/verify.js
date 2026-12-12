@@ -858,7 +858,7 @@ async function main() {
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
   check('默认是深色', results.darkDefault.theme === 'dark', JSON.stringify(results.darkDefault));
-  check('默认深色 theme-color 同步', results.darkDefault.themeColor === '#0c1016', String(results.darkDefault.themeColor));
+  check('默认深色 theme-color 同步', results.darkDefault.themeColor === '#070a11', String(results.darkDefault.themeColor));
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
   await sleep(400);
@@ -871,7 +871,7 @@ async function main() {
   }))()`);
   check('能切到浅色', results.light.theme === 'light' && results.light.stored === 'light', JSON.stringify(results.light));
   check('浅色换回普通图标', results.light.favicon === '/favicon.svg', String(results.light.favicon));
-  check('浅色 theme-color 同步', results.light.themeColor === '#f2f5f9', String(results.light.themeColor));
+  check('浅色 theme-color 同步', results.light.themeColor === '#f7f8fc', String(results.light.themeColor));
   await shot('home-light-1440', { full: true });
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
@@ -886,7 +886,7 @@ async function main() {
   }))()`);
   check('切回深色', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
   check('深色换深色图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
-  check('深色 theme-color 同步', results.dark.themeColor === '#0c1016', String(results.dark.themeColor));
+  check('深色 theme-color 同步', results.dark.themeColor === '#070a11', String(results.dark.themeColor));
   await shot('home-dark-1440', { full: true });
 
   /* ---------- 移动端 ---------- */

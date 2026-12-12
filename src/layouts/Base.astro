@@ -29,7 +29,8 @@ const current = path || Astro.url.pathname;
     <meta name="twitter:title" content={pageTitle} />
     <meta name="twitter:description" content={desc} />
     <meta name="twitter:image" content={new URL('/icon-512.png', SITE.url).href} />
-    <meta name="theme-color" content="#0c1016" />
+    <meta name="theme-color" content="#070a11" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
     <meta name="color-scheme" content="light dark" />
     <meta name="format-detection" content="telephone=no" />
 

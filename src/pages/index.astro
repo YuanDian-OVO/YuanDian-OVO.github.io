@@ -138,8 +138,6 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
           </div>
         </a>
       ))}
-    </div>
-  </section>
 
   <section class="section">
     <div class="wrap">
@@ -172,31 +170,62 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
 </Base>
 
 <style>
+  /* ---- 三条原则：三张独立玻璃卡，不再用 1px 拼缝 ---- */
   .principles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--line);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
+    gap: 18px;
   }
   .principle {
-    background: var(--paper);
-    padding: 30px 26px 32px;
+    position: relative;
+    padding: 28px 26px 30px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    transition: transform .35s var(--ease-out), box-shadow .35s var(--ease),
+                border-color .3s var(--ease);
   }
+  /* 顶部一道渐变色条，悬停时展开 */
+  .principle::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: var(--grad-line);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform .45s var(--ease-out);
+  }
+  .principle:hover {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+    box-shadow: var(--shadow-lg), 0 20px 44px -26px rgba(79,123,255,.55);
+  }
+  .principle:hover::before { transform: scaleX(1); }
   .principle-no {
-    font-family: var(--font-display);
-    font-size: 13px;
-    letter-spacing: .2em;
-    color: var(--accent);
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0;
+    color: #fff;
+    background: var(--grad);
+    box-shadow: 0 8px 18px -10px rgba(79,123,255,.9);
   }
   .principle h3 {
     font-family: var(--font-display);
     font-size: 18px;
-    font-weight: 700;
-    letter-spacing: .03em;
-    margin-top: 14px;
+    font-weight: 750;
+    letter-spacing: -.015em;
+    margin-top: 16px;
   }
   .principle p {
     margin-top: 10px;
@@ -208,35 +237,40 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     .principles { grid-template-columns: minmax(0, 1fr); }
   }
 
-  /* ---- 游戏卡 ---- */
+  /* ---- 游戏卡：玻璃壳 + 左侧艺术区 ---- */
   .play-card {
     display: grid;
     grid-template-columns: 300px minmax(0, 1fr);
     gap: 0;
+    margin-top: 18px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
     overflow: hidden;
     color: var(--accent);
     transition:
-      transform 0.35s var(--ease),
-      box-shadow 0.35s var(--ease),
+      transform 0.4s var(--ease-out),
+      box-shadow 0.4s var(--ease),
       border-color 0.35s var(--ease);
   }
-  /* 不浮起来，只把边线加深——浮起来太像模板 */
   .play-card:hover {
-    border-color: var(--line-2);
-    background: color-mix(in srgb, var(--paper) 92%, var(--ink));
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+    box-shadow: var(--shadow-lg), 0 24px 50px -26px rgba(79,123,255,.55);
   }
   .play-art {
     position: relative;
-    background: var(--paper-2);
+    background: var(--grad-soft);
     border-right: 1px solid var(--line);
+    overflow: hidden;
   }
   .play-art svg { display: block; width: 100%; height: 100%; }
 
   .play-body {
-    padding: 24px 26px;
+    padding: 26px 28px;
     display: flex;
     flex-direction: column;
     color: var(--ink);
@@ -250,18 +284,18 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
   .play-tag {
     font-family: var(--font-mono);
     font-size: 10.5px;
-    letter-spacing: 0.12em;
+    letter-spacing: 0.08em;
     color: var(--ink-3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    padding: 3px 10px;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 4px 11px;
     white-space: nowrap;
   }
   .play-title {
     font-family: var(--font-display);
     font-size: 22px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    font-weight: 750;
+    letter-spacing: -.02em;
     margin-top: 16px;
     display: flex;
     align-items: baseline;
@@ -272,7 +306,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     font-family: var(--font-mono);
     font-size: 10.5px;
     font-weight: 400;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.14em;
     color: var(--ink-4);
   }
   .play-desc {
@@ -287,11 +321,12 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     color: var(--accent);
+    transition: gap .25s var(--ease);
   }
-  .play-card:hover .play-go { color: var(--accent-2); }
+  .play-card:hover .play-go { gap: 10px; }
 
   @media (max-width: 760px) {
     .play-card { grid-template-columns: minmax(0, 1fr); }

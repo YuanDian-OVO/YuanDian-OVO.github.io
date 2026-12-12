@@ -136,9 +136,9 @@ const tool = getTool('audio');
     justify-content: center;
     gap: 10px;
     padding: 52px 24px;
-    border: 1.5px dashed var(--line-2);
+    border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent);
     border-radius: var(--radius);
-    background: var(--paper-2);
+    background: var(--glass-2);
     text-align: center;
     transition:
       border-color 0.2s var(--ease),
@@ -146,15 +146,15 @@ const tool = getTool('audio');
   }
   .dropzone.over {
     border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 6%, var(--paper-2));
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
   }
   .drop-icon {
     display: grid;
     place-items: center;
     width: 46px;
     height: 46px;
-    border-radius: 12px;
-    background: var(--accent-soft);
+    border-radius: var(--radius-sm);
+    background: var(--grad-soft);
     color: var(--accent);
   }
   .drop-title {
@@ -185,15 +185,17 @@ const tool = getTool('audio');
     padding: 12px 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--paper);
+    background: var(--glass-2);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
   .au-file-icon {
     display: grid;
     place-items: center;
     width: 34px;
     height: 34px;
-    border-radius: 8px;
-    background: var(--paper-2);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
     color: var(--ink-3);
     flex-shrink: 0;
   }
@@ -222,7 +224,7 @@ const tool = getTool('audio');
     height: 120px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--paper-2);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
     overflow: hidden;
   }
   .au-wave {
@@ -258,9 +260,9 @@ const tool = getTool('audio');
     gap: 3px;
     padding: 11px 14px;
     height: 100%;
-    border: 1px solid var(--line-2);
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--paper);
+    background: var(--glass-2);
     transition:
       border-color 0.2s var(--ease),
       background-color 0.2s var(--ease);
@@ -280,9 +282,9 @@ const tool = getTool('audio');
     color: var(--ink-2);
   }
   .au-fmt input:checked + .au-fmt-body {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 5%, var(--paper));
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent) inset;
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
   }
   .au-fmt input:checked + .au-fmt-body b {
     color: var(--accent);
@@ -316,9 +318,9 @@ const tool = getTool('audio');
     gap: 0;
     flex: 1;
     min-width: 0;
-    border: 1px solid var(--line-2);
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--paper);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
     overflow: hidden;
   }
   .au-name .tt-input {

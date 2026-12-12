@@ -13,8 +13,12 @@
     const dark = root.dataset.theme === 'dark';
     if (lightIcon) lightIcon.hidden = dark;
     if (darkIcon) darkIcon.hidden = !dark;
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', dark ? '#0c1016' : '#f2f5f9');
+    // theme-color 有两条（深/浅各一条，靠 media 区分），这里按用户选的
+    // 主题统一刷一遍：用户手切过的主题比系统偏好优先，地址栏颜色得跟上。
+    const metaColor = dark ? '#070a11' : '#f7f8fc';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+      m.setAttribute('content', metaColor);
+    });
     // 图标跟着主题走，否则深色标签栏里那枚深蓝图标会糊成一块
     const fav = document.querySelector('[data-yd-favicon]');
     if (fav) {

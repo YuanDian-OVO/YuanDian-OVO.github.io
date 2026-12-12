@@ -46,7 +46,8 @@ const tool = getTool('uuid');
 
 <style>
   .uuid-list { display: grid; padding: 6px 0; }
-  .uuid-row {
+  /* 结果行是 JS 注入的，没有 data-astro-cid-*，必须走 :global */
+  :global(.uuid-row) {
     font-family: var(--font-mono);
     font-size: 13px;
     padding: 10px 20px;
@@ -55,8 +56,8 @@ const tool = getTool('uuid');
     transition: background-color .16s var(--ease), color .16s var(--ease);
     word-break: break-all;
   }
-  .uuid-row:last-child { border-bottom: 0; }
-  .uuid-row:hover { background: var(--paper-2); color: var(--accent); }
+  :global(.uuid-row):last-child { border-bottom: 0; }
+  :global(.uuid-row):hover { background: var(--accent-soft); color: var(--accent); }
 </style>
 
 <script>

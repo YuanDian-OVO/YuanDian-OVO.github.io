@@ -96,8 +96,14 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
 </Base>
 
 <style>
+  /* 还没做的工具：压暗、去掉玻璃高光，鼠标放上去也不动 */
   .tool-card.is-soon {
     color: var(--ink-3);
+    background: var(--glass-2);
+    box-shadow: none;
+  }
+  .tool-card.is-soon::before {
+    opacity: .3;
   }
   .tool-card.is-soon .tool-title,
   .tool-card.is-soon .tool-desc {
@@ -105,7 +111,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
   }
   .tool-card.is-soon .tool-glyph {
     color: var(--ink-4);
-    border-style: dashed;
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .tool-card.is-soon:hover {
     transform: none;
@@ -114,7 +120,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
     cursor: default;
   }
   .tool-card.is-soon:hover::after {
-    opacity: 0;
+    transform: scaleX(0);
   }
 </style>
 

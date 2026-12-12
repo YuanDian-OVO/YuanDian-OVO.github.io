@@ -75,7 +75,7 @@ const tool = getTool('color');
     padding: 0;
   }
   .color-input::-webkit-color-swatch-wrapper { padding: 0; }
-  .color-input::-webkit-color-swatch { border: 0; border-radius: 3px; }
+  .color-input::-webkit-color-swatch { border: 0; border-radius: var(--radius-sm); }
 
   .color-fields {
     display: grid;
@@ -90,26 +90,40 @@ const tool = getTool('color');
     gap: 8px;
     border: 1px solid var(--line);
   }
+  /* 色块之间留出缝、自己带圆角，比贴边拼成一条更好点 */
   .palette {
+    /* 父级是 flex 列，不写 flex:none 会被压扁成一条 */
+    flex: none;
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 1px;
-    background: var(--line);
+    gap: 10px;
+    padding: 16px 18px 18px;
   }
-  .swatch {
-    aspect-ratio: 1 / 1.1;
+  /* 色块是 JS 注入的，没有 data-astro-cid-*，必须走 :global */
+  :global(.swatch) {
+    aspect-ratio: 1 / 1.15;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     align-items: center;
-    padding-bottom: 10px;
+    gap: 3px;
+    padding: 0 4px 10px;
+    border-radius: var(--radius-sm);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 12%, transparent);
     font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: .06em;
+    font-size: 9.5px;
+    letter-spacing: .02em;
+    line-height: 1.3;
+    overflow: hidden;
+    text-align: center;
     cursor: pointer;
-    transition: filter .2s var(--ease);
+    transition: filter .2s var(--ease), transform .25s var(--ease-out);
   }
-  .swatch:hover { filter: brightness(1.06); }
+  :global(.swatch) span { white-space: nowrap; }
+  :global(.swatch):hover {
+    filter: brightness(1.06);
+    transform: translateY(-2px);
+  }
   @media (max-width: 720px) {
     .palette { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }

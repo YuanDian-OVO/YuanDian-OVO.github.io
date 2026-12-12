@@ -98,17 +98,22 @@ const total = OI_SECTIONS.length;
     padding: 24px 24px 20px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--paper);
-    transition: transform .3s var(--ease), box-shadow .3s var(--ease),
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+    transition: transform .35s var(--ease-out), box-shadow .35s var(--ease),
                 border-color .3s var(--ease);
   }
   .oi-card:hover {
-    border-color: var(--line-2);
-    background: color-mix(in srgb, var(--paper) 92%, var(--ink));
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+    box-shadow: var(--shadow-lg), 0 20px 44px -26px rgba(79,123,255,.55);
   }
   .oi-card.is-soon {
     border-style: dashed;
-    background: var(--paper-2);
+    background: var(--glass-2);
+    box-shadow: none;
   }
   .oi-card.is-soon:hover {
     transform: none;
@@ -127,14 +132,14 @@ const total = OI_SECTIONS.length;
     gap: 10px;
     font-family: var(--font-display);
     font-size: 19px;
-    font-weight: 700;
-    letter-spacing: .02em;
+    font-weight: 750;
+    letter-spacing: -.015em;
   }
   .oi-title .en {
     font-family: var(--font-mono);
     font-size: 9.5px;
     font-weight: 400;
-    letter-spacing: .16em;
+    letter-spacing: .14em;
     color: var(--ink-4);
   }
   .oi-desc {
@@ -154,8 +159,8 @@ const total = OI_SECTIONS.length;
   .oi-card.is-soon .oi-title,
   .oi-card.is-soon .oi-desc { color: var(--ink-3); }
   .oi-card.is-soon .tool-glyph {
-    background: transparent;
-    border-color: var(--line-2);
+    background: color-mix(in srgb, var(--ink) 5%, transparent);
+    border-color: transparent;
     color: var(--ink-3);
   }
   .oi-card.is-soon .tool-go { color: var(--ink-4); }

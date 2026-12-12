@@ -111,16 +111,19 @@ const howto = `
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px;
+    padding: 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--paper-2);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
     /* 结构线统一用 ink 的透明度：浅色是深墨线，深色自动变成浅线，
        两套主题都不用单独调，也不会出现「深色下看不见框」的问题。 */
     --gw-line: color-mix(in srgb, var(--ink) 42%, transparent);
     --gw-line-soft: color-mix(in srgb, var(--ink) 22%, transparent);
-    --gw-panel: color-mix(in srgb, var(--paper-2) 42%, var(--paper));
-    --gw-fill: color-mix(in srgb, var(--ink) 5%, var(--paper));
+    --gw-panel: color-mix(in srgb, var(--paper) 72%, transparent);
+    --gw-fill: color-mix(in srgb, var(--ink) 5%, transparent);
   }
   .gw-stage:fullscreen {
     width: 100vw;
@@ -162,14 +165,15 @@ const howto = `
     place-items: center;
     min-width: 34px;
     height: 26px;
-    padding: 0 7px;
-    border-radius: 6px;
-    background: var(--accent-soft);
-    color: var(--accent);
+    padding: 0 8px;
+    border-radius: var(--radius-pill);
+    background: var(--grad);
+    color: #fff;
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.04em;
+    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--accent) 90%, transparent);
   }
   .gw-title-wrap {
     min-width: 0;
@@ -203,10 +207,12 @@ const howto = `
     display: flex;
     align-items: center;
     gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--gw-line);
-    border-radius: 8px;
-    background: var(--paper);
+    padding: 3px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--glass-2);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
   .gw-nav-num {
     min-width: 46px;
@@ -222,7 +228,7 @@ const howto = `
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-pill);
     background: transparent;
     color: var(--ink-2);
     font-size: 17px;
@@ -231,7 +237,7 @@ const howto = `
     transition: background 0.15s var(--ease), color 0.15s var(--ease);
   }
   .gw-icon:hover:not(:disabled) {
-    background: var(--paper-3);
+    background: var(--accent-soft);
     color: var(--accent);
   }
   .gw-icon:disabled {
@@ -243,29 +249,32 @@ const howto = `
     align-items: center;
     gap: 5px;
     height: 30px;
-    padding: 0 11px;
-    border: 1px solid var(--gw-line);
-    border-radius: var(--radius-sm);
-    background: var(--gw-panel);
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--glass-2);
     color: var(--ink-2);
     font-size: 12.5px;
     font-family: inherit;
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
+    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease),
+      transform 0.2s var(--ease-out);
   }
   .gw-btn:hover {
-    border-color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
     color: var(--accent);
+    background: var(--accent-soft);
+    transform: translateY(-1px);
   }
   .gw-btn-rm,
   .gw-btn-rm:hover {
-    border-color: color-mix(in srgb, var(--err) 45%, var(--gw-line));
+    border-color: color-mix(in srgb, var(--err) 45%, var(--line));
     color: var(--err);
   }
   .gw-btn-rm:hover {
     border-color: var(--err);
-    background: color-mix(in srgb, var(--err) 7%, var(--paper));
+    background: color-mix(in srgb, var(--err) 8%, transparent);
   }
 
   /* ============ 主体四列 ============ */
@@ -367,9 +376,16 @@ const howto = `
     min-height: 0;
     display: grid;
     place-items: center;
-    border: 1px solid var(--gw-line);
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: var(--paper);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    /* 一层很淡的点阵，让空棋盘不至于像一块死黑的洞 */
+    background-image: radial-gradient(
+      color-mix(in srgb, var(--ink) 14%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 18px 18px;
+    background-position: 9px 9px;
     overflow: hidden;
   }
   /* 网格按内容收缩，不参与 board 的尺寸计算 */
@@ -539,7 +555,8 @@ const howto = `
     color: var(--err);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 14%, transparent);
   }
-  .gw-gate-sub {
+  /* 小字副标题是 JS 注入的，没有 data-astro-cid-*，必须走 :global */
+  :global(.gw-gate-sub) {
     display: block;
     margin-top: 1px;
     font-family: var(--font-body);
@@ -696,7 +713,7 @@ const howto = `
     justify-self: start;
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
-    border-radius: 3px;
+    border-radius: 4px;
     background: color-mix(in srgb, var(--ink) 6%, transparent);
     cursor: pointer;
     transition: transform 0.12s var(--ease), background 0.12s var(--ease);
@@ -765,9 +782,9 @@ const howto = `
     min-width: 62px;
     height: 40px;
     padding: 0 10px;
-    border: 1.5px solid var(--gw-line);
-    border-radius: 8px;
-    background: var(--paper);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
     color: var(--ink-2);
     font-family: var(--font-mono);
     font-size: 11.5px;
@@ -840,11 +857,12 @@ const howto = `
     bottom: 24px;
     left: 50%;
     z-index: 60;
-    padding: 9px 16px;
-    border-radius: 8px;
+    padding: 10px 18px;
+    border-radius: var(--radius-pill);
     background: var(--ink);
     color: var(--paper);
     font-size: 13px;
+    box-shadow: var(--shadow-lg);
     opacity: 0;
     transform: translate(-50%, 10px);
     pointer-events: none;

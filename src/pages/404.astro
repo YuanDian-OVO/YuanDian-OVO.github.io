@@ -4,21 +4,64 @@ import Icon from '../components/Icon.astro';
 ---
 
 <Base title="404" description="页面不存在。" path="/404.html">
-  <section class="section" style="padding-block: clamp(80px, 12vw, 160px);">
-    <div class="wrap">
+  <section class="nf">
+    <div class="wrap nf-inner">
       <p class="eyebrow">ERROR 404</p>
-      <h1
-        style="font-family: var(--font-display); font-size: clamp(48px, 10vw, 120px); font-weight: 700; line-height: 1; letter-spacing: -.02em;"
-      >
-        找不到。
-      </h1>
-      <p style="margin-top: 22px; max-width: 44ch; font-size: 15px; line-height: 1.85; color: var(--ink-2);">
+      <h1 class="nf-code">404</h1>
+      <p class="nf-title">找不到。</p>
+      <p class="nf-desc">
         这个地址对应的页面不存在，可能是我改结构的时候把它挪走了，也可能是链接本来就写错了。
       </p>
-      <div class="hero-actions" style="margin-top: 34px;">
+      <div class="hero-actions nf-actions">
         <a class="btn" href="/"><Icon name="arrowRight" size={15} /> 回首页</a>
         <a class="btn ghost" href="/tools/">看工具</a>
       </div>
     </div>
   </section>
 </Base>
+
+<style>
+  .nf {
+    padding-block: clamp(72px, 11vw, 150px);
+    position: relative;
+  }
+  .nf-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  /* 大号数字做成渐隐的底纹，比纯黑大字更有层次 */
+  .nf-code {
+    font-family: var(--font-display);
+    font-size: clamp(96px, 22vw, 220px);
+    font-weight: 800;
+    line-height: .92;
+    letter-spacing: -.055em;
+    margin-top: 22px;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: .9;
+    user-select: none;
+  }
+  .nf-title {
+    font-family: var(--font-display);
+    font-size: clamp(24px, 4vw, 34px);
+    font-weight: 800;
+    letter-spacing: -.03em;
+    margin-top: 6px;
+  }
+  .nf-desc {
+    margin-top: 16px;
+    max-width: 46ch;
+    font-size: 14.5px;
+    line-height: 1.9;
+    color: var(--ink-3);
+  }
+  .nf-actions {
+    margin-top: 32px;
+    justify-content: center;
+  }
+</style>
