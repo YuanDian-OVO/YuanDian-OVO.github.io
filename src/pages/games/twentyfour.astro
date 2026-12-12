@@ -21,14 +21,16 @@ const howto = `
     <li>连续答对会累积<strong>连胜</strong>，每连胜一题多拿 10 分，最多加 50。</li>
     <li>卡住了可以点<strong>提示</strong>看一种解法——但这题基础分减半，连胜清零。</li>
   </ol>
-  <p><strong>关于分数</strong>：普通模式全程只允许整数，中间出现 7÷2 会直接判不合法；困难模式和六张模式允许分数，很多「看起来无解」的牌其实要绕一下分数，比如 <code>8 ÷ (3 − 8 ÷ 3) = 24</code>。</p>
+  <p><strong>关于分数</strong>：普通和挑战模式全程只允许整数，中间出现 7÷2 会直接判不合法；地狱和六张模式允许分数，很多「看起来无解」的牌其实要绕一下分数，比如 <code>8 ÷ (3 − 8 ÷ 3) = 24</code>。</p>
+  <p><strong>关于平方和开方</strong>：挑战及以上模式可以用 <code>√</code> 和 <code>x²</code>，写在算式里就是 <code>√9</code>、<code>(1+2)²</code>。开方只认完全平方数，<code>√5</code> 会直接告诉你开不出来——理由和分数一样，不要近似值。</p>
   <p>判定用的是精确分数，不是浮点，所以 <code>3.0000000001</code> 这种误差不会误伤你。</p>
 `;
 
 const MODES = [
   { key: 'normal', name: '普通', note: '四张牌 · 只用整数' },
-  { key: 'hard', name: '困难', note: '四张牌 · 可用分数' },
-  { key: 'big', name: '六张', note: '六张牌 · 可用分数' },
+  { key: 'challenge', name: '挑战', note: '四张牌 · 可开方平方' },
+  { key: 'hell', name: '地狱', note: '四张牌 · 允许分数' },
+  { key: 'big', name: '六张', note: '六张牌 · 全开' },
   { key: 'timed', name: '限时', note: '四张牌 · 每题 60 秒' },
 ];
 ---
@@ -52,7 +54,7 @@ const MODES = [
         ))}
       </div>
       <p class="tf-menu-tip">
-        也可以直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> 选模式。
+        也可以直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd> 选模式。
       </p>
     </section>
 
@@ -137,6 +139,10 @@ const MODES = [
             <button class="tf-key tf-key-op" type="button" data-insert="(">(</button>
             <button class="tf-key tf-key-op" type="button" data-insert=")">)</button>
             <button class="tf-key tf-key-op" type="button" data-insert="+">+</button>
+
+            {/* 挑战及以上模式才有的两个键；普通模式把 hidden 打开，整行就不占位了 */}
+            <button class="tf-key tf-key-op tf-key-unary" type="button" data-insert="√" title="开方：只认完全平方数">√</button>
+            <button class="tf-key tf-key-op tf-key-unary" type="button" data-insert="²" title="平方">x²</button>
           </div>
 
           <div class="tf-actions">
@@ -178,7 +184,8 @@ const MODES = [
   }
   .tf-modes {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* 五张模式卡：宽屏一行放五个，窄一点自动折成两行 */
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
     gap: 10px;
   }
   .tf-mode {
@@ -567,6 +574,11 @@ const MODES = [
     font-weight: 600;
   }
 
+  /* 平方 / 开方：并排各占两格，撑满一整行；普通模式整行 hidden 掉 */
+  .tf-key-unary {
+    grid-column: span 2;
+  }
+
   .tf-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -790,10 +802,11 @@ const MODES = [
   const $ = (s) => document.querySelector(s);
 
   const MODES = {
-    normal: { key: 'normal', name: '普通', cards: 4, integerOnly: true, limit: 0 },
-    hard: { key: 'hard', name: '困难', cards: 4, integerOnly: false, limit: 0 },
-    big: { key: 'big', name: '六张', cards: 6, integerOnly: false, limit: 0 },
-    timed: { key: 'timed', name: '限时', cards: 4, integerOnly: false, limit: 60 },
+    normal: { key: 'normal', name: '普通', cards: 4, integerOnly: true, unary: false, limit: 0 },
+    challenge: { key: 'challenge', name: '挑战', cards: 4, integerOnly: true, unary: true, limit: 0 },
+    hell: { key: 'hell', name: '地狱', cards: 4, integerOnly: false, unary: true, limit: 0 },
+    big: { key: 'big', name: '六张', cards: 6, integerOnly: false, unary: true, limit: 0 },
+    timed: { key: 'timed', name: '限时', cards: 4, integerOnly: false, unary: true, limit: 60 },
   };
 
   const SUITS = [
@@ -987,9 +1000,20 @@ const MODES = [
 
   function paintModeBadge() {
     $('#modeName').textContent = state.mode.name;
+    // 普通模式没有平方和开方，把那一行整行收起，省下来的高度给键盘
+    document.querySelectorAll('.tf-key-unary').forEach((key) => {
+      key.hidden = !state.mode.unary;
+    });
   }
 
   // ---------- 出题 ----------
+  /** 每题开头那句引导语，按模式说清这一关允许什么 */
+  function hintFor(mode) {
+    const base = '每张牌各用一次，加减乘除和括号';
+    if (!mode.unary) return `${base}，中间不能出现分数。`;
+    return `${base}，还能用 √ 和 x²（√ 只开完全平方数）${mode.integerOnly ? '，但中间必须是整数' : ''}。`;
+  }
+
   function newRound() {
     const puzzle = makePuzzle(state.mode);
     if (!puzzle) {
@@ -1011,11 +1035,7 @@ const MODES = [
     paintCardsUse();
     paintStats();
     paintModeBadge();
-    setHint(
-      state.mode.integerOnly
-        ? '每张牌各用一次，只用 + − × ÷ 和括号，中间不能出现分数。'
-        : '每张牌各用一次，只用 + − × ÷ 和括号。中间可以有分数。'
-    );
+    setHint(hintFor(state.mode));
     startTimer();
   }
 
@@ -1245,7 +1265,7 @@ const MODES = [
 
   document.addEventListener('keydown', (event) => {
     if (!$('#menuScreen').hidden) {
-      const key = { 1: 'normal', 2: 'hard', 3: 'big', 4: 'timed' }[event.key];
+      const key = { 1: 'normal', 2: 'challenge', 3: 'hell', 4: 'big', 5: 'timed' }[event.key];
       if (key && !event.ctrlKey && !event.altKey && !event.metaKey) {
         event.preventDefault();
         startMode(key);

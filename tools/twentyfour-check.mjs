@@ -39,6 +39,25 @@ ok('整数关拒绝分数中间值', (() => {
   try { ev('7/2', { integerOnly: true }); return false; } catch (e) { return /只用整数/.test(e.message); }
 })());
 
+/* ---------- 1b. 平方与开方 ---------- */
+const UNARY = { integerOnly: true, unary: true };
+ok('√9 = 3', ev('√9', UNARY) === '3', ev('√9', UNARY));
+ok('√(3+1) = 2', ev('√(3+1)', UNARY) === '2');
+ok('3² = 9', ev('3²', UNARY) === '9');
+ok('(1+2)² = 9', ev('(1+2)²', UNARY) === '9');
+ok('^2 也当平方', ev('4^2', UNARY) === '16');
+ok('平方比负号紧：-3² = -9', ev('-3²', UNARY) === '-9', ev('-3²', UNARY));
+ok('√ 只开完全平方数', (() => {
+  try { ev('√5', UNARY); return false; } catch (e) { return /完全平方数/.test(e.message); }
+})());
+ok('分数开不了方', (() => {
+  try { ev('√(1/4)', { unary: true }); return false; } catch (e) { return /只能开整数/.test(e.message); }
+})());
+ok('普通模式拒绝 √ 和 ²', (() => {
+  try { ev('√9', { integerOnly: true }); return false; } catch (e) { return /不能用/.test(e.message); }
+})());
+ok('整数模式里平方出来是整数', ev('(1+1)²', UNARY) === '4');
+
 /* ---------- 2. 判定 ---------- */
 const m = (msg, ok2) => ok(msg, ok2, String(ok2));
 m('正确答案通过', judge([1, 2, 3, 4], '(1+2+3)*4').ok);
@@ -52,13 +71,15 @@ ok('提示语带上算出的值', /10/.test(judge([1, 2, 3, 4], '1+2+3+4').messa
 
 /* ---------- 3. 出题 ---------- */
 const MODES = [
-  { key: 'normal', cards: 4, integerOnly: true },
-  { key: 'hard', cards: 4, integerOnly: false },
-  { key: 'big', cards: 6, integerOnly: false },
+  { key: 'normal', cards: 4, integerOnly: true, unary: false },
+  { key: 'challenge', cards: 4, integerOnly: true, unary: true },
+  { key: 'hell', cards: 4, integerOnly: false, unary: true },
+  { key: 'big', cards: 6, integerOnly: false, unary: true },
 ];
 for (const mode of MODES) {
   const t0 = Date.now();
   let bad = 0;
+  let unaryCount = 0;
   let dup = new Set();
   for (let i = 0; i < 300; i += 1) {
     const p = makePuzzle(mode);
@@ -66,10 +87,13 @@ for (const mode of MODES) {
       bad += 1;
       continue;
     }
+    // 解法要能过判定，不只是能求值——判定还会核对牌面
+    if (!judge(p.values, p.solution, mode).ok) bad += 1;
     const v = evaluate(tokenize(p.solution), mode);
     if (!fEq(v.value, frac(24))) bad += 1;
     if (!sameMultiset(p.values, v.numbers)) bad += 1;
     if (p.values.some((x) => x < 1 || x > 13)) bad += 1;
+    if (/[√²]/.test(p.solution)) unaryCount += 1;
     dup.add(p.values.slice().sort((a, b) => a - b).join(','));
   }
   const ms = Date.now() - t0;
@@ -78,6 +102,8 @@ for (const mode of MODES) {
   // 这里只保证「不是反复出同一批」，阈值按 60% 拉开就够了。
   ok(`${mode.key}：300 题够分散`, dup.size > 180, `只有 ${dup.size} 种`);
   ok(`${mode.key}：出题够快`, ms < 4000, `用了 ${ms}ms`);
+  if (mode.unary) ok(`${mode.key}：确实会出到平方/开方`, unaryCount > 30, `${unaryCount}/300`);
+  if (!mode.unary) ok(`${mode.key}：不许出现平方/开方`, unaryCount === 0, `${unaryCount}/300`);
 }
 
 /* ---------- 4. 计分 ---------- */

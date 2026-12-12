@@ -841,7 +841,7 @@ async function main() {
     gameHidden: document.querySelector('#gameScreen').hidden,
   }))()`);
   check('24 点页面标题正确', results.twentyfour.title.startsWith('24 点'), results.twentyfour.title);
-  check('24 点有四种模式', results.twentyfour.modes.join('/') === 'normal/hard/big/timed', results.twentyfour.modes.join('/'));
+  check('24 点有五种模式', results.twentyfour.modes.join('/') === 'normal/challenge/hell/big/timed', results.twentyfour.modes.join('/'));
   check('24 点开局只显示模式选择', results.twentyfour.menuVisible && results.twentyfour.gameHidden, JSON.stringify(results.twentyfour));
 
   // 进普通模式：四张牌，点牌能填进算式。
@@ -864,6 +864,22 @@ async function main() {
     used: document.querySelectorAll('.tf-card.is-used').length,
   }))()`);
   check('点牌面能填进算式并标成已用', tapped.expr.length > 0 && tapped.used === 1, `${tapped.expr} / 已用 ${tapped.used}`);
+
+  // 普通模式不许平方开方：那两个键整行收起，算式里写了也要被拒。
+  const padNormal = await cdp.eval(`(() => ({
+    keys: document.querySelectorAll('.tf-key-unary').length,
+    hidden: [...document.querySelectorAll('.tf-key-unary')].filter((b) => b.hidden).length,
+  }))()`);
+  check('普通模式收起平方开方键', padNormal.keys === 2 && padNormal.hidden === 2, JSON.stringify(padNormal));
+  await cdp.eval(`(() => {
+    const i = document.getElementById('expr');
+    i.value = '√9';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#submitBtn').click();
+  })()`);
+  await sleep(250);
+  const unaryRejected = await cdp.eval(`document.getElementById('hintline').textContent`);
+  check('普通模式里写 √ 会被拒', /不能用/.test(unaryRejected), unaryRejected.trim().slice(0, 40));
 
   // 提示会给一条能直接提交的解法，提交后应该判对。
   await cdp.eval(`document.querySelector('#clearBtn').click()`);
@@ -906,6 +922,37 @@ async function main() {
   }))()`);
   results.twentyfour.wrong = wrong;
   check('错答案给出提示且标红', wrong.bad === true && wrong.hint.length > 4, wrong.hint.trim().slice(0, 60));
+
+  // 挑战模式：键盘多出 √ 和 x²，提示给的解法（可能含平方开方）也要能直接提交通过。
+  await cdp.eval(`document.querySelector('#menuBtn').click()`);
+  await sleep(300);
+  await cdp.eval(`document.querySelector('.tf-mode[data-start="challenge"]').click()`);
+  await sleep(400);
+  const padChallenge = await cdp.eval(`(() => ({
+    hidden: [...document.querySelectorAll('.tf-key-unary')].filter((b) => b.hidden).length,
+    mode: document.getElementById('modeName').textContent,
+  }))()`);
+  check('挑战模式放出平方开方键', padChallenge.hidden === 0 && padChallenge.mode === '挑战', JSON.stringify(padChallenge));
+  await cdp.eval(`document.querySelector('#hintBtn').click()`);
+  await sleep(300);
+  const chHint = await cdp.eval(`document.getElementById('hintline').textContent`);
+  const chExpr = (/一种解法：(.+?) = 24/.exec(chHint) || [])[1];
+  check('挑战模式给出解法', typeof chExpr === 'string' && chExpr.length > 0, chHint.trim().slice(0, 60));
+  if (chExpr) {
+    await cdp.eval(`(() => {
+      const i = document.getElementById('expr');
+      i.value = ${JSON.stringify(chExpr)};
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#submitBtn').click();
+    })()`);
+    await sleep(450);
+    const chAfter = await cdp.eval(`(() => ({
+      text: document.getElementById('hintline').textContent,
+      good: document.getElementById('hintline').classList.contains('is-good'),
+    }))()`);
+    results.twentyfour.challenge = { hint: chHint, after: chAfter.text };
+    check('挑战模式的解法能提交通过', chAfter.good === true, chAfter.text.trim().slice(0, 60));
+  }
 
   if (WANT_SHOTS) await shot('game-24-1440', { height: 900 });
 

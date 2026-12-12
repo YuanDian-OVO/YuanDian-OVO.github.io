@@ -65,9 +65,20 @@ const SYMBOL = { '+': '+', '-': '−', '*': '×', '/': '÷' };
  * 按优先级输出，只在必须的时候加括号。
  * 判断依据是「这个孩子在父亲眼里是不是同一优先级且站在危险的一侧」——
  * 减号和除号右边的孩子，同级也要括号：x − (y − z) 和 x ÷ (y × z)。
+ *
+ * 平方和开方比四则都紧，所以它们自己不用括号，
+ * 但孩子是复合式的时候要套一层：√(3 + 1)、(3 + 1)²。
  */
 function render(node, parentOp = null, isRight = false) {
   if (!node.op) return String(node.value.n);
+  if (node.op === 'sq') {
+    const body = node.a.op ? `(${render(node.a)})` : render(node.a);
+    return `${body}²`;
+  }
+  if (node.op === 'sqrt') {
+    const body = node.a.op ? `(${render(node.a)})` : render(node.a);
+    return `√${body}`;
+  }
   const prec = PREC[node.op];
   const parentPrec = parentOp ? PREC[parentOp] : 0;
   const text = `${render(node.a, node.op, false)} ${SYMBOL[node.op]} ${render(node.b, node.op, true)}`;
@@ -110,9 +121,33 @@ function growTree(values, mode, rand) {
     if (!picks.length) return null;
     const pick = picks[Math.floor(rand() * picks.length)];
     nodes = nodes.filter((_, k) => k !== i && k !== j);
-    nodes.push({ op: pick.op, a: pick.x, b: pick.y, value: pick.value });
+    let merged = { op: pick.op, a: pick.x, b: pick.y, value: pick.value };
+    if (mode.unary) merged = maybeUnary(merged, rand);
+    nodes.push(merged);
   }
   return nodes[0];
+}
+
+/**
+ * 挑战及以上模式允许 x² 和 √，出题时顺手把中间结果套一层。
+ * 两个约束是刻意的：
+ * - √ 只开完全平方数（和判定规则一致），而且只开大于 1 的，别出 √9=3 这种白捡；
+ * - 平方只套在 9 以内，不然一步就冲到 81，最后很难落回 24。
+ */
+function maybeUnary(node, rand) {
+  if (rand() > 0.45) return node;
+  const v = node.value;
+  if (v.d !== 1) return node;
+  const options = [];
+  if (v.n >= 4) {
+    const root = Math.round(Math.sqrt(v.n));
+    if (root * root === v.n) options.push({ op: 'sqrt', a: node, value: frac(root) });
+  }
+  if (Math.abs(v.n) <= 9) {
+    options.push({ op: 'sq', a: node, value: frac(v.n * v.n) });
+  }
+  if (!options.length) return node;
+  return options[Math.floor(rand() * options.length)];
 }
 
 const sorted = (values) => [...values].sort((a, b) => a - b).join(',');
@@ -231,6 +266,33 @@ export function tokenize(text) {
       i += 1;
       continue;
     }
+    // 平方：键盘插的是上标 ²，手打习惯是 ^2，两种都收。
+    if (ch === '²' || ch === '³') {
+      if (ch === '³') throw new SolveError('只支持平方，三次方算不动');
+      tokens.push({ type: 'sq' });
+      i += 1;
+      continue;
+    }
+    if (ch === '^') {
+      let j = i + 1;
+      while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j += 1;
+      if (text[j] === '²') {
+        tokens.push({ type: 'sq' });
+        i = j + 1;
+        continue;
+      }
+      if (text[j] === '2') {
+        tokens.push({ type: 'sq' });
+        i = j + 1;
+        continue;
+      }
+      throw new SolveError('只支持平方，写成 ^2 或者用 ² 键');
+    }
+    if (ch === '√') {
+      tokens.push({ type: 'sqrt' });
+      i += 1;
+      continue;
+    }
     throw new SolveError(`看不懂「${ch}」这个符号`);
   }
   return tokens;
@@ -241,20 +303,39 @@ export function tokenize(text) {
  * ------------------------------------------------------------------ */
 
 /**
+ * 开方：只认完全平方数。
+ * 和参考版同一个理由——√5 没有精确结果，一放开就得用小数，
+ * 整套「精确分数」就白搭了。所以宁可明确拒绝，也不给近似值。
+ */
+function squareRoot(value) {
+  if (value.d !== 1) throw new SolveError(`√ 只能开整数，${fText(value)} 开不了`);
+  if (value.n < 0) throw new SolveError('负数开不了平方根');
+  const root = Math.round(Math.sqrt(value.n));
+  if (root * root !== value.n) throw new SolveError(`√ 只接受完全平方数，√${value.n} 开不出来`);
+  return frac(root);
+}
+
+/**
  * 递归下降求值，返回 { value: 分数, numbers: [用到的数字] }。
  *
  *   expr    := term (('+' | '-') term)*
  *   term    := unary (('*' | '/') unary)*
- *   unary   := '-' unary | primary
+ *   unary   := '-' unary | '√' unary | square
+ *   square  := primary ('²')*
  *   primary := number | '(' expr ')'
  *
- * 只支持四则和括号。中间结果是不是必须是整数，由 integerOnly 决定：
- * 「整数」关里出现 7÷2 直接判不合法，而不是等最后对不上 24 才说不清。
+ * 四则、括号，挑战及以上模式再加平方和开方。中间结果是不是必须是整数，
+ * 由 integerOnly 决定：「整数」关里出现 7÷2 直接判不合法，
+ * 而不是等最后对不上 24 才说不清。
  */
 export function evaluate(tokens, mode = {}) {
   const integerOnly = !!mode.integerOnly;
   const numbers = [];
   let pos = 0;
+
+  if (!mode.unary && tokens.some((t) => t.type === 'sq' || t.type === 'sqrt')) {
+    throw new SolveError('这个模式不能用 ² 和 √，换个模式再试');
+  }
 
   const peek = () => tokens[pos];
   const take = () => tokens[pos++];
@@ -292,7 +373,21 @@ export function evaluate(tokens, mode = {}) {
       take();
       return guard(fSub(frac(0), parseUnary()));
     }
-    return parsePrimary();
+    if (token && token.type === 'sqrt') {
+      take();
+      return guard(squareRoot(parseUnary()));
+    }
+    return parseSquare();
+  }
+
+  /** 平方是后缀，比四则紧、比括号松：3² = 9，(−3)² = 9，−3² = −9 */
+  function parseSquare() {
+    let node = parsePrimary();
+    while (peek() && peek().type === 'sq') {
+      take();
+      node = guard(fMul(node, node));
+    }
+    return node;
   }
 
   function parsePrimary() {
@@ -380,6 +475,11 @@ export function judge(values, raw, mode = {}) {
     return { ok: false, message: e instanceof SolveError ? e.message : '这个算式读不懂。' };
   }
   if (!tokens.length) return { ok: false, message: '先写一个算式。' };
+
+  // 模式不允许平方开方时先说这一句：比「还差 3、4 没用上」更贴近玩家的真实意图
+  if (!mode.unary && tokens.some((t) => t.type === 'sq' || t.type === 'sqrt')) {
+    return { ok: false, message: '这个模式不能用 ² 和 √，换个模式再试' };
+  }
 
   const used = tokens.filter((t) => t.type === 'num').map((t) => t.value);
   const cards = checkCards(values, used);
