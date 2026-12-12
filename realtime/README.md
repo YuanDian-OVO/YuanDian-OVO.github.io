@@ -125,7 +125,7 @@ const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 | `error` | 操作被拒（房间满、已经解出过等） |
 | `pong` | 心跳回执 |
 
-`verdict.reason` 的取值：`ok` / `red` / `out` / `undefined` / `miss` / `syntax`。
+`verdict.reason` 的取值：`ok` / `red` / `miss` / `syntax`。盘外与无定义的点不参与判定，只作为 `outsideCount` / `undefinedCount` 两个计数带回来，方便前端补一句「这些位置跳过了」。
 
 ## HTTP 接口
 

@@ -8,11 +8,11 @@ const howto = `
   <p>棋盘横轴范围是 <code>x ∈ [−6, 6]</code>，纵轴范围是 <code>y ∈ [−5, 5]</code>。每关的棋盘上散布着几块绿色<b>目标格</b>和几块红色<b>禁区</b>。</p>
   <p>你在右侧输入一个关于 <code>x</code> 的函数，比如 <code>0.8x</code> 或 <code>1.5sin(x/2)+0.2x</code>，曲线会实时画在棋盘上。按下「提交」后，程序会沿 x 轴均匀取 3000 个点逐一检查：</p>
   <ul>
-    <li>曲线的每一个采样点都必须落在棋盘边界内；</li>
     <li>曲线不能穿过任何红格，碰一下就失败；</li>
     <li>所有绿格都必须被曲线穿过至少一次。</li>
   </ul>
-  <p>三条同时满足才算通关。得分由基础分加上两个奖励组成：表达式越短、用掉的提示越少，奖励越高。跳过本关扣 50 分，但会解锁下一关。</p>
+  <p>只判棋盘内的那段。跑出边界的点直接跳过，画布外也看不见，所以 <code>x^2</code>、<code>tan x</code>、<code>sqrt(x)</code> 这种只在部分区间有意义的函数都能用——只要盘内那段把活干完就行。</p>
+  <p>两条同时满足就算通关。得分由基础分加上两个奖励组成：表达式越短、用掉的提示越少，奖励越高。跳过本关扣 50 分，但会解锁下一关。</p>
   <p>支持 <code>+ − × ÷ ^</code>、括号、隐式乘法（<code>2x</code> 等价于 <code>2*x</code>），以及 <code>sin cos tan abs sqrt log exp asin acos atan floor ceil min max</code>。常数用 <code>π</code> 和 <code>e</code>。</p>
 `;
 
@@ -78,7 +78,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
           </div>
           <span class="fc-axis-note">横轴 x ∈ [−6, 6] · 纵轴 y ∈ [−5, 5]</span>
         </div>
-        <p class="fc-board-msg" id="boardMsg">曲线要全程留在棋盘内；每个目标格至少穿过一次。</p>
+        <p class="fc-board-msg" id="boardMsg">每个目标格至少穿过一次，别碰红格；盘外那段不判。</p>
       </section>
 
       <aside class="fc-side">
@@ -712,7 +712,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     randomSpec,
     makeLevel,
   } from '../../games/chuange/levels.js';
-  import { judge, scoreFor, explain } from '../../games/chuange/judge.js';
+  import { judge, scoreFor, explain, skippedNote } from '../../games/chuange/judge.js';
   import {
     loadState,
     saveState,
@@ -1230,7 +1230,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       rewarded = false;
       level = levelFor(current);
       input.value = '';
-      $('#boardMsg').textContent = '曲线要全程留在棋盘内；每个目标格至少穿过一次。';
+      $('#boardMsg').textContent = '每个目标格至少穿过一次，别碰红格；盘外那段不判。';
       updateHeader();
       draw();
       if (!opts.silent) save();
@@ -1271,7 +1271,9 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       $('#sampleMeter').textContent = `已检查 ${SAMPLES.toLocaleString()} 点`;
 
       if (!r.ok) {
-        setFeedback(explain(r), r.reason === 'miss' ? 'warn' : 'bad');
+        // 盘外、无定义的点不判，但要说一句，免得玩家以为是程序漏看了。
+        const skip = skippedNote(r);
+        setFeedback(explain(r) + (skip ? ` ${skip}` : ''), r.reason === 'miss' ? 'warn' : 'bad');
         // 用笔把这条不合规的线也画一遍：红线甩出棋盘的样子比一句话更能说明问题。
         // 这一笔是「不通过」，就别再让右上角挂着上一次的 ✓ CLEAR 了。
         won = false;
@@ -1310,8 +1312,9 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       updateHeader();
       $('#nextBtn').hidden = !endless && current >= LEVEL_COUNT - 1;
       $('#hitMeter').textContent = `命中目标：${r.hitCount} / ${r.targetCount}`;
+      const skip = skippedNote(r);
       setFeedback(
-        `漂亮！3000 点全检通过，+${gained.total} 分。${hintsUsed ? '' : '无提示解出，额外奖励已计入。'}`,
+        `漂亮！盘内 ${r.inBoardCount.toLocaleString()} 个采样点都合规，+${gained.total} 分。${hintsUsed ? '' : '无提示解出，额外奖励已计入。'}${skip ? ` ${skip}` : ''}`,
         'ok'
       );
       $('#boardMsg').textContent = '通关！可以进下一关，或者点「无尽」换一张随机棋盘。';
@@ -1332,7 +1335,7 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       input.value = '';
       won = false;
       $('#nextBtn').hidden = true;
-      $('#boardMsg').textContent = '曲线要全程留在棋盘内；每个目标格至少穿过一次。';
+      $('#boardMsg').textContent = '每个目标格至少穿过一次，别碰红格；盘外那段不判。';
       // 注意：这里不清空 hintsUsed —— 清空等于送奖励
       $('#hintBtn').textContent = `给我一点提示 · ${hintsUsed}/3`;
       $('#hitMeter').textContent = `命中目标：0 / ${level.targets.size}`;

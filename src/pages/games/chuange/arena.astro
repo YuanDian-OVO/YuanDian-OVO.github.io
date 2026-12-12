@@ -1193,9 +1193,7 @@ const howto = `
           } else {
             const text = {
               red: `曲线进入禁区（约 x=${msg.firstRed?.toFixed(2)}）。`,
-              out: `曲线在 x≈${msg.firstOut?.toFixed(2)} 越出棋盘。`,
-              undefined: `函数在 ${msg.undefinedCount} 个采样点无定义。`,
-              miss: `安全通过，还差 ${msg.targetCount - msg.hitCount} 个目标格。`,
+              miss: `还差 ${msg.targetCount - msg.hitCount} 个目标格没穿到。`,
             }[msg.reason] || '没过。';
             setFeedback(text, msg.reason === 'miss' ? 'warn' : 'bad');
           }

@@ -149,10 +149,11 @@ const main = async () => {
   check('两边看到同一张棋盘', JSON.stringify(started.level.targets) === JSON.stringify((await B.wait((m) => m.t === 'state' && m.status === 'playing')).level.targets));
 
   // 4. A 先乱答一个，应该被判错
+  //    盘外那段现在不判了，所以「判错」得靠没穿到目标格（miss）。
   A.send({ t: 'submit', expr: 'x+99' });
   const bad = await A.wait((m) => m.t === 'verdict');
   check('乱答被判错', bad.ok === false, bad.reason);
-  check('判错原因是越界', bad.reason === 'out', bad.reason);
+  check('判错原因是没穿到目标格', bad.reason === 'miss', bad.reason);
 
   // 5. 语法错误应该被抓到
   A.send({ t: 'submit', expr: 'sin(' });

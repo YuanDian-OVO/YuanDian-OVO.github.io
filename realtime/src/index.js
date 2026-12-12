@@ -273,8 +273,8 @@ export class Room {
       hitCount: r.hitCount,
       targetCount: r.targetCount,
       firstRed: r.firstRed,
-      firstOut: r.firstOut,
       undefinedCount: r.undefinedCount,
+      outsideCount: r.outsideCount,
       ms: r.ok ? me.solvedAt - st.roundStartedAt : null,
     });
     await this.broadcast(st);

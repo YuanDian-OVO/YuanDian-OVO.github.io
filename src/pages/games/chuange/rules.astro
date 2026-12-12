@@ -51,7 +51,7 @@ const sections = [
         <li><strong>绿色目标格</strong>：曲线必须穿过每一块，一块都不能漏。</li>
         <li><strong>红色禁区</strong>：曲线一旦碰到任意一点，立刻失败。</li>
       </ul>
-      <p>你要做的只有一件事：在右边写出一个关于 <code>x</code> 的函数，它的图像同时满足「穿过全部绿格」和「不碰任何红格」，并且全程不跑出棋盘边界。</p>
+      <p>你要做的只有一件事：在右边写出一个关于 <code>x</code> 的函数，它的图像同时满足「穿过全部绿格」和「不碰任何红格」。</p>
       <figure>
         <svg viewBox="0 0 456 330" role="img" aria-label="棋盘示意图：网格上散布绿色目标格与红色禁区，一条蓝色曲线穿过绿格并绕开红格">
           ${boardDefs}
@@ -67,7 +67,7 @@ const sections = [
           <text x="12" y="322" font-family="monospace" font-size="10" fill="var(--ink-4)">x = −6</text>
           <text x="410" y="322" font-family="monospace" font-size="10" fill="var(--ink-4)">x = 6</text>
         </svg>
-        <figcaption>一条合格的曲线：四块绿格全穿过，三块红格都绕开，全程留在盘内。</figcaption>
+        <figcaption>一条合格的曲线：四块绿格全穿过，三块红格都绕开。</figcaption>
       </figure>
     `,
   },
@@ -76,18 +76,17 @@ const sections = [
     title: '怎么判定',
     html: `
       <p>提交后，程序沿 x 轴均匀取 <strong>3000 个点</strong>，逐个套进你的函数算 y。这个密度大约每个格子横向 250 个点，所以「擦边而过」是过不去的——贴边就会被判到。</p>
-      <p>检查按下面的顺序走，第一个不通过的就是你看到的那条报错：</p>
+      <p><strong>只判棋盘内的那段。</strong>落在 <code>y ∈ [−5, 5]</code> 之外的采样点、以及算不出数值的点（分母为 0、负数开方），直接跳过，既不扣分也不算错。棋盘外面看不见，也就没什么好判的。</p>
+      <p>剩下的点按下面的顺序检查，第一个不通过的就是你看到的那条报错：</p>
       <table>
         <thead><tr><th>顺序</th><th>条件</th><th>报错里会写</th></tr></thead>
         <tbody>
           <tr><td>1</td><td>某点落进红格</td><td><code>曲线进入禁区（约 x=…）</code></td></tr>
-          <tr><td>2</td><td>某点跑出棋盘</td><td><code>曲线在 x≈… 越出棋盘</code></td></tr>
-          <tr><td>3</td><td>某点无定义（分母为 0、负数开方…）</td><td><code>函数在部分位置无定义（N 个采样点）</code></td></tr>
-          <tr><td>4</td><td>绿格没穿全</td><td><code>安全通过，但还差 N 个目标格</code></td></tr>
+          <tr><td>2</td><td>绿格没穿全</td><td><code>还差 N 个目标格没穿到</code></td></tr>
         </tbody>
       </table>
-      <p>前三条任意一条命中就直接失败；第 4 条属于「曲线是安全的，但没完成任务」，不计分，也不清零连胜——它不算错答。</p>
-      <div class="rule-tip">红格排在越界前面判，因为「进了禁区」比「跑出去了」更具体，通常也更好改。</div>
+      <p>第 1 条命中就直接失败；第 2 条属于「曲线是安全的，但没完成任务」，不计分，也不清零连胜——它不算错答。</p>
+      <div class="rule-tip">盘外跳过这条让 <code>x^2</code>、<code>tan x</code>、<code>log x</code>、<code>sqrt(x)</code> 这些只在部分区间有意义的函数也能用：只要它在盘内那段把该穿的格子穿了、该绕的禁区绕了就行。</div>
     `,
   },
   {
@@ -107,7 +106,7 @@ const sections = [
       <p>所以「写得短」和「不偷看提示」都值钱。同一个表达式换个写法（<code>0.8x</code> 与 <code>4x/5</code>）长度不同，分数也会不同。</p>
       <ul>
         <li><strong>跳过</strong>本关扣 50 分，会解锁下一关，但连胜清零。</li>
-        <li><strong>失败</strong>（碰红格、越界、无定义）连胜清零，分数不变。</li>
+        <li><strong>失败</strong>（碰红格）连胜清零，分数不变。</li>
         <li><strong>重玩</strong>已通关的关卡不会重复计分，试错也不清连胜，可以放心练手。</li>
       </ul>
     `,

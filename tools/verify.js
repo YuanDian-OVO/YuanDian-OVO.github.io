@@ -729,7 +729,7 @@ async function main() {
     score: document.getElementById('score')?.textContent,
     next: !document.getElementById('nextBtn')?.hidden,
   }))()`);
-  check('第 1 关能通关', /全检通过/.test(results.funcChess.run.text || ''), results.funcChess.run.text);
+  check('第 1 关能通关', /盘内 .* 个采样点都合规/.test(results.funcChess.run.text || ''), results.funcChess.run.text);
   check('通关后出现「下一关」', results.funcChess.run.next === true, String(results.funcChess.run.next));
   check('通关加分', Number(results.funcChess.run.score) > 0, results.funcChess.run.score);
 
@@ -746,7 +746,7 @@ async function main() {
   await cdp.eval(`(() => { const i = document.querySelector('#expr'); i.value = 'x+9'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#submitBtn').click(); })()`);
   await sleep(250);
   results.funcChess.bad = await cdp.eval(`document.getElementById('feedbackText')?.textContent`);
-  check('越界曲线会报错', /越出棋盘|穿过|禁区/.test(results.funcChess.bad || ''), results.funcChess.bad);
+  check('盘外曲线只判盘内那段', /还差|禁区/.test(results.funcChess.bad || ''), results.funcChess.bad);
 
   // 刷新后回到该打的关
   await goto(BASE + '/games/chuange/');
