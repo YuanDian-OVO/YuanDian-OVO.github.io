@@ -158,6 +158,37 @@ const sections = [
       </ul>
     `,
   },
+  {
+    id: 'online',
+    title: '联机对战',
+    html: `
+      <p>对战模式下，两个人拿到<b>同一张</b>随机棋盘，谁先解出来谁赢下这一局，三局两胜。</p>
+      <p>和单人模式不同的是，<b>判定跑在服务器上</b>。你在浏览器里改控制台、改内存里的变量都没用——提交上去的只有那一行表达式字符串，服务端用同一套 <code>judge()</code> 跑 3000 个点，结论再发回来。</p>
+      <h3>怎么开一局</h3>
+      <ul>
+        <li>打开 <a href="/games/function-chess/arena/">对战页</a>，填房间服务地址；</li>
+        <li>点「开一个房间」，拿到一个 4 位房间码（去掉了容易看错的 <code>0 O 1 I L</code>）；</li>
+        <li>把码发给对手，他打开同一个页面、填同一个服务地址、输入码进房；</li>
+        <li>两人到齐自动开局。任意一方解出即本局结束；</li>
+        <li>双方都点「下一局」才会开新局，避免一个人抢跑。</li>
+      </ul>
+      <h3>房间怎么活的</h3>
+      <p>一个房间就是一个 Cloudflare Durable Object 实例。好处是它天然串行——两个人同一毫秒提交，也不会出现都判赢的竞态，不用自己写锁。</p>
+      <ul>
+        <li>房间状态存在 Durable Object 的 storage 里，不是内存，所以断线重连回来还在；</li>
+        <li>有人掉线，这一局作废、退回等人状态，不会把另一个人困在半局里；</li>
+        <li>人走光后房间自动清空，不留垃圾。</li>
+      </ul>
+      <h3>自己部署一份</h3>
+      <p>服务端代码在 <code>realtime/</code> 目录，Cloudflare 免费额度就够用（Durable Objects 含在免费计划里）。</p>
+      <pre><code>cd realtime
+npm install
+npx wrangler login          # 浏览器里点一下授权
+npm run deploy              # 会打印一个 https://xxx.workers.dev</code></pre>
+      <p>拿到地址后填进对战页的输入框就行，地址会存在你这台机器的 localStorage 里。</p>
+      <div class="rule-tip">国内直连 <code>workers.dev</code> 有时候会慢或者连不上。如果你想自己搭，一个香港的小机器也能跑同一份代码——它只是个普通 WebSocket 服务。</div>
+    `,
+  },
 ];
 
 const aside = `

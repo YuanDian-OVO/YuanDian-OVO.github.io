@@ -14,9 +14,10 @@ export const GAMES = [
     desc: '输入一个函数，让它的曲线穿过所有目标格、绕开所有禁区。12 关，每关 3000 点判定。',
     icon: 'game',
     tags: ['数学', '解谜'],
-    mode: '单机',
+    mode: '单机 / 对战',
     pace: '一关三分钟',
     rules: '/games/function-chess/rules/',
+    arena: '/games/function-chess/arena/',
     ready: true,
   },
   {

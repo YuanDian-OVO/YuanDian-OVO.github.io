@@ -59,7 +59,9 @@ yuandian-blog/
 │  │  ├─ games/
 │  │  │  ├─ index.astro     # 游戏厅
 │  │  │  ├─ <slug>.astro    # 每个游戏一个文件
-│  │  │  └─ <slug>/rules.astro  # 该游戏的规则页（可选）
+│  │  │  └─ <slug>/
+│  │  │     ├─ rules.astro  # 该游戏的规则页（可选，外壳 RulePage）
+│  │  │     └─ arena.astro  # 该游戏的联机对战页（可选）
 │  │  ├─ oi/
 │  │  │  └─ index.astro     # OI 分区目录（板块清单见 src/oi/registry.js）
 │  │  └─ tools/
@@ -78,6 +80,10 @@ yuandian-blog/
 ├─ worker/                  # 可选的识别中转（Cloudflare Worker）
 │  ├─ src/index.js          # /recognize /list-parts，托管 Key + 邀请码 + 额度
 │  └─ wrangler.toml
+├─ realtime/                # 联机房间服务（Cloudflare Workers + Durable Objects）
+│  ├─ src/index.js          # Room 类：进房、提交、判定、广播
+│  ├─ test/client.mjs       # 两个 WebSocket 客户端打完整一局
+│  └─ README.md             # 协议表 + 部署步骤
 ├─ tools/
 │  ├─ serve.js              # 零依赖静态服务器（预览 dist）
 │  └─ verify.js             # headless Edge + CDP 自检与截图
@@ -383,6 +389,31 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 - 重采样用 `OfflineAudioContext`，之后才喂给 `AudioEncoder`。
 - 格式可用性开机就探测（`AudioEncoder.isConfigSupported`），不支持的直接禁用并写明原因。
 - `src/lib/mp4-audio.js` 是独立的、可被 Node 和浏览器同时 import 的纯函数模块，用 `node` 单独跑也能验。
+
+## 联机对战是怎么做的
+
+函数棋有个对战模式（`/games/function-chess/arena/`）：两个人拿到同一张随机棋盘，谁先解出来谁赢，三局两胜。
+
+**这是全站唯一需要服务端的功能。** 静态页照旧托管在 GitHub Pages，只把房间服务单独放在 Cloudflare Workers 上，代码在 `realtime/`。
+
+为什么不能纯前端：判定逻辑（拿表达式扫 3000 个点，看有没有碰红格）如果跑在浏览器里，改一行 `return true` 就永远赢。所以判定放在服务端，客户端只上传一行表达式字符串。
+
+**判定引擎直接复用站点的 `src/games/function-chess/judge.js`**——它是纯函数、不碰 DOM，服务端 Node 环境直接 import 就能跑。这是之前把函数棋拆成四层的意外收获，写服务端时一行判定代码都没重写。
+
+房间用 Durable Objects：一个房间一个实例，天生串行，不用自己写锁；状态存在 `storage` 里，掉线重连和 Worker 回收都不会丢；人走光就 `deleteAll()`。
+
+```bash
+cd realtime
+npm install
+npm run dev          # 本地 http://127.0.0.1:8788
+npm test             # 两个 WebSocket 客户端打完整一局
+npx wrangler login
+npm run deploy       # 拿到 https://yuandian-arena.<子域>.workers.dev
+```
+
+部署完把地址填进对战页的「房间服务地址」输入框，或者改 `arena.astro` 里的 `DEFAULT_SERVER`，让所有访客默认用你的服务。
+
+细节（协议表、为什么 token 不能发给客户端、怎么搬到自己的服务器）都在 [`realtime/README.md`](realtime/README.md)。
 
 ## 一些约定
 

@@ -60,6 +60,11 @@ const upcoming = GAMES.filter((g) => !g.ready);
                       <Icon name="info" size={12} /> 规则
                     </a>
                   )}
+                  {g.arena && (
+                    <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>
+                      <Icon name="link" size={12} /> 对战
+                    </a>
+                  )}
                   <span class="hall-play">
                     <Icon name="play" size={12} /> 开始
                   </span>

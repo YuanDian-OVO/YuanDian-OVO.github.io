@@ -1,0 +1,15 @@
+{
+  "name": "yuandian-arena",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "原点 · 函数棋对战房间服务（Cloudflare Worker + Durable Object）",
+  "scripts": {
+    "dev": "wrangler dev --port 8788 --inspector-port 0",
+    "deploy": "wrangler deploy",
+    "test": "node test/client.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

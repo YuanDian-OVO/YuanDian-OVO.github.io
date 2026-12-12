@@ -572,13 +572,15 @@ async function main() {
     title: document.title,
     cards: document.querySelectorAll('.hall-card').length,
     links: [...document.querySelectorAll('.hall-card .hall-cover')].map((a) => a.getAttribute('href')),
-    rules: [...document.querySelectorAll('.hall-card .hall-rules')].map((a) => a.getAttribute('href')),
+    rules: [...document.querySelectorAll('.hall-card .hall-rules:not(.hall-arena)')].map((a) => a.getAttribute('href')),
+    arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
   check('游戏厅有 2 个可玩游戏', results.games.cards === 2, String(results.games.cards));
   check('游戏厅第一个链接是函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
   check('游戏厅两个游戏都有规则页入口', results.games.rules.length === 2 && results.games.rules[0] === '/games/function-chess/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/', JSON.stringify(results.games.rules));
+  check('函数棋有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/function-chess/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
 
@@ -842,7 +844,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 26 个页面', results.infra.sitemapCount === 26, String(results.infra.sitemapCount));
+  check('sitemap 收录 27 个页面', results.infra.sitemapCount === 27, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

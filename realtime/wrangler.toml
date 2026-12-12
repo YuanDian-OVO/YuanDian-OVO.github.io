@@ -1,0 +1,23 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "yuandian-arena"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+# 前端来源白名单。上线换域名记得同步改这里和站点里的 ws 地址。
+[vars]
+ALLOWED_ORIGIN = "https://yuandian-ovo.ccwu.cc,https://yuandian-ovo.github.io,http://127.0.0.1:5180,http://localhost:5180,http://127.0.0.1:4321"
+
+# 一个房间最多几个人
+MAX_PLAYERS = "2"
+
+# 房间寿命（毫秒）。到点自动清空，省得空房间一直占着 storage。
+ROOM_TTL_MS = "7200000"
+
+# 房间表。免费计划只能用 SQLite 版的 Durable Object，所以是 new_sqlite_classes。
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

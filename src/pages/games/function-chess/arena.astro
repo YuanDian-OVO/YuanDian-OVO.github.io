@@ -1,0 +1,1407 @@
+---
+import GamePage from '../../../layouts/GamePage.astro';
+import Icon from '../../../components/Icon.astro';
+import { getGame } from '../../../games/registry.js';
+
+const game = getGame('function-chess');
+const lede = '同一张棋盘，谁先解出来谁赢。三局两胜。';
+
+const howto = `
+  <p>这是一个<b>对战</b>模式：两个人拿到同一张随机棋盘，各自输入函数，谁先让曲线穿过全部绿格、又不碰红格，谁赢下这一局。</p>
+  <p>一个房间两个人，三局两胜。先在单人页上摸熟规则再来，不然会被打得很惨。</p>
+  <ul>
+    <li>点「开一个房间」拿到一个 4 位房间码，把它发给对手；</li>
+    <li>对手打开这个页面，输入房间码进房，两人到齐自动开局；</li>
+    <li>任意一方解出即本局结束，双方都想接着打就点「下一局」；</li>
+    <li>先赢两局的一方拿下整场。</li>
+  </ul>
+  <p>判定在服务端跑，本地改控制台是没用的。房间没人时会自动清空，不用担心留下垃圾。</p>
+`;
+---
+
+<GamePage game={game} howto={howto} lede={lede}>
+  <div class="ar">
+    <!-- 连接面板 -->
+    <section class="tt-panel ar-join" id="joinPanel">
+      <div class="tt-head">
+        <span class="tt-label">进房间</span>
+        <span class="ar-badge" id="serverBadge">未连接</span>
+      </div>
+
+      <div class="ar-join-body">
+        <div class="ar-row">
+          <label class="ar-label" for="serverUrl">房间服务地址</label>
+          <input
+            id="serverUrl"
+            class="tt-input ar-input"
+            type="url"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="https://yuandian-arena.xxx.workers.dev"
+            aria-describedby="serverHint"
+          />
+        </div>
+        <p class="ar-hint" id="serverHint">
+          还没部署的话，先看 <a href="/games/function-chess/rules/#online">联机说明</a>。地址会存在这台机器上。
+        </p>
+
+        <div class="ar-actions">
+          <button class="tt-btn primary" id="createBtn" type="button">
+            <Icon name="game" size={12} /> 开一个房间
+          </button>
+          <span class="ar-or">或者</span>
+          <input
+            id="joinCode"
+            class="tt-input ar-code"
+            type="text"
+            inputmode="latin"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="4"
+            placeholder="CODE"
+            aria-label="房间码"
+          />
+          <button class="tt-btn" id="joinBtn" type="button">进房</button>
+        </div>
+
+        <p class="tt-status" id="joinStatus" role="status" aria-live="polite">填好地址就能开房。</p>
+      </div>
+    </section>
+
+    <!-- 对局区 -->
+    <div class="ar-room" id="roomPanel" hidden>
+      <div class="ar-scoreboard">
+        <div class="ar-side" id="side1">
+          <span class="ar-side-no">01</span>
+          <span class="ar-side-name" id="name1">玩家 1</span>
+          <span class="ar-side-score" id="wins1">0</span>
+          <span class="ar-side-tag" id="tag1"></span>
+        </div>
+        <div class="ar-vs">
+          <span class="ar-code-big" id="roomCode">----</span>
+          <button class="ar-copy" id="copyCode" type="button" title="复制房间码">
+            <Icon name="copy" size={11} /> 复制
+          </button>
+        </div>
+        <div class="ar-side right" id="side2">
+          <span class="ar-side-no">02</span>
+          <span class="ar-side-name" id="name2">等一个人</span>
+          <span class="ar-side-score" id="wins2">0</span>
+          <span class="ar-side-tag" id="tag2"></span>
+        </div>
+      </div>
+
+      <div class="ar-layout">
+        <section class="tt-panel ar-board-panel">
+          <div class="tt-head">
+            <div class="ar-level">
+              <span class="ar-round-badge" id="roundBadge">&mdash;</span>
+              <div>
+                <div class="ar-name" id="levelName">等待开局</div>
+                <div class="ar-meta" id="levelMeta">两人到齐自动开始</div>
+              </div>
+            </div>
+            <div class="tt-head-actions">
+              <button class="tt-btn" id="leaveBtn" type="button">离开</button>
+            </div>
+          </div>
+
+          <canvas id="arenaBoard" class="ar-canvas" aria-label="对战棋盘"></canvas>
+
+          <div class="ar-board-foot">
+            <div class="ar-legend">
+              <span><i class="ar-dot ok"></i>目标区</span>
+              <span><i class="ar-dot err"></i>禁区</span>
+              <span><i class="ar-dot ac"></i>你的曲线</span>
+              <span><i class="ar-dot rival"></i>对手的曲线</span>
+            </div>
+          </div>
+          <p class="ar-board-msg" id="arenaMsg">两个人都进房后自动开局。</p>
+        </section>
+
+        <aside class="ar-side-col">
+          <section class="tt-panel">
+            <div class="tt-head">
+              <span class="tt-label">你的函数</span>
+              <span class="ar-live" id="arenaMeter">等开局</span>
+            </div>
+            <div class="ar-controls">
+              <div class="ar-input-row">
+                <div class="ar-input-wrap">
+                  <span class="ar-prefix">y =</span>
+                  <input
+                    id="arenaExpr"
+                    class="ar-input-text"
+                    autocomplete="off"
+                    spellcheck="false"
+                    aria-label="函数表达式"
+                    placeholder="0.8x"
+                  />
+                </div>
+                <button class="tt-btn primary ar-submit" id="arenaSubmit" type="button" disabled>提交</button>
+              </div>
+
+              <div class="ar-keys" id="arenaPad">
+                <button type="button" class="ar-key" data-insert="7">7</button>
+                <button type="button" class="ar-key" data-insert="8">8</button>
+                <button type="button" class="ar-key" data-insert="9">9</button>
+                <button type="button" class="ar-key" data-insert="/">÷</button>
+                <button type="button" class="ar-key" data-insert="^">^</button>
+                <button type="button" class="ar-key" data-insert="(">(</button>
+                <button type="button" class="ar-key" data-insert=")">)</button>
+
+                <button type="button" class="ar-key" data-insert="4">4</button>
+                <button type="button" class="ar-key" data-insert="5">5</button>
+                <button type="button" class="ar-key" data-insert="6">6</button>
+                <button type="button" class="ar-key" data-insert="*">×</button>
+                <button type="button" class="ar-key" data-insert="x">x</button>
+                <button type="button" class="ar-key" data-insert="²" title="平方">x²</button>
+                <button type="button" class="ar-key" data-insert="π">π</button>
+
+                <button type="button" class="ar-key" data-insert="1">1</button>
+                <button type="button" class="ar-key" data-insert="2">2</button>
+                <button type="button" class="ar-key" data-insert="3">3</button>
+                <button type="button" class="ar-key" data-insert="-">−</button>
+                <button type="button" class="ar-key" data-insert="+">+</button>
+                <button type="button" class="ar-key" data-insert=".">.</button>
+                <button type="button" class="ar-key fn" data-insert="sqrt(" title="平方根">√</button>
+
+                <button type="button" class="ar-key" data-insert="0">0</button>
+                <button type="button" class="ar-key fn" data-insert="abs(">abs</button>
+                <button type="button" class="ar-key fn" data-insert="sin(">sin</button>
+                <button type="button" class="ar-key fn" data-insert="cos(">cos</button>
+                <button type="button" class="ar-key fn" data-insert="tan(">tan</button>
+                <button type="button" class="ar-key fn" data-insert="log(">log</button>
+                <button type="button" class="ar-key fn" data-insert="exp(">e^</button>
+
+                <button type="button" class="ar-key danger-key wide" data-action="back">退格</button>
+                <button type="button" class="ar-key wide" data-action="clear">清空</button>
+                <button type="button" class="ar-key" data-action="sign">±</button>
+                <button type="button" class="ar-key fn" data-insert="e">e</button>
+              </div>
+
+              <div class="ar-feedback" id="arenaFeedback">
+                <span class="mark"></span>
+                <span id="arenaFeedbackText">输入一个函数，曲线会实时画在棋盘上。</span>
+              </div>
+            </div>
+          </section>
+
+          <section class="tt-panel">
+            <div class="tt-head">
+              <span class="tt-label">对局</span>
+              <span class="ar-round" id="roundText">还没开局</span>
+            </div>
+            <div class="ar-round-actions">
+              <button class="tt-btn primary" id="nextRoundBtn" type="button" hidden>下一局</button>
+              <button class="tt-btn primary" id="rematchBtn" type="button" hidden>再来一场</button>
+              <span class="ar-wait" id="roundWait"></span>
+            </div>
+            <p class="ar-conn" id="connState">未连接</p>
+          </section>
+        </aside>
+      </div>
+    </div>
+
+    <div class="ar-toast" id="arenaToast"></div>
+  </div>
+</GamePage>
+
+<style>
+  .ar {
+    display: grid;
+    gap: 20px;
+  }
+
+  /* ---------- 进房面板 ---------- */
+  .ar-join-body {
+    display: grid;
+    gap: 14px;
+    padding: 20px 22px 22px;
+  }
+
+  .ar-row {
+    display: grid;
+    gap: 7px;
+  }
+
+  .ar-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .ar-input {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+
+  .ar-hint {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--ink-3);
+  }
+
+  .ar-hint a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .ar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+  }
+
+  .ar-or {
+    font-size: 12.5px;
+    color: var(--ink-4);
+  }
+
+  .ar-code {
+    width: 104px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 15px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .ar-badge {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    padding: 3px 9px;
+    border: 1px solid var(--line);
+    border-radius: 100px;
+  }
+
+  .ar-badge.on {
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
+    background: color-mix(in srgb, var(--ok) 8%, transparent);
+  }
+
+  .ar-badge.err {
+    color: var(--err);
+    border-color: color-mix(in srgb, var(--err) 40%, var(--line));
+  }
+
+  /* ---------- 计分板 ---------- */
+  .ar-room {
+    display: grid;
+    gap: 16px;
+  }
+
+  .ar-scoreboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 16px 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+  }
+
+  .ar-side {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .ar-side.right {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  /* 右半边只是靠右对齐，不要 row-reverse：
+     反过来会把「对手」标签顶到最前面，读起来是「对手 0 玩家2 02」。 */
+  .ar-side.right .ar-side-tag {
+    order: 0;
+  }
+
+  .ar-side-no {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+    flex: none;
+  }
+
+  .ar-side-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ar-side-score {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .ar-side-tag {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    flex: none;
+  }
+
+  .ar-side-tag.ok {
+    color: var(--ok);
+  }
+
+  .ar-side-tag.you {
+    color: var(--accent);
+  }
+
+  .ar-side.me .ar-side-name {
+    color: var(--accent);
+  }
+
+  .ar-vs {
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+  }
+
+  .ar-code-big {
+    font-family: var(--font-mono);
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--ink-2);
+  }
+
+  .ar-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+
+  .ar-copy:hover {
+    color: var(--accent);
+  }
+
+  /* ---------- 主布局 ---------- */
+  .ar-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .ar-board-panel {
+    display: grid;
+    gap: 12px;
+    padding: 0 0 14px;
+  }
+
+  .ar-canvas {
+    display: block;
+    width: 100%;
+    aspect-ratio: 6 / 5;
+    margin: 0;
+  }
+
+  .ar-level {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+  }
+
+  .ar-round-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 34px;
+    height: 24px;
+    padding: 0 8px;
+    border-radius: 6px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    flex: none;
+  }
+
+  .ar-legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+
+  .ar-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ar-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    flex: none;
+  }
+
+  .ar-dot.ok {
+    background: var(--ok);
+  }
+
+  .ar-dot.err {
+    background: var(--err);
+  }
+
+  .ar-dot.ac {
+    background: var(--accent);
+  }
+
+  .ar-dot.rival {
+    background: var(--ink-4);
+  }
+
+  .ar-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .ar-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-4);
+    margin-top: 2px;
+  }
+
+  .ar-board-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 0 20px;
+  }
+
+  .ar-board-msg {
+    margin: 0;
+    padding: 0 20px;
+    min-height: 20px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--ink-3);
+  }
+
+  .ar-side-col {
+    display: grid;
+    gap: 18px;
+  }
+
+  .ar-controls {
+    display: grid;
+    gap: 12px;
+    padding: 16px 18px 18px;
+  }
+
+  .ar-live {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+
+  .ar-input-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .ar-input-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    padding: 0 12px;
+  }
+
+  .ar-prefix {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--ink-4);
+    flex: none;
+    padding-right: 8px;
+  }
+
+  .ar-input-text {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: none;
+    padding: 11px 0;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    color: var(--ink);
+  }
+
+  .ar-submit {
+    flex: none;
+    padding-inline: 18px;
+  }
+
+  .ar-keys {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .ar-key {
+    padding: 9px 0;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+  }
+
+  .ar-key:hover {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+    color: var(--accent);
+  }
+
+  .ar-key.fn {
+    color: var(--ink-3);
+  }
+
+  .ar-key.danger-key:hover {
+    background: color-mix(in srgb, var(--err) 10%, transparent);
+    border-color: color-mix(in srgb, var(--err) 35%, var(--line));
+    color: var(--err);
+  }
+
+  .ar-key.wide {
+    grid-column: span 2;
+  }
+
+  .ar-feedback {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink-2);
+    min-height: 42px;
+  }
+
+  .ar-feedback .mark {
+    flex: none;
+    width: 15px;
+    height: 15px;
+    margin-top: 1px;
+    border-radius: 50%;
+    border: 1px solid var(--line-2);
+  }
+
+  .ar-feedback.ok {
+    background: color-mix(in srgb, var(--ok) 9%, var(--paper-2));
+    color: var(--ok);
+  }
+
+  .ar-feedback.ok .mark {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+
+  .ar-feedback.bad {
+    background: color-mix(in srgb, var(--err) 9%, var(--paper-2));
+    color: var(--err);
+  }
+
+  .ar-feedback.bad .mark {
+    background: var(--err);
+    border-color: var(--err);
+  }
+
+  .ar-feedback.warn {
+    background: color-mix(in srgb, var(--warn) 10%, var(--paper-2));
+    color: var(--warn);
+  }
+
+  .ar-feedback.warn .mark {
+    background: var(--warn);
+    border-color: var(--warn);
+  }
+
+  .ar-round-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 14px 18px 16px;
+  }
+
+  .ar-wait {
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+
+  .ar-round {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--ink-4);
+  }
+
+  .ar-conn {
+    margin: 0;
+    padding: 0 18px 16px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-4);
+  }
+
+  .ar-conn.err {
+    color: var(--err);
+  }
+
+  .ar-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translate(-50%, 12px);
+    padding: 10px 18px;
+    border-radius: 100px;
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.24s var(--ease), transform 0.24s var(--ease);
+    z-index: 40;
+  }
+
+  .ar-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ---------- 响应式 ---------- */
+  @media (max-width: 980px) {
+    .ar-layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 720px) {
+    .ar-scoreboard {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+      text-align: center;
+    }
+
+    .ar-side,
+    .ar-side.right {
+      flex-direction: row;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .ar-keys {
+      /* 键都是单字符，7 列在 390 宽也放得下。
+         之前改成 5/4 列会打乱排布（7 8 9 ÷ 换行到 ^ ( ) 4），反而更难按。 */
+      gap: 5px;
+    }
+
+    .ar-key {
+      padding: 10px 0;
+      font-size: 13px;
+    }
+
+    .ar-canvas {
+      aspect-ratio: 1.15;
+    }
+
+    .ar-actions {
+      gap: 8px;
+    }
+
+    .ar-actions .tt-btn.primary {
+      width: 100%;
+      justify-content: center;
+    }
+  }
+
+  @media (max-width: 460px) {
+    .ar-key {
+      padding: 9px 0;
+      font-size: 12px;
+    }
+  }
+</style>
+
+<script>
+  import { W, H, XMIN, XMAX, YMIN, YMAX, keyOf } from '../../../games/function-chess/levels.js';
+  import { tryParse } from '../../../games/function-chess/expr.js';
+  import { createRoom, createRoomCode, pingServer } from '../../../games/function-chess/arena-client.js';
+
+  (() => {
+    'use strict';
+
+    const $ = (s) => document.querySelector(s);
+    const SERVER_KEY = 'yd-arena-server';
+    const NAME_KEY = 'yd-arena-name';
+    const CODE_KEY = 'yd-arena-code';
+
+    /** 默认地址：部署后把这里改成你的 workers 域名 */
+    const DEFAULT_SERVER = '';
+
+    const canvas = $('#arenaBoard');
+    const ctx = canvas.getContext('2d');
+    const input = $('#arenaExpr');
+
+    let room = null;
+    let state = null;
+    let mySeat = 0;
+    let myId = '';
+    let lastThemeKey = document.documentElement.dataset.theme || 'light';
+    let toastTimer = 0;
+    let submitted = false;
+
+    /* ---------------- 本地记忆 ---------------- */
+    function remember(key, val) {
+      try {
+        localStorage.setItem(key, val);
+      } catch {}
+    }
+    function recall(key, fallback = '') {
+      try {
+        return localStorage.getItem(key) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    /* ---------------- 界面小工具 ---------------- */
+    function setStatus(el, text, kind = '') {
+      el.textContent = text;
+      el.className = 'tt-status' + (kind ? ' ' + kind : '');
+    }
+
+    function toast(msg) {
+      const t = $('#arenaToast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function setFeedback(text, type = '') {
+      const box = $('#arenaFeedback');
+      box.className = 'ar-feedback' + (type ? ' ' + type : '');
+      $('#arenaFeedbackText').textContent = text;
+    }
+
+    function setConn(text, isErr = false) {
+      const el = $('#connState');
+      el.textContent = text;
+      el.className = 'ar-conn' + (isErr ? ' err' : '');
+    }
+
+    /* ---------------- 棋盘绘制 ---------------- */
+    function theme() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = (n, fb) => (cs.getPropertyValue(n) || '').trim() || fb;
+      return {
+        bg: g('--paper-2', '#ecf2fb'),
+        grid: g('--line', '#dbe4f2'),
+        axis: g('--line-2', '#c4d2e8'),
+        label: g('--ink-4', '#a0aec4'),
+        accent: g('--accent', '#2563eb'),
+        ok: g('--ok', '#15803d'),
+        err: g('--err', '#b91c1c'),
+        ink: g('--ink', '#0d1729'),
+      };
+    }
+
+    let scene = null;
+
+    /** 每一帧都要画的东西（网格、格块、坐标）先画到离屏画布。
+     *  等人/等开局时 state 还没有棋盘，也照样画出空网格——
+     *  否则画布是一块白板，看起来像加载失败。 */
+    function paintScene() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return null;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+
+      const cw = rect.width / W;
+      const ch = rect.height / H;
+      const T = theme();
+
+      const off = document.createElement('canvas');
+      off.width = canvas.width;
+      off.height = canvas.height;
+      const o = off.getContext('2d');
+      o.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      o.fillStyle = T.bg;
+      o.fillRect(0, 0, rect.width, rect.height);
+
+      const targets = new Set(state?.level?.targets || []);
+      const reds = new Set(state?.level?.reds || []);
+
+      for (let c = 0; c < W; c++) {
+        for (let r = 0; r < H; r++) {
+          const k = keyOf(c, r);
+          const x = c * cw;
+          const y = (H - r - 1) * ch;
+          if (targets.has(k)) {
+            o.globalAlpha = 0.16;
+            o.fillStyle = T.ok;
+            o.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            o.globalAlpha = 1;
+            o.strokeStyle = T.ok;
+            o.lineWidth = 1.4;
+            o.strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+            o.fillStyle = T.ok;
+            o.beginPath();
+            o.arc(x + cw - 8, y + 8, 2, 0, Math.PI * 2);
+            o.fill();
+          } else if (reds.has(k)) {
+            o.globalAlpha = 0.16;
+            o.fillStyle = T.err;
+            o.fillRect(x + 2, y + 2, cw - 4, ch - 4);
+            o.globalAlpha = 1;
+            o.strokeStyle = T.err;
+            o.lineWidth = 1.4;
+            o.strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+            o.fillStyle = T.err;
+            o.beginPath();
+            o.arc(x + cw - 8, y + 8, 2, 0, Math.PI * 2);
+            o.fill();
+          }
+        }
+      }
+
+      // 网格
+      o.strokeStyle = T.grid;
+      o.lineWidth = 1;
+      for (let c = 1; c < W; c++) {
+        o.beginPath();
+        o.moveTo(c * cw, 0);
+        o.lineTo(c * cw, rect.height);
+        o.stroke();
+      }
+      for (let r = 1; r < H; r++) {
+        o.beginPath();
+        o.moveTo(0, r * ch);
+        o.lineTo(rect.width, r * ch);
+        o.stroke();
+      }
+
+      // 坐标轴
+      o.strokeStyle = T.axis;
+      o.lineWidth = 1.4;
+      const ax = ((0 - XMIN) / (XMAX - XMIN)) * rect.width;
+      const ay = ((YMAX - 0) / (YMAX - YMIN)) * rect.height;
+      o.beginPath();
+      o.moveTo(ax, 0);
+      o.lineTo(ax, rect.height);
+      o.moveTo(0, ay);
+      o.lineTo(rect.width, ay);
+      o.stroke();
+
+      // 刻度
+      o.fillStyle = T.label;
+      o.font = '10px ui-monospace, monospace';
+      o.textAlign = 'center';
+      o.textBaseline = 'top';
+      for (let x = XMIN; x <= XMAX; x += 2) {
+        if (x === 0) continue;
+        const px = ((x - XMIN) / (XMAX - XMIN)) * rect.width;
+        o.fillText(String(x), px, ay + 4);
+      }
+      o.textAlign = 'right';
+      o.textBaseline = 'middle';
+      for (let y = YMIN; y <= YMAX; y += 2) {
+        if (y === 0) continue;
+        const py = ((YMAX - y) / (YMAX - YMIN)) * rect.height;
+        o.fillText(String(y), ax - 5, py);
+      }
+
+      scene = { off, rect, T, cw, ch };
+      return scene;
+    }
+
+    function blitScene() {
+      if (!scene) return;
+      const { off, rect } = scene;
+      const dpr = canvas.width / rect.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(off, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    /** 把一条函数画上去 */
+    function strokeCurve(fn, color, width = 2.6, alpha = 1) {
+      if (!scene || !fn) return;
+      const { rect } = scene;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, rect.width, rect.height);
+      ctx.clip();
+      ctx.globalAlpha = alpha;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < 1200; i++) {
+        const x = XMIN + ((XMAX - XMIN) * i) / 1199;
+        let y;
+        try {
+          y = fn(x);
+        } catch {
+          y = NaN;
+        }
+        if (!Number.isFinite(y) || y < YMIN - 1 || y > YMAX + 1) {
+          started = false;
+          continue;
+        }
+        const px = ((x - XMIN) / (XMAX - XMIN)) * rect.width;
+        const py = ((YMAX - y) / (YMAX - YMIN)) * rect.height;
+        if (!started) {
+          ctx.moveTo(px, py);
+          started = true;
+        } else {
+          ctx.lineTo(px, py);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    function draw() {
+      const s = paintScene();
+      if (!s) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      blitScene();
+      const T = s.T;
+
+      // 对手的曲线先画，颜色淡一点，别抢主视觉
+      if (state) {
+        const rival = state.players.find((p) => p.seat !== mySeat && p.expr);
+        if (rival) {
+          const rfn = tryParse(rival.expr);
+          if (rfn) strokeCurve(rfn, T.label, 2, 0.75);
+        }
+      }
+
+      const mine = tryParse(input.value);
+      if (mine) strokeCurve(mine, T.accent);
+
+      if (state && state.roundWinner === mySeat) {
+        ctx.fillStyle = T.ok;
+        ctx.font = '700 12px ui-monospace, monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText('\u2713 WIN', s.rect.width - 12, 10);
+      }
+    }
+
+    /* ---------------- 界面渲染 ---------------- */
+    function renderState(st) {
+      state = st;
+
+      const me = st.players.find((p) => p.seat === mySeat);
+      const rival = st.players.find((p) => p.seat !== mySeat);
+
+      // 座位
+      for (const seat of [1, 2]) {
+        const p = st.players.find((x) => x.seat === seat);
+        const side = $('#side' + seat);
+        side.classList.toggle('me', seat === mySeat);
+        $('#name' + seat).textContent = p ? p.name : '等一个人';
+        $('#wins' + seat).textContent = String(st.wins[seat] ?? 0);
+        const tag = $('#tag' + seat);
+        if (!p) tag.textContent = '';
+        else if (seat === mySeat) tag.textContent = '你';
+        else if (p.solved) tag.textContent = '已解出';
+        else tag.textContent = '对战中';
+        tag.className = 'ar-side-tag' + (p && p.solved ? ' ok' : seat === mySeat ? ' you' : '');
+      }
+
+      $('#roomCode').textContent = st.code;
+      // 等人时还没有「第几局」，写 R0 会让人以为已经打了一局
+      $('#roundBadge').textContent =
+        st.status === 'over' ? 'END' : st.round > 0 ? 'R' + st.round : '\u2014';
+      $('#roundText').textContent = st.matchWinner
+        ? '比赛结束'
+        : st.round > 0
+          ? `第 ${st.round} 局`
+          : '还没开局';
+
+      if (st.level) {
+        $('#levelName').textContent = st.level.name;
+        $('#levelMeta').textContent = `目标 ${st.level.targets.length} · 禁区 ${st.level.reds.length} · 三局两胜`;
+      } else {
+        $('#levelName').textContent = '等待开局';
+        $('#levelMeta').textContent = '两人到齐自动开始';
+      }
+
+      const playing = st.status === 'playing' && !st.roundWinner;
+      $('#arenaSubmit').disabled = !playing || (me && me.solved);
+      input.disabled = st.status !== 'playing';
+      $('#arenaMeter').textContent = playing ? '实时预览' : st.status === 'over' ? '比赛结束' : '等开局';
+
+      // 提示区
+      if (st.status === 'waiting') {
+        $('#arenaMsg').textContent = `等一个人进来。房间码 ${st.code}，发给他就行。`;
+        setFeedback('把房间码发给对手，两人到齐自动开局。');
+      } else if (st.matchWinner) {
+        const win = st.matchWinner === mySeat;
+        $('#arenaMsg').textContent = win ? '比赛赢了。' : '这次输了，再来一场？';
+        setFeedback(win ? '两局到手，整场拿下。' : '对手先拿到两局。', win ? 'ok' : 'bad');
+        $('#rematchBtn').hidden = false;
+        $('#nextRoundBtn').hidden = true;
+      } else if (st.roundWinner) {
+        const win = st.roundWinner === mySeat;
+        $('#arenaMsg').textContent = win
+          ? '这一局你赢了。等对手点「下一局」。'
+          : '这一局对手赢了。点「下一局」接着打。';
+        setFeedback(
+          win ? '解出来了。等对面准备好再开下一局。' : '对手先解出来了。',
+          win ? 'ok' : 'bad'
+        );
+        $('#nextRoundBtn').hidden = false;
+        $('#rematchBtn').hidden = true;
+        $('#roundWait').textContent = st.ready ? `已有 ${st.ready} / ${st.need} 人准备好` : '';
+      } else if (st.status === 'playing') {
+        $('#nextRoundBtn').hidden = true;
+        $('#rematchBtn').hidden = true;
+        $('#roundWait').textContent = '';
+        $('#arenaMsg').textContent = rival ? '对手已进场，开始解题吧。' : '等对手进房。';
+      }
+
+      draw();
+    }
+
+    /* ---------------- 连接 ---------------- */
+    function wire(conn) {
+      conn.on('open', () => {
+        setConn('连接中…');
+      });
+
+      conn.on('message', (msg) => {
+        if (msg.t === 'welcome') {
+          mySeat = msg.you.seat;
+          myId = msg.you.id;
+          $('#joinPanel').hidden = true;
+          $('#roomPanel').hidden = false;
+          setConn('已连接 · 座位 ' + mySeat);
+          $('#serverBadge').textContent = '已连接';
+          $('#serverBadge').className = 'ar-badge on';
+          remember(CODE_KEY, msg.code);
+          return;
+        }
+
+        if (msg.t === 'state') {
+          const wasWaiting = !state || state.status === 'waiting';
+          const prevRound = state ? state.round : 0;
+          const prevWinner = state ? state.roundWinner : null;
+          renderState(msg);
+
+          if (wasWaiting && msg.status === 'playing') {
+            toast('开局！');
+            input.focus();
+          }
+          if (msg.round > prevRound && prevRound > 0) {
+            submitted = false;
+            input.value = '';
+            toast('第 ' + msg.round + ' 局');
+            input.focus();
+          }
+          if (msg.roundWinner && !prevWinner) {
+            submitted = false;
+          }
+          return;
+        }
+
+        if (msg.t === 'verdict') {
+          if (msg.reason === 'syntax') {
+            setFeedback(msg.error || '表达式有问题。', 'bad');
+            return;
+          }
+          if (msg.ok) {
+            setFeedback(`解出来了，用了 ${(msg.ms / 1000).toFixed(1)} 秒。`, 'ok');
+            submitted = true;
+          } else {
+            const text = {
+              red: `曲线进入禁区（约 x=${msg.firstRed?.toFixed(2)}）。`,
+              out: `曲线在 x≈${msg.firstOut?.toFixed(2)} 越出棋盘。`,
+              undefined: `函数在 ${msg.undefinedCount} 个采样点无定义。`,
+              miss: `安全通过，还差 ${msg.targetCount - msg.hitCount} 个目标格。`,
+            }[msg.reason] || '没过。';
+            setFeedback(text, msg.reason === 'miss' ? 'warn' : 'bad');
+          }
+          return;
+        }
+
+        if (msg.t === 'error') {
+          toast(msg.error);
+          return;
+        }
+      });
+
+      conn.on('close', ({ willRetry }) => {
+        if (!willRetry) return;
+        setConn('断线了，正在重连…', true);
+        $('#serverBadge').textContent = '重连中';
+        $('#serverBadge').className = 'ar-badge err';
+      });
+    }
+
+    async function startSession(url, code) {
+      const badge = $('#serverBadge');
+      badge.textContent = '连接中';
+      badge.className = 'ar-badge';
+      setStatus($('#joinStatus'), '正在连接…');
+
+      const probe = await pingServer(url);
+      if (!probe.ok) {
+        setStatus($('#joinStatus'), `连不上：${probe.error}`, 'err');
+        badge.textContent = '未连接';
+        badge.className = 'ar-badge err';
+        return;
+      }
+
+      badge.textContent = '已连接';
+      badge.className = 'ar-badge on';
+      setStatus($('#joinStatus'), '连上了，正在进房间…');
+
+      if (room) room.close();
+      room = createRoom(url, code);
+      wire(room);
+      remember(SERVER_KEY, url);
+    }
+
+    /* ---------------- 交互 ---------------- */
+    async function doCreate() {
+      const url = $('#serverUrl').value.trim();
+      if (!url) {
+        setStatus($('#joinStatus'), '先填房间服务地址。', 'err');
+        $('#serverUrl').focus();
+        return;
+      }
+      setStatus($('#joinStatus'), '正在建房…');
+      try {
+        const code = await createRoomCode(url);
+        $('#joinCode').value = code;
+        toast('房间 ' + code + ' 已创建');
+        await startSession(url, code);
+      } catch (e) {
+        setStatus($('#joinStatus'), e.message, 'err');
+      }
+    }
+
+    async function doJoin() {
+      const url = $('#serverUrl').value.trim();
+      const code = $('#joinCode').value.trim().toUpperCase();
+      if (!url) {
+        setStatus($('#joinStatus'), '先填房间服务地址。', 'err');
+        return;
+      }
+      if (!/^[0-9A-Z]{2,12}$/.test(code)) {
+        setStatus($('#joinStatus'), '房间码是 4 位字母数字。', 'err');
+        $('#joinCode').focus();
+        return;
+      }
+      await startSession(url, code);
+    }
+
+    function leave() {
+      if (room) room.close();
+      room = null;
+      state = null;
+      mySeat = 0;
+      $('#roomPanel').hidden = true;
+      $('#joinPanel').hidden = false;
+      $('#serverBadge').textContent = '未连接';
+      $('#serverBadge').className = 'ar-badge';
+      setStatus($('#joinStatus'), '已离开房间。');
+      setFeedback('输入一个函数，曲线会实时画在棋盘上。');
+      input.value = '';
+      remember(CODE_KEY, '');
+    }
+
+    function submit() {
+      if (!room || !state) return;
+      if (state.status !== 'playing' || state.roundWinner) return;
+      const expr = input.value.trim();
+      if (!expr) return;
+      $('#arenaSubmit').disabled = true;
+      setFeedback('判定中…');
+      room.send({ t: 'submit', expr });
+    }
+
+    /* ---------------- 键盘 ---------------- */
+    function insertAtCursor(text) {
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? input.value.length;
+      input.value = input.value.slice(0, start) + text + input.value.slice(end);
+      const pos = start + text.length;
+      input.setSelectionRange(pos, pos);
+      input.focus();
+      draw();
+    }
+
+    function backspace() {
+      const start = input.selectionStart ?? 0;
+      const end = input.selectionEnd ?? 0;
+      if (start !== end) {
+        input.value = input.value.slice(0, start) + input.value.slice(end);
+        input.setSelectionRange(start, start);
+      } else if (start > 0) {
+        input.value = input.value.slice(0, start - 1) + input.value.slice(start);
+        input.setSelectionRange(start - 1, start - 1);
+      }
+      input.focus();
+      draw();
+    }
+
+    function toggleSign() {
+      const v = input.value.trim();
+      if (!v) return;
+      input.value = v.startsWith('-') ? v.slice(1) : '-' + v;
+      input.focus();
+      draw();
+    }
+
+    /* ---------------- 绑定 ---------------- */
+    $('#serverUrl').value = recall(SERVER_KEY, DEFAULT_SERVER);
+    $('#createBtn').addEventListener('click', doCreate);
+    $('#joinBtn').addEventListener('click', doJoin);
+    $('#leaveBtn').addEventListener('click', leave);
+
+    $('#joinCode').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doJoin();
+    });
+
+    $('#serverUrl').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        if ($('#joinCode').value.trim()) doJoin();
+        else doCreate();
+      }
+    });
+
+    $('#copyCode').addEventListener('click', async () => {
+      if (!state) return;
+      try {
+        await navigator.clipboard.writeText(state.code);
+        toast('房间码已复制');
+      } catch {
+        toast('复制失败，手动记一下：' + state.code);
+      }
+    });
+
+    $('#arenaSubmit').addEventListener('click', submit);
+    input.addEventListener('input', () => draw());
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        submit();
+      }
+    });
+
+    $('#nextRoundBtn').addEventListener('click', () => {
+      if (!room) return;
+      room.send({ t: 'next' });
+      $('#nextRoundBtn').disabled = true;
+      setTimeout(() => ($('#nextRoundBtn').disabled = false), 1200);
+    });
+
+    $('#rematchBtn').addEventListener('click', () => {
+      if (!room) return;
+      room.send({ t: 'rematch' });
+      $('#rematchBtn').disabled = true;
+      setTimeout(() => ($('#rematchBtn').disabled = false), 1200);
+    });
+
+    $('#arenaPad').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const ins = btn.dataset.insert;
+      const act = btn.dataset.action;
+      if (ins) insertAtCursor(ins);
+      else if (act === 'back') backspace();
+      else if (act === 'clear') {
+        input.value = '';
+        input.focus();
+        draw();
+      } else if (act === 'sign') toggleSign();
+    });
+
+    window.addEventListener('resize', () => {
+      // 没有 state 也要重画：空网格同样要跟着容器尺寸走
+      draw();
+    });
+
+    new MutationObserver(() => {
+      const key = document.documentElement.dataset.theme || 'light';
+      if (key === lastThemeKey) return;
+      lastThemeKey = key;
+      draw();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+    // 从别处带着 ?room=XXXX 过来，直接填好房间码
+    const params = new URLSearchParams(location.search);
+    const preset = (params.get('room') || recall(CODE_KEY, '')).toUpperCase();
+    if (/^[0-9A-Z]{2,12}$/.test(preset)) $('#joinCode').value = preset;
+
+    draw();
+  })();
+</script>
