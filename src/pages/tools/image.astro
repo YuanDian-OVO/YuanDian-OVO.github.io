@@ -1,0 +1,670 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('image');
+---
+
+<ToolPage
+  tool={tool}
+  howto="<p>图片从头到尾都不离开你的电脑：浏览器自己解码，再按你选的格式重新编码。没有上传，没有服务器，断网也能用。</p><ul><li>能转 PNG / JPEG / WebP / AVIF 四种。AVIF 和 WebP 要浏览器支持编码才转得出来，不支持的那一张会置灰并写明原因。</li><li>反过来读都读得进来：PNG、JPEG、WebP、AVIF、GIF、BMP 都能当输入，连 SVG 也行（会先栅格化）。</li><li>输出格式和输入相同时，就是「只压缩」——把质量调低，看体积变化。</li><li>JPEG 没有透明通道，透明区域会填成你选的底色，默认是白色。</li><li>质量只在有损格式下有用；PNG 是无损的，调了也不会变。</li></ul>"
+>
+  <div class="dropzone" id="drop">
+    <input type="file" id="file" accept="image/*,.svg" hidden />
+    <span class="drop-icon"><Icon name="upload" size={22} /></span>
+    <b class="drop-title">把图片拖到这里</b>
+    <span class="drop-hint">
+      或者 <button class="linkish" id="btn-pick" type="button">选一个文件</button> · 也可以直接 Ctrl+V 粘贴截图
+    </span>
+  </div>
+
+  <div class="img-file" id="file-card" hidden>
+    <span class="img-file-icon"><Icon name="image" size={18} /></span>
+    <div class="img-file-body">
+      <b class="img-file-name" id="file-name">—</b>
+      <span class="img-file-meta" id="file-meta">—</span>
+    </div>
+    <button class="tt-btn danger" id="btn-remove" type="button">换一张</button>
+  </div>
+
+  <div class="tt-cols" id="work" hidden>
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">转换成</span>
+        <span class="tt-label" id="out-badge"></span>
+      </div>
+      <div class="img-preview" id="preview">
+        <img id="preview-img" alt="转换结果预览" />
+        <span class="img-preview-empty" id="preview-empty">转换后这里显示结果</span>
+      </div>
+      <table class="tt-table">
+        <tbody id="figures"></tbody>
+      </table>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">目标格式</span>
+      </div>
+      <div class="img-formats" id="formats"></div>
+
+      <div class="img-opts" id="opts">
+        <div class="tt-field" id="quality-field">
+          <label for="quality">质量 <b class="img-q" id="quality-value">0.85</b></label>
+          <input class="tt-range" type="range" id="quality" min="10" max="100" step="5" value="85" />
+          <span class="tt-note" id="quality-note">越低体积越小，画质越差。</span>
+        </div>
+
+        <div class="tt-field" id="bg-field" hidden>
+          <label for="bg">透明区域填充</label>
+          <div class="img-bg-row">
+            <input type="color" id="bg" value="#ffffff" />
+            <span class="tt-note">JPEG 不支持透明，透明的部分会变成这个颜色。</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tt-row" id="actions" hidden>
+    <button class="tt-btn primary" id="btn-download" type="button" disabled>
+      <Icon name="download" size={13} /> 下载
+    </button>
+    <button class="tt-btn" id="btn-again" type="button">
+      <Icon name="refresh" size={13} /> 换一张
+    </button>
+    <div class="tt-spacer"></div>
+    <span class="tt-note" id="actions-note"></span>
+  </div>
+
+  <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span>等待图片</p>
+</ToolPage>
+
+<style>
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 38px 24px;
+    border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+    border-radius: var(--radius);
+    background: var(--glass-2);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  }
+  .dropzone:hover,
+  .dropzone.over {
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+  .drop-icon {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    margin-bottom: 6px;
+    border-radius: var(--radius-sm);
+    background: var(--grad-soft);
+    color: var(--accent);
+  }
+  .drop-title {
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .drop-hint {
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .linkish {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  .img-file {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass-2);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .img-file-icon {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    flex: none;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ink) 6%, transparent);
+    color: var(--ink-2);
+  }
+  .img-file-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
+  }
+  .img-file-name {
+    font-size: 14px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .img-file-meta {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  .img-preview {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: 210px;
+    margin: 0 0 4px;
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    background-color: color-mix(in srgb, var(--ink) 4%, transparent);
+    background-image:
+      linear-gradient(45deg, color-mix(in srgb, var(--ink) 7%, transparent) 25%, transparent 25%),
+      linear-gradient(-45deg, color-mix(in srgb, var(--ink) 7%, transparent) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, color-mix(in srgb, var(--ink) 7%, transparent) 75%),
+      linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--ink) 7%, transparent) 75%);
+    background-size: 16px 16px;
+    background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    overflow: hidden;
+  }
+  .img-preview img {
+    display: block;
+    max-width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+  .img-preview-empty {
+    font-size: 12.5px;
+    color: var(--ink-3);
+  }
+  .img-preview img[hidden] + .img-preview-empty {
+    display: block;
+  }
+
+  .img-formats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  /* 格式卡片是脚本里 createElement 出来的，拿不到 Astro 的 scoped 标记，
+     所以这一段必须用 :global 包起来，否则整块样式会静默失效。 */
+  :global(.img-fmt) {
+    position: relative;
+    display: block;
+    cursor: pointer;
+  }
+  :global(.img-fmt input) {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  :global(.img-fmt-body) {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--glass-2);
+    transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+  }
+  :global(.img-fmt-body b) {
+    font-size: 13.5px;
+    font-weight: 650;
+  }
+  :global(.img-fmt-body small) {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+  :global(.img-fmt:hover .img-fmt-body) {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  }
+  :global(.img-fmt input:checked + .img-fmt-body) {
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+  :global(.img-fmt input:checked + .img-fmt-body b) {
+    color: var(--accent);
+  }
+  :global(.img-fmt.is-off) {
+    cursor: not-allowed;
+  }
+  :global(.img-fmt.is-off .img-fmt-body) {
+    opacity: 0.45;
+  }
+
+  .img-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+    margin-top: 2px;
+  }
+  .img-opts .tt-field:first-child {
+    padding-top: 16px;
+  }
+  .img-q {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--accent);
+  }
+  .img-bg-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .img-bg-row input[type='color'] {
+    width: 42px;
+    height: 34px;
+    flex: none;
+    padding: 2px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: transparent;
+    cursor: pointer;
+  }
+  .img-bg-row input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .img-bg-row input[type='color']::-webkit-color-swatch {
+    border: 0;
+    border-radius: 5px;
+  }
+  .img-bg-row .tt-note {
+    min-width: 0;
+  }
+
+  /* 这两条也是塞进 #figures 的 innerHTML 里的，同样要 global。 */
+  :global(.img-ok) {
+    color: var(--ok);
+    font-weight: 600;
+  }
+  :global(.img-warn) {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  @media (max-width: 720px) {
+    .img-formats {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dropzone {
+      padding: 30px 18px;
+    }
+    .img-preview {
+      min-height: 170px;
+    }
+  }
+</style>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const FORMATS = [
+    { key: 'png', mime: 'image/png', ext: 'png', lossy: false, hint: '无损 · 支持透明' },
+    { key: 'jpeg', mime: 'image/jpeg', ext: 'jpg', lossy: true, hint: '有损 · 照片首选' },
+    { key: 'webp', mime: 'image/webp', ext: 'webp', lossy: true, hint: '有损 · 体积最小' },
+    { key: 'avif', mime: 'image/avif', ext: 'avif', lossy: true, hint: '有损 · 压缩率最高' },
+  ];
+
+  // 浏览器不一定会编 AVIF / WebP，先各试一张 1×1 看看真能不能出。
+  function canEncode(mime) {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      return c.toDataURL(mime, 0.6).startsWith('data:' + mime);
+    } catch {
+      return false;
+    }
+  }
+
+  const drop = $('drop');
+  const fileInput = $('file');
+  const fileCard = $('file-card');
+  const fileName = $('file-name');
+  const fileMeta = $('file-meta');
+  const work = $('work');
+  const actions = $('actions');
+  const formatsEl = $('formats');
+  const qualityField = $('quality-field');
+  const quality = $('quality');
+  const qualityValue = $('quality-value');
+  const bgField = $('bg-field');
+  const bg = $('bg');
+  const previewImg = $('preview-img');
+  const previewEmpty = $('preview-empty');
+  const figures = $('figures');
+  const outBadge = $('out-badge');
+  const status = $('status');
+  const btnDownload = $('btn-download');
+  const actionsNote = $('actions-note');
+
+  let source = null; // { file, bitmap, w, h, name, mime, size }
+  let out = null; // { blob, url, w, h, mime, ext }
+  let target = 'webp';
+  let token = 0; // 防抖 + 防旧结果覆盖新结果
+  let timer = 0;
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+  }
+
+  function fmtSize(n) {
+    if (!n && n !== 0) return '—';
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(2) + ' MB';
+  }
+
+  function fmtName(mime) {
+    const hit = FORMATS.find((f) => f.mime === mime);
+    if (hit) return hit.key.toUpperCase();
+    if (mime === 'image/svg+xml') return 'SVG';
+    if (mime === 'image/gif') return 'GIF';
+    if (mime === 'image/bmp') return 'BMP';
+    if (mime === 'image/avif') return 'AVIF';
+    return (mime || '').replace('image/', '').toUpperCase() || '未知';
+  }
+
+  /* ---------- 格式按钮 ---------- */
+  const support = Object.fromEntries(FORMATS.map((f) => [f.mime, f.key === 'png' || canEncode(f.mime)]));
+
+  function buildFormats() {
+    formatsEl.innerHTML = '';
+    for (const f of FORMATS) {
+      const ok = support[f.mime];
+      const label = document.createElement('label');
+      label.className = 'img-fmt' + (ok ? '' : ' is-off');
+      // 用固定的字符串拼，不插 innerHTML，省得为格式名做转义
+      const input = document.createElement('input');
+      input.type = 'radio';
+      input.name = 'fmt';
+      input.value = f.key;
+      input.checked = f.key === target;
+      input.disabled = !ok;
+      const body = document.createElement('span');
+      body.className = 'img-fmt-body';
+      const b = document.createElement('b');
+      b.textContent = f.key.toUpperCase();
+      const small = document.createElement('small');
+      small.textContent = ok ? f.hint : '这个浏览器不支持编码';
+      body.append(b, small);
+      label.append(input, body);
+      label.addEventListener('click', () => {
+        if (!ok) return;
+        target = f.key;
+        syncOptions();
+        schedule();
+      });
+      formatsEl.appendChild(label);
+    }
+    if (!support[FORMATS.find((f) => f.key === target).mime]) {
+      target = 'png';
+      formatsEl.querySelector('input[value="png"]').checked = true;
+    }
+  }
+
+  function syncOptions() {
+    const f = FORMATS.find((x) => x.key === target) || FORMATS[0];
+    qualityField.hidden = !f.lossy;
+    bgField.hidden = f.key !== 'jpeg';
+    // PNG 既不要质量也不要底色，整块「选项」就没必要占位
+    $('opts').hidden = !f.lossy && f.key !== 'jpeg';
+    $('quality-note').textContent = f.key === 'jpeg'
+      ? 'JPEG 压缩比 WebP 弱，同体积下画质差一些。'
+      : '越低体积越小，画质越差。';
+  }
+
+  /* ---------- 读图 ---------- */
+  async function decode(file) {
+    try {
+      return await createImageBitmap(file);
+    } catch {
+      // SVG 和个别格式走 createImageBitmap 会失败，用 <img> 兜底
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      URL.revokeObjectURL(url);
+      return img;
+    }
+  }
+
+  function dimsOf(img) {
+    const w = img.naturalWidth || img.width || 0;
+    const h = img.naturalHeight || img.height || 0;
+    return { w, h };
+  }
+
+  async function load(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type) && !/\.svg$/i.test(file.name)) {
+      setStatus('err', '这个文件不是图片');
+      return;
+    }
+    setStatus('', '正在读图…');
+    let img;
+    try {
+      img = await decode(file);
+    } catch {
+      setStatus('err', '这张图读不出来，换一张试试');
+      return;
+    }
+    let { w, h } = dimsOf(img);
+    if (!w || !h) {
+      w = 1024;
+      h = 1024;
+    }
+
+    if (source && source.url) URL.revokeObjectURL(source.url);
+    source = { file, bitmap: img, w, h, name: file.name, mime: file.type, size: file.size };
+
+    drop.hidden = true;
+    fileCard.hidden = false;
+    work.hidden = false;
+    actions.hidden = false;
+    fileName.textContent = file.name;
+    fileMeta.textContent = `${fmtName(file.type)} · ${w} × ${h} · ${fmtSize(file.size)}`;
+
+    // 默认转成「比原格式更省」的那一档，但保留用户已经选过的
+    if (!formatsEl.childElementCount) buildFormats();
+    syncOptions();
+    schedule();
+  }
+
+  /* ---------- 转换 ---------- */
+  function schedule() {
+    if (!source) return;
+    clearTimeout(timer);
+    timer = setTimeout(convert, 140);
+  }
+
+  async function convert() {
+    if (!source) return;
+    const f = FORMATS.find((x) => x.key === target);
+    if (!f || !support[f.mime]) {
+      setStatus('err', '这个浏览器编不了 ' + target.toUpperCase());
+      return;
+    }
+
+    const my = ++token;
+    const q = Number(quality.value) / 100;
+
+    // 画布有上限，超了就等比缩，并且明说缩过
+    const MAX_SIDE = 12000;
+    const MAX_AREA = 40e6;
+    let w = source.w;
+    let h = source.h;
+    let scaled = false;
+    const sideScale = Math.min(1, MAX_SIDE / Math.max(w, h));
+    const areaScale = Math.min(1, Math.sqrt(MAX_AREA / (w * h)));
+    const scale = Math.min(sideScale, areaScale);
+    if (scale < 1) {
+      w = Math.max(1, Math.round(w * scale));
+      h = Math.max(1, Math.round(h * scale));
+      scaled = true;
+    }
+
+    setStatus('', '正在编码…');
+
+    let blob;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      if (f.mime === 'image/jpeg') {
+        // JPEG 没有 alpha，透明的地方会变黑，先铺底色
+        ctx.fillStyle = bg.value || '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.drawImage(source.bitmap, 0, 0, w, h);
+      blob = await new Promise((res) => canvas.toBlob(res, f.mime, f.lossy ? q : undefined));
+    } catch {
+      blob = null;
+    }
+
+    if (my !== token) return;
+
+    if (!blob || blob.type !== f.mime) {
+      btnDownload.disabled = true;
+      setStatus('err', '编码失败，换成 PNG 试试');
+      return;
+    }
+
+    if (out && out.url) URL.revokeObjectURL(out.url);
+    out = { blob, url: URL.createObjectURL(blob), w, h, mime: f.mime, ext: f.ext };
+
+    previewImg.src = out.url;
+    previewImg.hidden = false;
+    previewEmpty.hidden = true;
+
+    const delta = blob.size - source.size;
+    const pct = source.size ? Math.round((delta / source.size) * 100) : 0;
+    const sign = delta > 0 ? '+' : '';
+    const tone = delta > 0 ? 'warn' : 'ok';
+
+    const rows = [
+      ['源文件', `${fmtName(source.mime)} · ${source.w} × ${source.h} · ${fmtSize(source.size)}`],
+      ['输出', `${f.key.toUpperCase()} · ${w} × ${h} · ${fmtSize(blob.size)}`],
+      ['体积变化', `<span class="img-${tone}">${sign}${pct}%</span>（${sign}${fmtSize(Math.abs(delta))}）`],
+    ];
+    figures.innerHTML = rows
+      .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`)
+      .join('');
+
+    outBadge.textContent = scaled ? `已缩到 ${w} × ${h}` : '';
+    actionsNote.textContent = scaled
+      ? '原图超过画布上限，已等比缩小后再转。'
+      : '';
+
+    btnDownload.disabled = false;
+    setStatus(delta > 0 ? '' : 'ok', `好了 · ${f.key.toUpperCase()} ${fmtSize(blob.size)}`);
+  }
+
+  /* ---------- 下载 ---------- */
+  btnDownload.addEventListener('click', () => {
+    if (!out) return;
+    const base = (source.name || 'image').replace(/\.[^.]+$/, '');
+    const a = document.createElement('a');
+    a.href = out.url;
+    a.download = `${base}.${out.ext}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+
+  /* ---------- 换一张 / 拖放 / 粘贴 ---------- */
+  function reset() {
+    if (source && source.url) URL.revokeObjectURL(source.url);
+    if (out && out.url) URL.revokeObjectURL(out.url);
+    source = null;
+    out = null;
+    token++;
+    drop.hidden = false;
+    fileCard.hidden = true;
+    work.hidden = true;
+    actions.hidden = true;
+    fileInput.value = '';
+    previewImg.hidden = true;
+    previewImg.removeAttribute('src');
+    previewEmpty.hidden = false;
+    figures.innerHTML = '';
+    outBadge.textContent = '';
+    actionsNote.textContent = '';
+    setStatus('', '等待图片');
+  }
+
+  $('btn-remove').addEventListener('click', reset);
+  $('btn-again').addEventListener('click', reset);
+  $('btn-pick').addEventListener('click', (e) => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => load(fileInput.files && fileInput.files[0]));
+
+  ['dragenter', 'dragover'].forEach((ev) =>
+    drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      drop.classList.add('over');
+    }),
+  );
+  ['dragleave', 'dragend'].forEach((ev) =>
+    drop.addEventListener(ev, () => drop.classList.remove('over')),
+  );
+  drop.addEventListener('drop', (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) load(f);
+  });
+  document.addEventListener('paste', (e) => {
+    if (!e.clipboardData) return;
+    const items = [...(e.clipboardData.files || [])];
+    const f = items.find((x) => /^image\//.test(x.type));
+    if (f) {
+      e.preventDefault();
+      load(f);
+    }
+  });
+
+  quality.addEventListener('input', () => {
+    qualityValue.textContent = (Number(quality.value) / 100).toFixed(2);
+    schedule();
+  });
+  bg.addEventListener('input', schedule);
+
+  buildFormats();
+  syncOptions();
+</script>

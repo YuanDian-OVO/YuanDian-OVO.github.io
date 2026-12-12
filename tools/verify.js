@@ -298,8 +298,8 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 15 张（含 3 个未上线）', results.tools.cardCount === 15, String(results.tools.cardCount));
-  check('可用工具链接 12 个', results.tools.links.length === 12, String(results.tools.links.length));
+  check('工具卡共 15 张（含 2 个未上线）', results.tools.cardCount === 15, String(results.tools.cardCount));
+  check('可用工具链接 13 个', results.tools.links.length === 13, String(results.tools.links.length));
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 6 张', results.tools.filterCode.visible === 6, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
@@ -338,6 +338,63 @@ async function main() {
   check('json 排序', results.jsonSort.indexOf('"a"') < results.jsonSort.indexOf('"b"'), results.jsonSort);
 
   await shot('tool-json-1440', { full: true });
+
+  /* ---------- 图片转换 ---------- */
+  await goto(BASE + '/tools/image/');
+  results.imageFormats = await cdp.eval(`(() => ({
+    radios: document.querySelectorAll('#formats input').length,
+    enabled: [...document.querySelectorAll('#formats input')].filter(i => !i.disabled).length,
+  }))()`);
+  check('图片工具 4 种输出格式', results.imageFormats.radios === 4, JSON.stringify(results.imageFormats));
+  check('至少 PNG 可用', results.imageFormats.enabled >= 1, JSON.stringify(results.imageFormats));
+
+  // 造一张 300×200 的 PNG 塞进 input，走真实的 change 事件
+  results.imageSource = await cdp.eval(`(async () => {
+    const c = document.createElement('canvas');
+    c.width = 300; c.height = 200;
+    const g = c.getContext('2d');
+    g.fillStyle = '#3f66f5';
+    g.fillRect(0, 0, 300, 200);
+    g.fillStyle = '#ffffff';
+    g.fillRect(20, 20, 80, 40);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    const dt = new DataTransfer();
+    dt.items.add(new File([blob], 'verify-test.png', { type: 'image/png' }));
+    const input = document.getElementById('file');
+    input.files = dt.files;
+    input.dispatchEvent(new Event('change'));
+    return { bytes: blob.size };
+  })()`);
+
+  await waitFor(
+    async () => cdp.eval(`document.getElementById('btn-download').disabled === false`),
+    { label: '图片转换完成' },
+  );
+  results.imagePng = await cdp.eval(`(() => ({
+    workShown: document.getElementById('work').hidden === false,
+    figures: document.getElementById('figures').textContent,
+    status: document.getElementById('status').textContent,
+    preview: document.getElementById('preview-img').getAttribute('src')?.slice(0, 5),
+  }))()`);
+  check('转换后展开工作区', results.imagePng.workShown === true, JSON.stringify(results.imagePng));
+  check('PNG 输出有尺寸信息', /PNG · 300 × 200/.test(results.imagePng.figures), results.imagePng.figures);
+  check('预览用 blob URL', results.imagePng.preview === 'blob:', String(results.imagePng.preview));
+  check('状态提示成功', /好了/.test(results.imagePng.status), results.imagePng.status);
+
+  // 切 JPEG：应该出现底色选择（JPEG 没有透明通道）
+  await cdp.eval(`document.querySelector('#formats input[value="jpeg"]').click()`);
+  await waitFor(
+    async () => cdp.eval(`/JPEG/.test(document.getElementById('figures').textContent)`),
+    { label: 'JPEG 转换完成' },
+  );
+  results.imageJpeg = await cdp.eval(`(() => ({
+    figures: document.getElementById('figures').textContent,
+    bgShown: document.getElementById('bg-field').hidden === false,
+  }))()`);
+  check('JPEG 输出有尺寸信息', /JPEG · 300 × 200/.test(results.imageJpeg.figures), results.imageJpeg.figures);
+  check('JPEG 显示底色选项', results.imageJpeg.bgShown === true, JSON.stringify(results.imageJpeg));
+
+  await shot('tool-image-1440', { full: true });
 
   /* ---------- Base64 ---------- */
   await goto(BASE + '/tools/base64/');
@@ -844,7 +901,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 29 个页面', results.infra.sitemapCount === 29, String(results.infra.sitemapCount));
+  check('sitemap 收录 30 个页面', results.infra.sitemapCount === 30, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

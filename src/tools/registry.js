@@ -146,13 +146,13 @@ export const TOOLS = [
   },
   {
     slug: 'image',
-    title: '图片压缩',
-    en: 'IMAGE SQUEEZE',
-    desc: '在浏览器里把图片转成 WebP/JPEG 并压缩，可以调质量看体积变化。',
+    title: '图片转换',
+    en: 'IMAGE CONVERT',
+    desc: 'PNG / JPEG / WebP / AVIF 互换，能调质量看体积变化。全程在浏览器里解码编码，图片不上传。',
     category: 'image',
     icon: 'image',
-    tags: ['WebP', '压缩'],
-    ready: false,
+    tags: ['PNG', 'WebP', '压缩'],
+    ready: true,
   },
   {
     slug: 'diff',
