@@ -694,6 +694,29 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
       gap: 5px;
     }
   }
+  /* 不改棋盘坐标与键盘排布，只提升阅读及操作字号。 */
+  .fc-stat-k,
+  .fc-stat-note,
+  .fc-meta,
+  .fc-board-foot,
+  .fc-live,
+  .fc-prefix,
+  .fc-submit,
+  .fc-tab,
+  .fc-key,
+  .fc-meter,
+  .fc-toast,
+  :global(.fc-cell) {
+    font-size: 14px;
+  }
+  .fc-board-msg,
+  .fc-feedback,
+  .fc-hint {
+    font-size: 15px;
+  }
+  .fc-input {
+    font-size: 16px;
+  }
 </style>
 
 <script>

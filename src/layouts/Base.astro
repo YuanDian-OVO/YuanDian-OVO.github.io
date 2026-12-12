@@ -73,7 +73,6 @@ const current = path || Astro.url.pathname;
           <span class="brand-mark">原</span>
           <span class="brand-text">
             <span class="brand-name">{SITE.name}</span>
-            <span class="brand-sub">{SITE.nameEn} · {SITE.tagline}</span>
           </span>
         </a>
 
@@ -107,7 +106,7 @@ const current = path || Astro.url.pathname;
         <div class="footer-inner">
           <div class="footer-brand">
             <div class="brand-name">{SITE.name} · {SITE.nameEn}</div>
-            <p>一堆自己用得上、顺手也给你用的小工具。全部在浏览器里跑，数据不出本机。</p>
+            <p>实用工具与小游戏，打开就能用。</p>
           </div>
           <nav class="footer-links" aria-label="页脚导航">
             {NAV.map((item) => <a href={item.href}>{item.label}</a>)}
@@ -115,8 +114,7 @@ const current = path || Astro.url.pathname;
           </nav>
         </div>
         <div class="footer-bottom">
-          <span>© <span data-year>{SITE.since}</span> {SITE.name} / {SITE.domain}</span>
-          <span>Handwritten HTML · CSS · JS</span>
+          <span>© <span data-year>{SITE.since}</span> {SITE.name}</span>
         </div>
       </div>
     </footer>

@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import GameArt from '../components/GameArt.astro';
-import { FEATURED, READY, TOTAL } from '../tools/registry.js';
+import { FEATURED, READY } from '../tools/registry.js';
 import { READY_GAMES } from '../games/registry.js';
 import { SITE } from '../config.js';
 
@@ -14,20 +14,19 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <p class="eyebrow">{SITE.nameEn} — {SITE.tagline}</p>
         <h1>
-          一堆自己用得上的<br />
-          <span class="hl">小工具</span>。
+          顺手的小工具，<br />
+          <span class="hl">打开就能用。</span>
         </h1>
         <p class="hero-desc">
-          基本上都在浏览器里跑，<strong>不登录、不埋点</strong>。关掉标签页，数据就没了——
-          这是特性，不是缺陷。现在有 {READY.length} 个能用的，还有 {TOTAL - READY.length} 个在图纸上。
+          文本、图片、代码处理，一处搞定。<br />
+          <strong>无需注册</strong>，大部分工具在浏览器本地运行。
         </p>
         <div class="hero-actions">
           <a class="btn" href="/tools/">
             <Icon name="tools" size={15} /> 浏览全部工具
           </a>
-          <a class="btn ghost" href="/about/">这站是干嘛的</a>
+          <a class="btn ghost" href="/games/">玩会儿游戏</a>
         </div>
       </div>
 
@@ -38,18 +37,16 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
             <span class="stat-label">个工具可用</span>
           </div>
           <div class="stat">
-            <span class="stat-num" data-count="0">0</span>
-            <span class="stat-label">个账号要注册</span>
+            <span class="stat-num" data-count={READY_GAMES.length}>{READY_GAMES.length}</span>
+            <span class="stat-label">款小游戏</span>
           </div>
           <div class="stat">
-            <span class="stat-num" data-count="2">2</span>
-            <span class="stat-label">个工具要联网</span>
+            <span class="stat-num" data-count="0">0</span>
+            <span class="stat-label">注册门槛</span>
           </div>
         </div>
         <p class="stat-note">
-          没有后端，没有数据库，没有账号。整个站就是几个 HTML 文件和一堆 <code>.js</code>，
-          扔在 GitHub Pages 上。只有两块会把东西发出去：几何助手的「认题」发一次图片，
-          C++ 编译器发一次源码，两个都得你自己点。
+          C++ 编译与几何识别需联网，提交前由你确认。
         </p>
       </aside>
     </div>
@@ -59,23 +56,20 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     <div class="wrap">
       <div class="section-head">
         <div>
-          <h2 class="section-title"><span class="idx">01</span>常打开的</h2>
-          <p class="section-desc">这几个我自己每天都在用，所以先做。</p>
+          <h2 class="section-title">常用工具</h2>
         </div>
         <a class="section-more" href="/tools/">全部工具 <Icon name="arrowRight" size={14} /></a>
       </div>
 
       <div class="tool-grid">
-        {featured.map((t, i) => (
+        {featured.map((t) => (
           <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
             <div class="tool-top">
               <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-              <span class="tool-no">NO. {String(i + 1).padStart(2, '0')}</span>
             </div>
-            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <h3 class="tool-title">{t.title}</h3>
             <p class="tool-desc">{t.desc}</p>
             <div class="tool-meta">
-              <div class="tool-tags">{t.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
               <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
             </div>
           </a>
@@ -88,8 +82,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     <div class="wrap">
       <div class="section-head">
         <div>
-          <h2 class="section-title"><span class="idx">02</span>顺手做的</h2>
-          <p class="section-desc">不常用，但用到的时候找不到会很烦。</p>
+          <h2 class="section-title">更多工具</h2>
         </div>
       </div>
 
@@ -98,12 +91,10 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
           <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
             <div class="tool-top">
               <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-              <span class="tool-no">TOOL</span>
             </div>
-            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <h3 class="tool-title">{t.title}</h3>
             <p class="tool-desc">{t.desc}</p>
             <div class="tool-meta">
-              <div class="tool-tags">{t.tags.map((tag) => <span class="tag">{tag}</span>)}</div>
               <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
             </div>
           </a>
@@ -116,8 +107,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     <div class="wrap">
       <div class="section-head">
         <div>
-          <h2 class="section-title"><span class="idx">03</span>玩一会儿</h2>
-          <p class="section-desc">工具是为了省时间，游戏是为了花掉时间。</p>
+          <h2 class="section-title">小游戏</h2>
         </div>
         <a class="section-more" href="/games/">全部游戏 <Icon name="arrowRight" size={14} /></a>
       </div>
@@ -132,111 +122,18 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
               <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
               <span class="play-tag">{g.mode} · {g.pace}</span>
             </div>
-            <h3 class="play-title">{g.title}<span class="en">{g.en}</span></h3>
+            <h3 class="play-title">{g.title}</h3>
             <p class="play-desc">{g.desc}</p>
             <span class="play-go">去玩一局 <Icon name="arrowRight" size={13} /></span>
           </div>
         </a>
       ))}
 
-  <section class="section">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title"><span class="idx">04</span>三条原则</h2>
-          <p class="section-desc">愿意用别人做的工具，就得接受别人的规矩。自己做的可以自己定。</p>
-        </div>
-      </div>
-
-      <div class="principles">
-        <div class="principle reveal">
-          <span class="principle-no">I</span>
-          <h3>数据不出浏览器</h3>
-          <p>能在这台机器上算完的，就绝不发出去。哈希、编解码、格式转换都是纯本地计算。</p>
-        </div>
-        <div class="principle reveal">
-          <span class="principle-no">II</span>
-          <h3>不留痕迹</h3>
-          <p>不用登录，不写 cookie，不接统计脚本。刷新即清空，你输入什么只有你看得见。</p>
-        </div>
-        <div class="principle reveal">
-          <span class="principle-no">III</span>
-          <h3>能用就行</h3>
-          <p>界面朴素一点没关系，关键是一次点开就能用。不追求功能大全，只求那几件常用的事不别扭。</p>
-        </div>
-      </div>
     </div>
   </section>
 </Base>
 
 <style>
-  /* ---- 三条原则：三张独立玻璃卡，不再用 1px 拼缝 ---- */
-  .principles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 18px;
-  }
-  .principle {
-    position: relative;
-    padding: 28px 26px 30px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-    transition: transform .35s var(--ease-out), box-shadow .35s var(--ease),
-                border-color .3s var(--ease);
-  }
-  /* 顶部一道渐变色条，悬停时展开 */
-  .principle::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: var(--grad-line);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform .45s var(--ease-out);
-  }
-  .principle:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg), 0 20px 44px -26px rgba(79,123,255,.55);
-  }
-  .principle:hover::before { transform: scaleX(1); }
-  .principle-no {
-    display: inline-grid;
-    place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 10px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0;
-    color: #fff;
-    background: var(--grad);
-    box-shadow: 0 8px 18px -10px rgba(79,123,255,.9);
-  }
-  .principle h3 {
-    font-family: var(--font-display);
-    font-size: 18px;
-    font-weight: 750;
-    letter-spacing: -.015em;
-    margin-top: 16px;
-  }
-  .principle p {
-    margin-top: 10px;
-    font-size: 13px;
-    line-height: 1.8;
-    color: var(--ink-3);
-  }
-  @media (max-width: 860px) {
-    .principles { grid-template-columns: minmax(0, 1fr); }
-  }
-
   /* ---- 游戏卡：玻璃壳 + 左侧艺术区 ---- */
   .play-card {
     display: grid;
@@ -283,13 +180,12 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
   }
   .play-tag {
     font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.08em;
-    color: var(--ink-3);
+    font-size: 14px;
+    letter-spacing: 0;
+    color: var(--ink-2);
     background: color-mix(in srgb, var(--ink) 5%, transparent);
     border-radius: var(--radius-pill);
     padding: 4px 11px;
-    white-space: nowrap;
   }
   .play-title {
     font-family: var(--font-display);
@@ -302,18 +198,11 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     gap: 10px;
     flex-wrap: wrap;
   }
-  .play-title .en {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    font-weight: 400;
-    letter-spacing: 0.14em;
-    color: var(--ink-4);
-  }
   .play-desc {
     margin-top: 10px;
-    font-size: 13.5px;
+    font-size: 16px;
     line-height: 1.8;
-    color: var(--ink-3);
+    color: var(--ink-2);
     flex: 1;
   }
   .play-go {
@@ -321,7 +210,7 @@ const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 13px;
+    font-size: 15px;
     font-weight: 600;
     color: var(--accent);
     transition: gap .25s var(--ease);

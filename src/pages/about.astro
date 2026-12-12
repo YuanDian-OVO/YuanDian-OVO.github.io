@@ -1,110 +1,92 @@
 ---
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { READY, TOTAL } from '../tools/registry.js';
+import { READY } from '../tools/registry.js';
 import { SITE } from '../config.js';
 ---
 
-<Base title="关于" description="这个站是什么、为什么做成这样、怎么做的。" path="/about/">
+<Base title="关于" description="站点功能、玩法来源与隐私说明。" path="/about/">
   <section class="page-head">
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>关于</div>
       <h1>关于这个站</h1>
-      <p class="lede">一个自己攒的工具箱。没有产品经理，没有增长指标，没有登录框。</p>
+      <p class="lede">常用工具、小游戏和学习笔记，无需注册。</p>
     </div>
   </section>
 
   <section class="section" style="padding-top: 32px;">
     <div class="wrap">
       <div class="prose">
-        <h2>为什么要有这个站</h2>
-        <p>
-          因为受不了了。搜一个「JSON 格式化」，第一页全是挂着广告、要注册、要装插件的网站；
-          想算个哈希，得先关掉三个弹窗。这些事本来在浏览器里几百毫秒就能算完。
-        </p>
-        <p>
-          所以就把自己常用的那些做成一个站。<strong>打开就能用，关掉就干净</strong>，
-          没有中间商。
-        </p>
-
-        <h2>里面有什么</h2>
-        <p>
-          现在有 {READY.length} 个能用的工具，另外 {TOTAL - READY.length} 个在图纸上，慢慢补。
-          大致分几类：
-        </p>
+        <h2>站点功能</h2>
+        <p>目前有 {READY.length} 个可用工具，打开即可使用。</p>
         <ul>
           <li><strong>文本</strong>：字数统计、编码转换、URL 处理</li>
           <li><strong>编码</strong>：Base64、哈希、UUID</li>
           <li><strong>开发</strong>：JSON、时间戳、颜色、密码</li>
-          <li><strong>图像</strong>：把视频里的音轨抽出来，转成 Opus / M4A / WAV</li>
-          <li><strong>几何</strong>：几何助手——把题目写成约束，看动点怎么跑、最值出现在哪</li>
+          <li><strong>音视频</strong>：从视频提取音轨，导出 Opus / M4A / WAV</li>
+          <li><strong>几何</strong>：用约束描述题目，探索动点与最值</li>
         </ul>
         <p>
-          几何助手是唯一一个稍微不一样的：它本来是我自己做题用的独立程序，后来才搬进来。
-          引擎（一个 83KB 的纯 JS 文件）在浏览器里实时求解，不联网也能用；只有「拍张照识别题目」
-          这一步需要模型，得你自己配 Key 或者用我搭的中转。
-        </p>
-        <p>
-          视频转音频也值得提一句：整个解码、重采样、编码、封装都在浏览器里做完，
-          没装任何转码服务。AAC 源可以直接把帧抠出来套上 ADTS 头，不重新编码、不损音质。
+          几何助手在浏览器中实时求解；图片识题需要配置模型密钥或使用中转。
+          视频转音频也在本地完成，AAC 源支持直接提取，无需重新编码。
         </p>
 
-        <h2>怎么做出来的</h2>
+        <h2>技术</h2>
         <p>
-          用 <a href="https://astro.build" rel="noopener" target="_blank">Astro</a> 生成静态页面，
-          托管在 GitHub Pages。没有后端，没有数据库，没有构建期之外的服务端代码。
-          每个工具就是一个页面加一段原生 JavaScript——不引框架，因为一个格式化 JSON 的工具不值得下载 200KB。
-        </p>
-        <pre><code>src/
-├─ pages/          每个 .astro 就是一个页面
-│  ├─ index.astro  首页
-│  └─ tools/       工具页，一个 slug 一个文件
-├─ tools/registry.js   工具清单（改这个就能加工具）
-├─ content/notes/      笔记，Markdown
-└─ styles/global.css   全站样式</code></pre>
-
-        <h2>游戏的来路</h2>
-        <p>
-          游戏只有几个，但得单独说一句：<a href="/games/chuange/">穿格</a>的核心玩法不是我想出来的。
-          2026 年 5 月 B 站的 <strong>Shaihai工作室</strong> 先做了《函数棋 Function Chess》——
-          网格上输入函数、让曲线穿过目标格避开禁区，那套机制是他们公开的。
-        </p>
-        <p>
-          这里这版是照着玩法<strong>重新写了一遍实现</strong>：表达式解析器、判定引擎、关卡生成、联机房间全都从零写，
-          12 道关卡是自己设计的，和原作的 90 关对不上，也没有复制任何代码、图片或文案。
-          名字改成了「穿格」，不再沿用原名。想玩原版去看
-          <a href="https://www.bilibili.com/video/BV1PMG26qEtu" rel="noopener" target="_blank">那个视频</a>，
-          比这个完整得多。
+          使用 <a href="https://astro.build" rel="noopener" target="_blank">Astro</a>
+          生成静态页面，托管于 GitHub Pages；工具使用原生 JavaScript。
         </p>
 
-        <h2>关于隐私</h2>
+        <h2>玩法来源</h2>
         <p>
-          除了几何助手的识别功能，这个站没有统计脚本、没有 cookie、没有第三方请求。
-          你输入的东西<strong>不会离开这台电脑</strong>——因为压根没有能接收它的服务器。
+          <a href="/games/chuange/">穿格</a>的核心玩法来自 <strong>Shaihai工作室</strong>
+          于 2026 年 5 月发布的《函数棋 Function Chess》：输入函数，让曲线穿过目标格并避开禁区。
+          <a href="https://www.bilibili.com/video/BV1PMG26qEtu" rel="noopener" target="_blank">查看原作视频</a>。
         </p>
         <p>
-          几何助手是个例外，但它把话说清楚：内置的四道样题完全本地；只有你点「识别这张图」时，
-          那张图才会被发出去——发给你自己配的地址，或者直接发给 DeepSeek。图片处理在本地先压到 1600px，
-          不会带上任何账号信息。
+          本站独立实现表达式解析、判定、关卡生成和联机房间，另行设计了 12 道关卡，
+          未复制原作代码、图片或文案。
+        </p>
+
+        <h2>隐私</h2>
+        <p>
+          本站不使用统计脚本或 Cookie。工具默认在浏览器本地处理输入；
+          几何识题、联机等联网功能会按各自页面的说明发送必要数据。
+          C++ 在线编译会将源码上传至 <a href="https://wandbox.org" rel="noopener" target="_blank">wandbox.org</a>。
+        </p>
+        <p>
+          几何助手的内置样题在本地运行。点击「识别这张图」后，图片会先在本地压缩至 1600px，
+          再发送到你配置的地址或 DeepSeek；不附带账号信息。
         </p>
 
         <h2>联系</h2>
         <p>
-          有问题或者想要个什么工具，去 <a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
-          提 issue。或者直接自己 fork 一个改，反正代码都在那儿。
+          反馈问题或建议，请前往
+          <a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
+          提交 issue，也可 fork 项目自行修改。
         </p>
 
         <hr />
-
-        <p style="color: var(--ink-3); font-size: 13.5px;">
-          {SITE.name} / {SITE.nameEn} · {SITE.domain} · 建于 {SITE.since}
-        </p>
+        <p class="site-info">{SITE.name} · 建于 {SITE.since}</p>
       </div>
 
       <div style="margin-top: 40px; display: flex; gap: 10px; flex-wrap: wrap;">
-        <a class="btn" href="/tools/"><Icon name="tools" size={15} /> 去看看工具</a>
+        <a class="btn" href="/tools/"><Icon name="tools" size={15} /> 工具</a>
         <a class="btn ghost" href="/notes/">笔记</a>
       </div>
     </div>
   </section>
 </Base>
+
+<style>
+  .crumb {
+    font-size: 14px;
+  }
+  .prose {
+    font-size: 16px;
+  }
+  .prose .site-info {
+    color: var(--ink-3);
+    font-size: 14px;
+  }
+</style>

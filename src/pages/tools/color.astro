@@ -124,6 +124,15 @@ const tool = getTool('color');
     filter: brightness(1.06);
     transform: translateY(-2px);
   }
+  .preview span:last-child {
+    font-size: 15px !important;
+  }
+  :global(.swatch span:first-child) {
+    font-size: 14px;
+  }
+  :global(#contrast-rows td:last-child) {
+    font-size: 14px !important;
+  }
   @media (max-width: 720px) {
     .palette { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }

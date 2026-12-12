@@ -20,8 +20,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
       <div class="crumb"><a href="/">首页</a><span>/</span>工具</div>
       <h1>全部工具</h1>
       <p class="lede">
-        {READY.length} 个已经能用的小工具，绝大多数在浏览器里跑。<strong>不登录、不埋点</strong
-        >——关掉标签页，数据就没了，这是特性不是缺陷。只有 C++ 编译器和几何识别会把东西发出去，而且都得你自己点。
+        {READY.length} 个工具，按需取用。无需注册；C++ 编译与几何识别需联网。
       </p>
     </div>
   </section>
@@ -35,7 +34,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
             <input
               type="search"
               id="tool-search"
-              placeholder="搜工具名、描述或标签…"
+              placeholder="搜索工具…"
               autocomplete="off"
               spellcheck="false"
               aria-label="搜索工具"
@@ -52,11 +51,11 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
             </button>
           ))}
         </div>
-        <p class="count-line" id="count-line">共 {READY.length} 个可用 · {TOOLS.length} 个在册</p>
+        <p class="count-line" id="count-line" role="status" aria-live="polite">{READY.length} 个可用工具</p>
       </div>
 
       <div class="tool-grid" id="tool-grid">
-        {TOOLS.map((t, i) => (
+        {TOOLS.map((t) => (
           <a
             class:list={['tool-card', 'reveal', !t.ready && 'is-soon']}
             href={t.ready ? `/tools/${t.slug}/` : undefined}
@@ -66,16 +65,10 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
           >
             <div class="tool-top">
               <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-              <span class="tool-no">
-                {t.ready ? `NO. ${String(i + 1).padStart(2, '0')}` : 'SOON'}
-              </span>
             </div>
-            <h3 class="tool-title">{t.title}<span class="en">{t.en}</span></h3>
+            <h3 class="tool-title">{t.title}</h3>
             <p class="tool-desc">{t.desc}</p>
             <div class="tool-meta">
-              <div class="tool-tags">
-                {t.tags.map((tag) => <span class="tag">{tag}</span>)}
-              </div>
               <span class="tool-go">
                 {t.ready ? '打开' : '筹备中'} <Icon name="arrowRight" size={13} />
               </span>
@@ -131,7 +124,6 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
   const empty = document.getElementById('empty');
   const countLine = document.getElementById('count-line');
   const cards = [...grid.querySelectorAll('.tool-card')];
-  const total = cards.length;
   const readyTotal = cards.filter((c) => c.dataset.ready === '1').length;
 
   let cat = 'all';
@@ -147,13 +139,13 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
       if (ok) shown++;
     }
     empty.hidden = shown > 0;
-    const chipText = cat === 'all' ? '' : (chips.querySelector(`[data-cat="${cat}"]`)?.textContent ?? '');
-    const catLabel = chipText.replace(/\d+/g, '').trim();
+
+
     countLine.textContent = q
-      ? `筛选后 ${shown} 个 · 关键词「${q}」 / 共 ${total} 个`
+      ? `找到 ${shown} 个工具`
       : cat === 'all'
-        ? `共 ${readyTotal} 个可用 · ${total} 个在册`
-        : `${catLabel}类 ${shown} 个 / 共 ${total} 个`;
+        ? `${readyTotal} 个可用工具`
+        : `${shown} 个工具`;
   }
 
   chips.addEventListener('click', (e) => {

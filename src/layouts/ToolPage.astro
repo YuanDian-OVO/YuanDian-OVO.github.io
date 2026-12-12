@@ -33,7 +33,7 @@ const { tool, howto } = Astro.props;
           <div set:html={howto} />
           <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap;">
             <a class="tt-btn" href="/tools/">
-              <Icon name="arrowRight" size={13} /> 返回全部工具
+              <Icon name="arrowRight" size={13} /> 全部工具
             </a>
           </div>
         </div>
@@ -41,3 +41,20 @@ const { tool, howto } = Astro.props;
     </div>
   </section>
 </Base>
+
+<style>
+  .crumb,
+  .tt-btn {
+    font-size: 14px;
+  }
+  .prose-tool {
+    font-size: 15px;
+  }
+  .prose-tool :global(p),
+  .prose-tool :global(li) {
+    font-size: 15px;
+  }
+  .prose-tool :global(code) {
+    font-size: 14px;
+  }
+</style>

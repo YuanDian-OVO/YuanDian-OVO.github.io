@@ -980,7 +980,7 @@ async function main() {
     h1: document.querySelector('h1')?.textContent,
     h2: document.querySelectorAll('.prose h2').length,
   }))()`);
-  check('关于页 6 个 h2', results.about.h2 === 6, String(results.about.h2));
+  check('关于页 5 个 h2', results.about.h2 === 5, String(results.about.h2));
   await shot('about-1440', { full: true });
 
   /* ---------- 404 ---------- */
@@ -1013,7 +1013,7 @@ async function main() {
   })()`);
   check('工具页有密度切换按钮', results.density.before.btn === 2, JSON.stringify(results.density.before));
   check('默认经典 3 列', results.density.before.cols === 3, String(results.density.before.cols));
-  check('紧凑后 4 列', results.density.compact.cols === 4, JSON.stringify(results.density.compact));
+  check('紧凑模式保留可读的 3 列', results.density.compact.cols === 3, JSON.stringify(results.density.compact));
   check('紧凑后卡片内边距变小', results.density.compact.pad === '16px', results.density.compact.pad);
   check('密度存在 localStorage', results.density.compact.ls === 'compact', String(results.density.compact.ls));
   check('紧凑下筛选仍正确', results.density.compact.filtered === 6, String(results.density.compact.filtered));

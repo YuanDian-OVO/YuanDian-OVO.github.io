@@ -100,6 +100,10 @@ const {
 </Base>
 
 <style>
+  .crumb,
+  .tt-btn {
+    font-size: 14px;
+  }
   .crumb-here {
     color: var(--ink);
   }
@@ -128,7 +132,7 @@ const {
   }
   .rule-toc-title {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--ink-4);
@@ -147,7 +151,7 @@ const {
     align-items: baseline;
     padding: 7px 11px;
     border-radius: var(--radius-sm);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--ink-3);
     transition:
@@ -165,7 +169,7 @@ const {
   }
   .rule-toc-no {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     opacity: 0.7;
   }
   .rule-back {
@@ -175,7 +179,7 @@ const {
     margin-top: 4px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .rule-back:hover {
@@ -205,7 +209,7 @@ const {
   }
   .rule-no {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.04em;
     color: #fff;
@@ -222,19 +226,24 @@ const {
   }
 
   .rule-html {
-    font-size: 14.5px;
+    font-size: 16px;
     line-height: 1.95;
     color: var(--ink-2);
   }
   .rule-html :global(p) {
     margin: 0 0 0.9em;
   }
+  .rule-html :global(pre) {
+    max-width: 100%;
+    overflow-x: auto;
+    box-sizing: border-box;
+  }
 
   .rule-aside {
     margin-top: 44px;
     padding-top: 26px;
     border-top: 1px solid var(--line);
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.85;
     color: var(--ink-3);
   }
@@ -261,7 +270,7 @@ const {
       padding: 6px 13px;
       border: 1px solid var(--line);
       border-radius: var(--radius-pill);
-      font-size: 12px;
+      font-size: 14px;
     }
     .rule-toc a[aria-current='true'] {
       border-color: transparent;

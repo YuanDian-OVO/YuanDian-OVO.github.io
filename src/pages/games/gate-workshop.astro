@@ -903,7 +903,7 @@ const howto = `
       height: clamp(210px, 40vh, 330px);
     }
     .gw-title {
-      font-size: 13px;
+      font-size: 14px;
     }
     .gw-goal {
       font-size: 10.5px;
@@ -1031,6 +1031,16 @@ const howto = `
     .gw-main {
       grid-template-columns: 52px minmax(0, 1fr) 40px;
     }
+  }
+  /* 电路板、元件、真值表保持按画布缩放，仅改善普通说明与操作。 */
+  .gw-goal,
+  .gw-btn,
+  .gw-drawer-label,
+  .gw-toast {
+    font-size: 14px;
+  }
+  .gw-rotate-sub {
+    font-size: 15px !important;
   }
 </style>
 

@@ -780,7 +780,7 @@ const MODES = [
     }
     .tf-key {
       height: 34px;
-      font-size: 13px;
+      font-size: 14px;
     }
     .tf-board {
       padding: 8px;
@@ -793,6 +793,31 @@ const MODES = [
       min-height: 0;
       font-size: 11.5px;
     }
+  }
+  /* 普通文字不随窄屏缩成小字；牌面数字、花色和已用标记不变。 */
+  .tf-mode-note,
+  .tf-mode-best,
+  .tf-menu-tip,
+  .tf-menu-tip kbd,
+  .tf-badge span,
+  .tf-badge i,
+  .tf-stat span,
+  .tf-timer span,
+  .tf-icon,
+  .tf-goal,
+  .tf-btn,
+  .tf-btn-primary kbd,
+  .tf-toast {
+    font-size: 14px;
+  }
+  .tf-menu-lead,
+  .tf-hint,
+  .tf-result p {
+    font-size: 15px;
+  }
+  .tf-expr,
+  .tf-expr::placeholder {
+    font-size: 16px;
   }
 </style>
 
