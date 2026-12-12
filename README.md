@@ -74,6 +74,7 @@ yuandian-blog/
 │  ├─ content.config.ts     # 笔记 collection 的 schema
 │  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready / rules
 │  ├─ games/chuange/ # 穿格的四层实现，见下
+│  ├─ games/twentyfour/ # 24 点的出题与判定（精确分数），见下
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  ├─ oi/registry.js        # OI 分区清单：slug / 名称 / 简介 / 图标 / ready
 │  └─ config.js             # 站点信息与导航
@@ -331,6 +332,20 @@ const sections = [
 | `storage.js` | 存档读写、字段收敛、可移植 JSON 的导出与校验。 |
 
 页面文件只负责画面、键盘和事件绑定。改规则改前三层，改界面改最后这层。
+
+### 24 点的出题与判定
+
+`src/games/twentyfour/solve.js` 一个文件搞定，同样是纯函数、能单独 `import` 到 Node 里跑：
+
+| 导出 | 作用 |
+| --- | --- |
+| `frac` / `fAdd` / `fSub` / `fMul` / `fDiv` / `fEq` | 分子分母两个整数的精确分数，加减乘除都约分。判定全程不碰浮点。 |
+| `makePuzzle(mode, rand)` | 构造式出题：先随机拼一棵算式树，算出 24 就把叶子当牌面。保证有解，六张牌也不卡。 |
+| `tokenize` / `evaluate` | 算式词法 + 递归下降求值，认全角符号、`A/J/Q/K`、一元负号。 |
+| `checkCards` / `judge` | 校验「每张牌各用一次」并给出中文诊断；失败原因按「写错 → 牌没用全 → 中间出分数 → 结果不是 24」排序。 |
+| `scoreFor` | 基础分按用时递减（110 起、每秒 2 分、最低 20），提示减半，连胜每题 +10 最多 +50。 |
+
+出题走构造而不是穷举，是因为四张牌靠暴力搜还能跑，六张牌的括号组合上千万，穷举出题会卡住主线程。
 
 ### 加一篇笔记
 

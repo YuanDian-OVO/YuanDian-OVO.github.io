@@ -1,0 +1,1287 @@
+---
+/**
+ * 24 点 · TWENTY FOUR
+ *
+ * 四张牌，加减乘除，算出 24。
+ *
+ * 判定全部在 src/games/twentyfour/solve.js 里，走分数不碰浮点——
+ * 8÷(3−8÷3) 这种答案浮点算是 23.999999999999996，直接用 === 判会判错。
+ * 这个文件只负责画面、键盘和存档。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('twentyfour');
+
+const howto = `
+  <p><strong>目标</strong>：用四张牌上的四个数，靠 <code>+ − × ÷</code> 和括号凑出 24。每张牌用一次，可以不用完顺序。</p>
+  <ol>
+    <li>点牌面上的数字把它填进算式，或者直接用键盘打字。</li>
+    <li>按<strong>提交</strong>（或回车）判定。算对了自动出下一题，算错了会告诉你算出来是多少。</li>
+    <li>连续答对会累积<strong>连胜</strong>，每连胜一题多拿 10 分，最多加 50。</li>
+    <li>卡住了可以点<strong>提示</strong>看一种解法——但这题基础分减半，连胜清零。</li>
+  </ol>
+  <p><strong>关于分数</strong>：普通模式全程只允许整数，中间出现 7÷2 会直接判不合法；困难模式和六张模式允许分数，很多「看起来无解」的牌其实要绕一下分数，比如 <code>8 ÷ (3 − 8 ÷ 3) = 24</code>。</p>
+  <p>判定用的是精确分数，不是浮点，所以 <code>3.0000000001</code> 这种误差不会误伤你。</p>
+`;
+
+const MODES = [
+  { key: 'normal', name: '普通', note: '四张牌 · 只用整数' },
+  { key: 'hard', name: '困难', note: '四张牌 · 可用分数' },
+  { key: 'big', name: '六张', note: '六张牌 · 可用分数' },
+  { key: 'timed', name: '限时', note: '四张牌 · 每题 60 秒' },
+];
+---
+
+<GamePage
+  game={game}
+  lede="四张牌，加减乘除，凑出 24。判定走精确分数，8÷(3−8÷3) 这种也能算对。"
+  howto={howto}
+>
+  <div class="tf-stage" id="stage">
+    <!-- ---------- 模式选择 ---------- -->
+    <section class="tf-menu" id="menuScreen">
+      <p class="tf-menu-lead">选一种玩法。</p>
+      <div class="tf-modes">
+        {MODES.map((m) => (
+          <button class="tf-mode" type="button" data-start={m.key}>
+            <span class="tf-mode-name">{m.name}</span>
+            <span class="tf-mode-note">{m.note}</span>
+            <span class="tf-mode-best">最高 <b data-best={m.key}>0</b></span>
+          </button>
+        ))}
+      </div>
+      <p class="tf-menu-tip">
+        也可以直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> 选模式。
+      </p>
+    </section>
+
+    <!-- ---------- 牌桌 ---------- -->
+    <section class="tf-game" id="gameScreen" hidden>
+      <header class="tf-bar">
+        <div class="tf-bar-l">
+          <button class="tf-badge" id="menuBtn" type="button" title="返回模式选择">
+            <span id="modeName">普通</span>
+            <i>返回</i>
+          </button>
+          <div class="tf-stats">
+            <div class="tf-stat">
+              <span>得分</span>
+              <b id="score">0</b>
+            </div>
+            <div class="tf-stat">
+              <span>连胜</span>
+              <b id="streak">0</b>
+            </div>
+            <div class="tf-stat">
+              <span>第几题</span>
+              <b id="level">1</b>
+            </div>
+          </div>
+        </div>
+        <div class="tf-bar-r">
+          <div class="tf-timer" id="timerWrap">
+            <span id="timerLabel">本题用时</span>
+            <b id="timer">00:00</b>
+          </div>
+          <button class="tf-icon" id="pauseBtn" type="button" aria-label="暂停">暂停</button>
+        </div>
+      </header>
+
+      <div class="tf-main">
+        <!-- 牌面 -->
+        <div class="tf-board-wrap">
+          <div class="tf-board" id="board" aria-label="牌面"></div>
+          <p class="tf-goal" id="goal">第 1 题</p>
+        </div>
+
+        <!-- 算式与键盘 -->
+        <aside class="tf-side">
+          <div class="tf-expr-wrap">
+            <span class="tf-expr-eq" aria-hidden="true">=</span>
+            <input
+              class="tf-expr"
+              id="expr"
+              type="text"
+              inputmode="text"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              aria-label="算式"
+              placeholder="在这里写算式，比如 (1+2+3)×4"
+            />
+            <button class="tf-icon tf-icon-sm" id="undoBtn" type="button" aria-label="退格">⌫</button>
+          </div>
+
+          <p class="tf-hint" id="hintline" aria-live="polite">
+            点牌面或键盘输入，每张牌各用一次，只用 + − × ÷ 和括号。
+          </p>
+
+          <div class="tf-keys" id="keys">
+            <button class="tf-key" type="button" data-insert="7">7</button>
+            <button class="tf-key" type="button" data-insert="8">8</button>
+            <button class="tf-key" type="button" data-insert="9">9</button>
+            <button class="tf-key tf-key-op" type="button" data-insert="/">÷</button>
+
+            <button class="tf-key" type="button" data-insert="4">4</button>
+            <button class="tf-key" type="button" data-insert="5">5</button>
+            <button class="tf-key" type="button" data-insert="6">6</button>
+            <button class="tf-key tf-key-op" type="button" data-insert="*">×</button>
+
+            <button class="tf-key" type="button" data-insert="1">1</button>
+            <button class="tf-key" type="button" data-insert="2">2</button>
+            <button class="tf-key" type="button" data-insert="3">3</button>
+            <button class="tf-key tf-key-op" type="button" data-insert="-">−</button>
+
+            <button class="tf-key" type="button" data-insert="0">0</button>
+            <button class="tf-key tf-key-op" type="button" data-insert="(">(</button>
+            <button class="tf-key tf-key-op" type="button" data-insert=")">)</button>
+            <button class="tf-key tf-key-op" type="button" data-insert="+">+</button>
+          </div>
+
+          <div class="tf-actions">
+            <button class="tf-btn tf-btn-primary" id="submitBtn" type="button">
+              提交 <kbd>Enter</kbd>
+            </button>
+            <button class="tf-btn" id="clearBtn" type="button">清空</button>
+            <button class="tf-btn" id="hintBtn" type="button" title="看一种解法：本题基础分减半，连胜清零">
+              提示
+            </button>
+            <button class="tf-btn" id="newBtn" type="button" title="换一题：连胜清零">换一题</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <div class="tf-toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+</GamePage>
+
+<style is:global>
+  /* ================= 舞台 ================= */
+  .tf-stage {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper-2);
+  }
+
+  /* ================= 模式选择 ================= */
+  .tf-menu-lead {
+    margin: 0 0 14px;
+    font-size: 13px;
+    color: var(--ink-3);
+    letter-spacing: 0.04em;
+  }
+  .tf-modes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .tf-mode {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 16px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
+  }
+  .tf-mode:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .tf-mode:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tf-mode-name {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .tf-mode-note {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-3);
+  }
+  .tf-mode-best {
+    margin-top: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-4);
+    font-variant-numeric: tabular-nums;
+  }
+  .tf-mode-best b {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .tf-menu-tip {
+    margin: 16px 0 0;
+    font-size: 12px;
+    color: var(--ink-4);
+  }
+  .tf-menu-tip kbd {
+    display: inline-block;
+    min-width: 18px;
+    padding: 1px 5px;
+    border: 1px solid var(--line-2);
+    border-radius: 4px;
+    background: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    text-align: center;
+  }
+
+  /* ================= 顶栏 ================= */
+  .tf-game {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .tf-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .tf-bar-l,
+  .tf-bar-r {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .tf-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    padding: 6px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.18s var(--ease);
+  }
+  .tf-badge:hover {
+    border-color: var(--accent);
+  }
+  .tf-badge span {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+  .tf-badge i {
+    font-style: normal;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--ink-4);
+    text-transform: uppercase;
+  }
+  .tf-stats {
+    display: flex;
+    gap: 18px;
+  }
+  .tf-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .tf-stat span {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--ink-4);
+  }
+  .tf-stat b {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tf-timer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+  }
+  .tf-timer span {
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    color: var(--ink-4);
+  }
+  .tf-timer b {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .tf-timer.is-urgent b {
+    color: var(--err);
+  }
+  .tf-icon {
+    padding: 6px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: border-color 0.18s var(--ease), color 0.18s var(--ease);
+  }
+  .tf-icon:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+  .tf-icon-sm {
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+  }
+
+  /* ================= 主布局 ================= */
+  .tf-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  /* ================= 牌面 ================= */
+  .tf-board-wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .tf-board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+  }
+  .tf-board.is-six {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .tf-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 5 / 7;
+    padding: 8px;
+    border: 1px solid rgba(13, 21, 38, 0.14);
+    border-radius: 10px;
+    background: #fdfcf7;
+    color: #1b2338;
+    font: inherit;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(13, 21, 38, 0.08), 0 10px 24px -18px rgba(13, 21, 38, 0.5);
+    transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease),
+      border-color 0.16s var(--ease), opacity 0.16s var(--ease);
+  }
+  .tf-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+    box-shadow: 0 2px 4px rgba(13, 21, 38, 0.1), 0 18px 34px -20px rgba(13, 21, 38, 0.55);
+  }
+  .tf-card:active {
+    transform: translateY(-1px);
+  }
+  .tf-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tf-card.is-red {
+    color: #b3202f;
+  }
+  .tf-card.is-used {
+    opacity: 0.45;
+  }
+  .tf-card.is-used::after {
+    content: "已用";
+    position: absolute;
+    inset: auto 6px 6px auto;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(13, 21, 38, 0.72);
+    color: #fff;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+  .tf-card.is-solved {
+    border-color: var(--ok);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+  .tf-card-rank {
+    font-family: var(--font-display);
+    font-size: clamp(30px, 5.2vw, 54px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    font-variant-numeric: lining-nums;
+  }
+  .tf-card-suit {
+    position: absolute;
+    right: 7px;
+    bottom: 6px;
+    font-size: clamp(12px, 1.6vw, 16px);
+    line-height: 1;
+    opacity: 0.72;
+  }
+  .tf-card-suit-tl {
+    position: absolute;
+    left: 7px;
+    top: 5px;
+    font-size: clamp(10px, 1.4vw, 13px);
+    line-height: 1;
+    opacity: 0.5;
+  }
+
+  .tf-goal {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-4);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= 右侧 ================= */
+  .tf-side {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+  }
+
+  .tf-expr-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px 0 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    transition: border-color 0.18s var(--ease);
+  }
+  .tf-expr-wrap:focus-within {
+    border-color: var(--accent);
+  }
+  .tf-expr-wrap.is-bad {
+    border-color: var(--err);
+    animation: tf-shake 0.32s var(--ease);
+  }
+  .tf-expr-eq {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    color: var(--ink-4);
+  }
+  .tf-expr {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    letter-spacing: 0.02em;
+  }
+  .tf-expr:focus {
+    outline: none;
+  }
+  .tf-expr::placeholder {
+    color: var(--ink-4);
+    font-family: var(--font-body);
+    font-size: 12.5px;
+    letter-spacing: 0;
+  }
+
+  .tf-hint {
+    margin: 0;
+    min-height: 34px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--ink-3);
+  }
+  .tf-hint.is-good {
+    color: var(--ok);
+  }
+  .tf-hint.is-bad {
+    color: var(--err);
+  }
+  .tf-hint.is-warn {
+    color: var(--warn);
+  }
+
+  .tf-keys {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tf-key {
+    height: 40px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    cursor: pointer;
+    transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+  }
+  .tf-key:hover {
+    background: var(--paper-3);
+    border-color: var(--line-2);
+  }
+  .tf-key:active {
+    background: var(--accent-soft);
+  }
+  .tf-key:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .tf-key-op {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .tf-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tf-btn {
+    padding: 10px 12px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
+  }
+  .tf-btn:hover {
+    border-color: var(--accent);
+  }
+  .tf-btn-primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .tf-btn-primary:hover {
+    background: var(--accent-2);
+    border-color: transparent;
+  }
+  .tf-btn-primary kbd {
+    margin-left: 4px;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.22);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 400;
+  }
+
+  /* ================= 提示条 ================= */
+  .tf-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 60;
+    transform: translate(-50%, 10px);
+    padding: 9px 16px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper-3);
+    color: var(--ink);
+    font-size: 13px;
+    box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
+  }
+  .tf-toast[hidden] {
+    display: none;
+  }
+  .tf-toast.is-show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .tf-toast.is-bad {
+    border-color: var(--err);
+    color: var(--err);
+  }
+
+  /* ================= 结算 ================= */
+  .tf-result {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 82%, transparent);
+    backdrop-filter: blur(4px);
+    text-align: center;
+  }
+  .tf-result h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-display);
+    font-size: 22px;
+    font-weight: 600;
+  }
+  .tf-result p {
+    margin: 0 0 16px;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  @keyframes tf-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  /* ================= 响应式 ================= */
+  /* 平板 / 窄桌面：右侧栏压窄 */
+  @media (max-width: 1000px) {
+    .tf-main {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+  }
+
+  /* 单列：牌面在上，键盘在下 */
+  @media (max-width: 820px) {
+    .tf-stage {
+      padding: 12px;
+    }
+    .tf-main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .tf-modes {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .tf-board {
+      /* 单列时牌面独占一行，牌会大得离谱，把键盘挤到屏幕外去。
+         给一个上限，牌保持可读尺寸，键盘也跟着上得来。 */
+      max-width: 520px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 14px;
+      gap: 10px;
+    }
+    .tf-board.is-six {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tf-side {
+      padding: 12px;
+    }
+    .tf-bar {
+      gap: 10px;
+    }
+    .tf-stats {
+      gap: 14px;
+    }
+  }
+
+  /* 手机竖屏：顶栏压扁，键盘放大到拇指够得着 */
+  @media (max-width: 480px) {
+    .tf-stage {
+      padding: 10px;
+      gap: 10px;
+    }
+    .tf-badge i {
+      display: none;
+    }
+    .tf-stat span,
+    .tf-timer span {
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+    .tf-stat b,
+    .tf-timer b {
+      font-size: 14px;
+    }
+    .tf-stats {
+      gap: 11px;
+    }
+    .tf-board {
+      padding: 10px;
+      gap: 7px;
+    }
+    .tf-board.is-six {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .tf-card {
+      border-radius: 7px;
+    }
+    .tf-card-suit-tl {
+      display: none;
+    }
+    .tf-key {
+      height: 44px;
+      font-size: 16px;
+    }
+    .tf-actions {
+      gap: 8px;
+    }
+    .tf-btn {
+      padding: 11px 10px;
+      font-size: 13px;
+    }
+    .tf-toast {
+      bottom: 12px;
+      max-width: calc(100vw - 24px);
+      font-size: 12px;
+    }
+  }
+
+  /* 手机横屏且矮：把键盘缩回去，别把牌面挤没 */
+  @media (max-width: 900px) and (max-height: 520px) and (orientation: landscape) {
+    .tf-stage {
+      padding: 8px;
+    }
+    .tf-key {
+      height: 34px;
+      font-size: 13px;
+    }
+    .tf-board {
+      padding: 8px;
+    }
+    .tf-side {
+      padding: 8px;
+      gap: 6px;
+    }
+    .tf-hint {
+      min-height: 0;
+      font-size: 11.5px;
+    }
+  }
+</style>
+
+<script>
+  import { makePuzzle, judge, scoreFor } from '../../games/twentyfour/solve.js';
+
+  const $ = (s) => document.querySelector(s);
+
+  const MODES = {
+    normal: { key: 'normal', name: '普通', cards: 4, integerOnly: true, limit: 0 },
+    hard: { key: 'hard', name: '困难', cards: 4, integerOnly: false, limit: 0 },
+    big: { key: 'big', name: '六张', cards: 6, integerOnly: false, limit: 0 },
+    timed: { key: 'timed', name: '限时', cards: 4, integerOnly: false, limit: 60 },
+  };
+
+  const SUITS = [
+    { symbol: '♠', red: false },
+    { symbol: '♥', red: true },
+    { symbol: '♣', red: false },
+    { symbol: '♦', red: true },
+  ];
+  const RANK_LABEL = { 1: 'A', 11: 'J', 12: 'Q', 13: 'K' };
+  const rankLabel = (v) => RANK_LABEL[v] || String(v);
+
+  const STORE = 'yd-twentyfour';
+
+  // ---------- 存档 ----------
+  let best = { normal: 0, hard: 0, big: 0, timed: 0 };
+  let bestStreak = { normal: 0, hard: 0, big: 0, timed: 0 };
+
+  function loadBest() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
+      if (!raw) return;
+      if (raw.best) Object.assign(best, raw.best);
+      if (raw.bestStreak) Object.assign(bestStreak, raw.bestStreak);
+    } catch (e) {
+      /* 隐私模式，忽略 */
+    }
+  }
+
+  function saveBest() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ best, bestStreak }));
+    } catch (e) {
+      /* 存不进去就算了，不影响玩 */
+    }
+  }
+
+  // ---------- 状态 ----------
+  const state = {
+    mode: MODES.normal,
+    values: [],
+    solution: '',
+    score: 0,
+    streak: 0,
+    cleared: 0,
+    solved: false,
+    over: false,
+    hintUsed: false,
+    startedAt: 0,
+    deadline: 0,
+    timerId: 0,
+    pausedAt: 0,
+    round: 0,
+  };
+
+  let toastTimer = 0;
+
+  // ---------- 小工具 ----------
+  function showToast(message, bad = false) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.classList.toggle('is-bad', bad);
+    el.hidden = false;
+    el.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.classList.remove('is-show');
+      setTimeout(() => { el.hidden = true; }, 220);
+    }, 2400);
+  }
+
+  function setHint(message, tone = '') {
+    const el = $('#hintline');
+    el.textContent = message;
+    el.classList.remove('is-good', 'is-bad', 'is-warn');
+    if (tone) el.classList.add(`is-${tone}`);
+  }
+
+  function shake() {
+    const wrap = $('.tf-expr-wrap');
+    wrap.classList.remove('is-bad');
+    void wrap.offsetWidth;
+    wrap.classList.add('is-bad');
+  }
+
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function clockText(seconds) {
+    const whole = Math.max(0, Math.floor(seconds));
+    return `${pad2(Math.floor(whole / 60))}:${pad2(whole % 60)}`;
+  }
+
+  // ---------- 计时 ----------
+  function paintTimer() {
+    if (state.solved || state.over) return;
+    const wrap = $('#timerWrap');
+    if (state.mode.limit > 0) {
+      const left = Math.max(0, state.deadline - Date.now());
+      $('#timer').textContent = clockText(Math.ceil(left / 1000));
+      wrap.classList.toggle('is-urgent', left <= 10000);
+      if (left <= 0) timeout();
+      return;
+    }
+    $('#timer').textContent = clockText((Date.now() - state.startedAt) / 1000);
+    wrap.classList.remove('is-urgent');
+  }
+
+  function startTimer() {
+    clearInterval(state.timerId);
+    state.startedAt = Date.now();
+    state.pausedAt = 0;
+    state.deadline = state.mode.limit > 0 ? state.startedAt + state.mode.limit * 1000 : 0;
+    $('#timerLabel').textContent = state.mode.limit > 0 ? '剩余时间' : '本题用时';
+    paintTimer();
+    state.timerId = setInterval(paintTimer, 200);
+  }
+
+  function stopTimer() {
+    clearInterval(state.timerId);
+    state.timerId = 0;
+  }
+
+  // ---------- 渲染 ----------
+  function renderBoard() {
+    const board = $('#board');
+    board.classList.toggle('is-six', state.values.length === 6);
+    board.replaceChildren();
+
+    const suits = shuffledSuits(state.values.length);
+    state.values.forEach((value, index) => {
+      const suit = suits[index];
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'tf-card' + (suit.red ? ' is-red' : '');
+      card.dataset.index = String(index);
+      card.setAttribute('aria-label', `${suit.symbol} ${rankLabel(value)}，点一下填进算式`);
+
+      const tl = document.createElement('span');
+      tl.className = 'tf-card-suit-tl';
+      tl.textContent = suit.symbol;
+
+      const rank = document.createElement('span');
+      rank.className = 'tf-card-rank';
+      rank.textContent = rankLabel(value);
+
+      const pip = document.createElement('span');
+      pip.className = 'tf-card-suit';
+      pip.textContent = suit.symbol;
+
+      card.append(tl, rank, pip);
+      board.appendChild(card);
+    });
+  }
+
+  function shuffledSuits(count) {
+    const pool = SUITS.slice();
+    for (let i = pool.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    if (count <= 4) return pool.slice(0, count);
+    const out = pool.slice();
+    while (out.length < count) out.push(SUITS[Math.floor(Math.random() * SUITS.length)]);
+    return out;
+  }
+
+  function paintCardsUse() {
+    const text = $('#expr').value;
+    const counts = new Map();
+    (text.match(/\d+/g) || []).forEach((raw) => {
+      const v = Number(raw);
+      counts.set(v, (counts.get(v) || 0) + 1);
+    });
+    [...$('#board').children].forEach((card, index) => {
+      if (index >= state.values.length) return;
+      const value = state.values[index];
+      const left = counts.get(value) || 0;
+      const used = left > 0;
+      if (used) counts.set(value, left - 1);
+      card.classList.toggle('is-used', used);
+    });
+  }
+
+  function paintStats() {
+    $('#score').textContent = String(state.score);
+    $('#streak').textContent = String(state.streak);
+    $('#level').textContent = String(state.cleared + 1);
+    $('#goal').textContent =
+      state.mode.limit > 0
+        ? `第 ${state.cleared + 1} 题 · 每题限时 ${state.mode.limit} 秒`
+        : `第 ${state.cleared + 1} 题 · 已通过 ${state.cleared} 题`;
+  }
+
+  function paintModeBadge() {
+    $('#modeName').textContent = state.mode.name;
+  }
+
+  // ---------- 出题 ----------
+  function newRound() {
+    const puzzle = makePuzzle(state.mode);
+    if (!puzzle) {
+      showToast('出题失败了，再试一次', true);
+      return;
+    }
+    state.round += 1;
+    state.values = puzzle.values;
+    state.solution = puzzle.solution;
+    state.solved = false;
+    state.hintUsed = false;
+
+    renderBoard();
+    const expr = $('#expr');
+    expr.value = '';
+    expr.disabled = false;
+    expr.focus();
+
+    paintCardsUse();
+    paintStats();
+    paintModeBadge();
+    setHint(
+      state.mode.integerOnly
+        ? '每张牌各用一次，只用 + − × ÷ 和括号，中间不能出现分数。'
+        : '每张牌各用一次，只用 + − × ÷ 和括号。中间可以有分数。'
+    );
+    startTimer();
+  }
+
+  // ---------- 输入 ----------
+  function insertAtCursor(text) {
+    if (state.solved || state.over) return;
+    const input = $('#expr');
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.value = input.value.slice(0, start) + text + input.value.slice(end);
+    const caret = start + text.length;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    paintCardsUse();
+  }
+
+  function deleteBackward() {
+    if (state.solved || state.over) return;
+    const input = $('#expr');
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    if (start !== end) {
+      input.value = input.value.slice(0, start) + input.value.slice(end);
+      input.setSelectionRange(start, start);
+    } else if (start > 0) {
+      input.value = input.value.slice(0, start - 1) + input.value.slice(start);
+      input.setSelectionRange(start - 1, start - 1);
+    }
+    input.focus();
+    paintCardsUse();
+  }
+
+  // ---------- 提交 ----------
+  function submit() {
+    if (state.over || state.solved) return;
+    const raw = $('#expr').value.trim();
+    if (!raw) {
+      setHint('先写一个算式。', 'bad');
+      shake();
+      return;
+    }
+
+    const result = judge(state.values, raw, state.mode);
+    if (!result.ok) {
+      setHint(result.message, 'bad');
+      shake();
+      return;
+    }
+    win(raw);
+  }
+
+  function win(raw) {
+    state.solved = true;
+    stopTimer();
+
+    const seconds = Math.max(0.1, (Date.now() - state.startedAt) / 1000);
+    const gained = scoreFor({
+      seconds,
+      hintUsed: state.hintUsed,
+      streak: state.streak,
+    });
+
+    state.score += gained.total;
+    state.streak += 1;
+    state.cleared += 1;
+
+    if (state.score > best[state.mode.key]) {
+      best[state.mode.key] = state.score;
+      saveBest();
+    }
+    if (state.streak > bestStreak[state.mode.key]) {
+      bestStreak[state.mode.key] = state.streak;
+      saveBest();
+    }
+
+    [...$('#board').children].forEach((card) => {
+      card.classList.remove('is-used');
+      card.classList.add('is-solved');
+    });
+
+    const pretty = raw.replace(/\*/g, '×').replace(/\//g, '÷').replace(/\s+/g, ' ');
+    setHint(`对了！${pretty} = 24，+${gained.total} 分。`, 'good');
+    paintStats();
+
+    const round = state.round;
+    setTimeout(() => {
+      if (round !== state.round || state.over) return;
+      newRound();
+    }, 1100);
+  }
+
+  function timeout() {
+    if (state.over || state.solved) return;
+    stopTimer();
+    state.over = true;
+    setHint(`时间到。本局 ${state.score} 分，通过 ${state.cleared} 题。`, 'warn');
+    showToast(`时间到 · ${state.score} 分`, true);
+
+    const board = $('#board');
+    const panel = document.createElement('div');
+    panel.className = 'tf-result';
+    panel.innerHTML = `
+      <div>
+        <h3>时间到</h3>
+        <p>本局 ${state.score} 分 · 通过 ${state.cleared} 题 · 连胜 ${state.streak}</p>
+        <button class="tf-btn tf-btn-primary" type="button" id="againBtn" style="grid-column:auto;">再来一局</button>
+      </div>`;
+    board.appendChild(panel);
+    panel.querySelector('#againBtn').addEventListener('click', () => startMode(state.mode.key));
+  }
+
+  // ---------- 提示 ----------
+  function showSolution() {
+    if (state.over || state.solved) return;
+    if (!state.hintUsed) {
+      state.hintUsed = true;
+      state.streak = 0;
+      paintStats();
+    }
+    const pretty = state.solution.replace(/\*/g, '×').replace(/\//g, '÷');
+    setHint(`一种解法：${pretty} = 24。这题基础分减半，连胜已清零。`, 'warn');
+  }
+
+  function skipPuzzle() {
+    if (state.over) return;
+    state.streak = 0;
+    paintStats();
+    newRound();
+    showToast('已换一题，连胜清零');
+  }
+
+  // ---------- 开局 / 返回 ----------
+  function startMode(key) {
+    const mode = MODES[key];
+    if (!mode) return;
+    state.mode = mode;
+    state.score = 0;
+    state.streak = 0;
+    state.cleared = 0;
+    state.over = false;
+    state.solved = false;
+    state.hintUsed = false;
+    state.round = 0;
+
+    $('#menuScreen').hidden = true;
+    $('#gameScreen').hidden = false;
+    paintStats();
+    newRound();
+  }
+
+  function backToMenu() {
+    stopTimer();
+    state.over = false;
+    state.solved = false;
+    $('#gameScreen').hidden = true;
+    $('#menuScreen').hidden = false;
+    paintMenuBests();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  function paintMenuBests() {
+    document.querySelectorAll('[data-best]').forEach((node) => {
+      const key = node.dataset.best;
+      node.textContent = String(best[key] || 0);
+    });
+  }
+
+  // ---------- 事件 ----------
+  $('#board').addEventListener('click', (event) => {
+    const card = event.target.closest('.tf-card');
+    if (!card) return;
+    if (state.solved || state.over) return;
+    const index = Number(card.dataset.index);
+    insertAtCursor(String(state.values[index]));
+  });
+
+  $('#keys').addEventListener('click', (event) => {
+    const key = event.target.closest('[data-insert]');
+    if (!key) return;
+    insertAtCursor(key.dataset.insert);
+  });
+
+  document.querySelectorAll('[data-start]').forEach((btn) => {
+    btn.addEventListener('click', () => startMode(btn.dataset.start));
+  });
+
+  $('#submitBtn').addEventListener('click', submit);
+  $('#undoBtn').addEventListener('click', deleteBackward);
+  $('#hintBtn').addEventListener('click', showSolution);
+  $('#newBtn').addEventListener('click', skipPuzzle);
+  $('#menuBtn').addEventListener('click', backToMenu);
+  $('#clearBtn').addEventListener('click', () => {
+    $('#expr').value = '';
+    paintCardsUse();
+    $('#expr').focus();
+  });
+  $('#pauseBtn').addEventListener('click', () => {
+    if (state.over || state.solved) return;
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = 0;
+      state.pausedAt = Date.now();
+      $('#pauseBtn').textContent = '继续';
+      setHint('已暂停。按「继续」接着算。');
+    } else {
+      const delta = state.pausedAt ? Date.now() - state.pausedAt : 0;
+      state.startedAt += delta;
+      if (state.mode.limit > 0) state.deadline += delta;
+      state.pausedAt = 0;
+      $('#pauseBtn').textContent = '暂停';
+      state.timerId = setInterval(paintTimer, 200);
+      paintTimer();
+    }
+  });
+
+  const input = $('#expr');
+  input.addEventListener('input', () => {
+    $('.tf-expr-wrap').classList.remove('is-bad');
+    paintCardsUse();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      submit();
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (!$('#menuScreen').hidden) {
+      const key = { 1: 'normal', 2: 'hard', 3: 'big', 4: 'timed' }[event.key];
+      if (key && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        event.preventDefault();
+        startMode(key);
+      }
+      return;
+    }
+    if (state.over || state.solved) return;
+
+    const active = document.activeElement;
+    const typing =
+      active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+    if (event.key === 'Enter') {
+      if (active && active.tagName === 'BUTTON') return;
+      event.preventDefault();
+      submit();
+      return;
+    }
+    if (event.key === 'Backspace' && !typing) {
+      event.preventDefault();
+      deleteBackward();
+      return;
+    }
+    if (!typing && /^[0-9+\-*/()]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      insertAtCursor(event.key);
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    clearInterval(state.timerId);
+    saveBest();
+  });
+
+  // ---------- 启动 ----------
+  loadBest();
+  paintMenuBests();
+  $('#gameScreen').hidden = true;
+  $('#menuScreen').hidden = false;
+</script>

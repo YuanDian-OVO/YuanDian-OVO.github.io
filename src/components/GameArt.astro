@@ -79,6 +79,24 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'twentyfour' && (
+    <>
+      {/* 四张牌摊在桌上，中间那个符号是要凑的 24。
+          画成极简的四张牌 + 一条横线当桌面，别把卡片装饰画成完整插画。 */}
+      <g class={`${cls}-node`}>
+        <rect x="34" y="42" width="34" height="46" rx="4" class={`${cls}-target`} />
+        <rect x="78" y="34" width="34" height="46" rx="4" class={`${cls}-gate`} />
+        <rect x="122" y="46" width="34" height="46" rx="4" class={`${cls}-target`} />
+        <rect x="166" y="38" width="34" height="46" rx="4" class={`${cls}-danger`} />
+      </g>
+      <g class={`${cls}-gate-mark`} fill="none">
+        <path d="M22 128 H218" />
+        <path d="M48 60 h6 M54 54 v12" />
+        <path d="M136 64 h14 M136 74 h14" />
+      </g>
+    </>
+  )}
+
   {/* 还没有专属图案的游戏：给一张中性的网格，别留空 */}
   {slug === 'tape' && (
     <>

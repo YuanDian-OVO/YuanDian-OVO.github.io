@@ -65,6 +65,18 @@ export const GAMES = [
     rules: '/games/tape/rules/',
     ready: true,
   },
+  {
+    slug: 'twentyfour',
+    title: '24 点',
+    en: 'TWENTY FOUR',
+    desc: '四张牌，加减乘除，凑出 24。判定走精确分数，3、3、8、8 这种必须绕一道分数的题也能算对。四种模式。',
+    icon: 'calc',
+    tags: ['数学', '速算'],
+    mode: '单机',
+    pace: '一题三十秒',
+    rules: '/games/twentyfour/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

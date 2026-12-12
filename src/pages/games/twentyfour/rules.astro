@@ -1,0 +1,146 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+import { judge } from '../../../games/twentyfour/solve.js';
+
+/* 用真实判定在现场算几组，页面上的例子就不会和引擎对不上 */
+const demo = (values, expr) => {
+  const r = judge(values, expr);
+  return `${expr} → ${r.ok ? '24，成立' : r.message}`;
+};
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标是什么',
+    html: `
+      <p>桌上有四张牌（六张模式是六张），每张牌上有一个 1~13 的数。你要用上<strong>每一张牌各一次</strong>，靠加、减、乘、除和括号，把结果算成 24。</p>
+      <p>牌的先后顺序随便排，但数字不能重复用、也不能少用。</p>
+      <p class="rule-tip">24 点并不总有解。「1 1 1 1」这种怎么算都只有 4，出题时会避开无解的牌面——你看到的每一题都是有解的。</p>
+    `,
+  },
+  {
+    id: 'input',
+    title: '怎么输入',
+    html: `
+      <p>三种方式随便挑一种：点牌面上的牌、点屏幕键盘、直接在输入框里打字。</p>
+      <ul>
+        <li>牌面可以点，点一下就把那张牌的数填到光标位置。</li>
+        <li>键盘上 <code>Enter</code> 提交，<code>Backspace</code> 退格。</li>
+        <li><code>A</code> 当 1、<code>J</code> 当 11、<code>Q</code> 当 12、<code>K</code> 当 13——这条是给喜欢打牌的人留的。</li>
+        <li>全角的 <code>＋ × ÷ （）</code> 也认，从别处粘贴进来不用改。</li>
+      </ul>
+      <p>「12」是一个整体，不会被拆成 1 和 2，这一点在核对牌面时很重要。</p>
+    `,
+  },
+  {
+    id: 'judge',
+    title: '判定顺序',
+    html: `
+      <p>提交之后按这个顺序查，任何一条不过就说一条，不会一次憋一堆错。</p>
+      <table>
+        <thead><tr><th>顺序</th><th>查什么</th><th>不通过时</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>能不能解析</td><td>「算式好像没写完」「括号没有闭合」</td></tr>
+          <tr><td>2</td><td>四张牌是不是各用了一次</td><td>「还差 3 没用上」「5 用多了」</td></tr>
+          <tr><td>3</td><td>中间结果合法（整数模式）</td><td>「这一关只用整数运算，中间不能出现 7/2」</td></tr>
+          <tr><td>4</td><td>结果是不是 24</td><td>「算出来是 10，还不是 24。」</td></tr>
+        </tbody>
+      </table>
+      <p class="rule-tip">第 4 条会把你算出来的值直接告诉你。这是故意的——知道错在哪儿，比只知道「错了」有用得多。</p>
+    `,
+  },
+  {
+    id: 'fraction',
+    title: '为什么要精确分数',
+    html: `
+      <p>有些题的答案必须经过分数，最典型的是 <code>3 3 8 8</code>：</p>
+      <pre><code>8 ÷ (3 − 8 ÷ 3) = 24</code></pre>
+      <p>如果你用普通浮点算，中间会得到 <code>23.999999999999996</code>，一个 <code>=== 24</code> 就判错了。</p>
+      <p>这个游戏的判定全程走 <strong>分数</strong>（分子分母两个整数，随时约分），一次浮点都不碰，所以上面那条能稳稳判对。</p>
+      <p>反过来，像 <code>3.0000001 × 8</code> 这种在浮点里可能糊过去的算法，这里也会老老实实判不通过。</p>
+      <p class="rule-tip">现场跑几条，结果就是判定器算的，不是写死在文章里的：</p>
+      <ul>
+        <li><code>${demo([3, 3, 8, 8], '8/(3-8/3)')}</code></li>
+        <li><code>${demo([1, 2, 3, 4], '(1+2+3)*4')}</code></li>
+        <li><code>${demo([1, 2, 3, 4], '1+2+3+4')}</code></li>
+        <li><code>${demo([1, 2, 3, 4], '1+2+3')}</code></li>
+      </ul>
+    `,
+  },
+  {
+    id: 'modes',
+    title: '四种模式',
+    html: `
+      <p>差别只在一件事上：允不允许中间出现分数。</p>
+      <table>
+        <thead><tr><th>模式</th><th>牌数</th><th>中间可以有分数吗</th><th>限时</th></tr></thead>
+        <tbody>
+          <tr><td>普通</td><td>4</td><td>不可以，只能是整数</td><td>不限</td></tr>
+          <tr><td>困难</td><td>4</td><td>可以</td><td>不限</td></tr>
+          <tr><td>六张</td><td>6</td><td>可以</td><td>不限</td></tr>
+          <tr><td>限时</td><td>4</td><td>可以</td><td>每题 60 秒</td></tr>
+        </tbody>
+      </table>
+      <p>「中间只能是整数」比听起来严格：<code>7 ÷ 2 × 8</code> 这种最后是整数的写法，在普通模式里也算不合法，因为中间出现了 7/2。</p>
+      <p>六张模式更难，因为可选路径多得多——六个数字的括号组合有上千万种可能，靠人脑硬搜是搜不完的。</p>
+    `,
+  },
+  {
+    id: 'score',
+    title: '分数怎么算',
+    html: `
+      <p>基础分看速度：110 分起，每秒扣 2 分，最低 20 分。看过提示的话基础分减半。</p>
+      <p>连胜另算：每连胜一题多 10 分，最多加 50。</p>
+      <table>
+        <thead><tr><th>情形</th><th>算下来</th></tr></thead>
+        <tbody>
+          <tr><td>10 秒答对，连胜 0</td><td>90 分</td></tr>
+          <tr><td>10 秒答对，连胜 2</td><td>90 + 20 = 110 分</td></tr>
+          <tr><td>10 秒答对但看过提示</td><td>45 分（基础分减半，连胜也清零了）</td></tr>
+          <tr><td>想了 5 分钟</td><td>20 分保底</td></tr>
+        </tbody>
+      </table>
+      <p class="rule-tip">「新纪录」只看本模式的最高分。四种模式分开记，互不影响。</p>
+    `,
+  },
+  {
+    id: 'save',
+    title: '进度存在哪',
+    html: `
+      <p>只存最高分和最高连胜，存在这台设备的浏览器里（<code>localStorage</code> 的 <code>yd-twentyfour</code>），不联网、不上传。</p>
+      <p>当前这一局<strong>不存</strong>：刷新就从头开始。解谜游戏恢复现场没什么意思。</p>
+      <p>清缓存、换浏览器、开无痕都会各存一份，互相不通。</p>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <ul>
+        <li><strong>先看有没有 3 × 8、4 × 6、12 × 2、24 × 1。</strong>能凑出这些因子的牌面，多半就赢了一半。</li>
+        <li><strong>凑不出因子就凑和。</strong>四个数里找三个能拼成 24±x 的，剩下那个单独加减。</li>
+        <li><strong>卡住了换一条路。</strong>先随便挑两张合成一个数，再拿它和第三张合，最后和第四张碰——顺序穷举一遍，往往就有了。</li>
+        <li><strong>看到 3、3、8、8 别急着放弃。</strong>它在普通模式里是无解的，去困难模式才解得开。</li>
+        <li><strong>连胜比速度值钱。</strong>稳住连胜，一道题多 10 分，比抢那几秒划算。</li>
+      </ul>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="24 点 · 规则"
+  description="四张牌，加减乘除，凑出 24。判定走精确分数，不用浮点。"
+  path="/games/twentyfour/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/twentyfour/', label: '24 点' }]}
+  sections={sections}
+  back={{ href: '/games/twentyfour/', label: '回到游戏' }}
+  aside={`
+    <p>源码分两层：</p>
+    <ul>
+      <li><code>src/games/twentyfour/solve.js</code> — 分数运算、算式解析、出题，纯函数，node 里能直接跑</li>
+      <li><code>src/pages/games/twentyfour.astro</code> — 画面、键盘、存档</li>
+    </ul>
+    <p>跑 <code>node tools/twentyfour-check.mjs</code> 会验一遍：分数运算、判定的每条失败路径、以及出题器出的题真的都能解。</p>
+  `}
+/>

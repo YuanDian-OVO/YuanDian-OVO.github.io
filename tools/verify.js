@@ -672,11 +672,12 @@ async function main() {
     arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
-  check('游戏厅有 4 个可玩游戏', results.games.cards === 4, String(results.games.cards));
+  check('游戏厅有 5 个可玩游戏', results.games.cards === 5, String(results.games.cards));
   check('游戏厅第一个链接是穿格', results.games.links[0] === '/games/chuange/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
   check('游戏厅第四个链接是磁带', results.games.links[3] === '/games/tape/', String(results.games.links[3]));
-  check('游戏厅四个游戏都有规则页入口', results.games.rules.length === 4 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/', JSON.stringify(results.games.rules));
+  check('游戏厅第五个链接是 24 点', results.games.links[4] === '/games/twentyfour/', String(results.games.links[4]));
+  check('游戏厅五个游戏都有规则页入口', results.games.rules.length === 5 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/', JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
@@ -829,6 +830,85 @@ async function main() {
 
   if (WANT_SHOTS) await shot('game-1440', { height: 1000 });
 
+  /* ---------- 24 点 ---------- */
+  await goto(BASE + '/games/twentyfour/');
+  await sleep(700);
+  results.twentyfour = await cdp.eval(`(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent.trim(),
+    modes: [...document.querySelectorAll('.tf-mode')].map((b) => b.dataset.start),
+    menuVisible: !document.querySelector('#menuScreen').hidden,
+    gameHidden: document.querySelector('#gameScreen').hidden,
+  }))()`);
+  check('24 点页面标题正确', results.twentyfour.title.startsWith('24 点'), results.twentyfour.title);
+  check('24 点有四种模式', results.twentyfour.modes.join('/') === 'normal/hard/big/timed', results.twentyfour.modes.join('/'));
+  check('24 点开局只显示模式选择', results.twentyfour.menuVisible && results.twentyfour.gameHidden, JSON.stringify(results.twentyfour));
+
+  // 进普通模式：四张牌，点牌能填进算式。
+  await cdp.eval(`document.querySelector('.tf-mode[data-start="normal"]').click()`);
+  await sleep(400);
+  const dealt = await cdp.eval(`(() => ({
+    cards: [...document.querySelectorAll('.tf-card')].map((c) => c.dataset.value ?? c.textContent.trim()),
+    ranks: [...document.querySelectorAll('.tf-card .tf-card-rank')].map((s) => s.textContent.trim()),
+    gameVisible: !document.querySelector('#gameScreen').hidden,
+    submitHidden: document.querySelector('#submitBtn').hidden,
+  }))()`);
+  results.twentyfour.cards = dealt;
+  check('24 点发四张牌', dealt.ranks.length === 4, JSON.stringify(dealt.ranks));
+  check('24 点进对局后牌桌可见', dealt.gameVisible === true, JSON.stringify(dealt));
+  const firstRank = dealt.ranks[0];
+  await cdp.eval(`document.querySelectorAll('.tf-card')[0].click()`);
+  await sleep(180);
+  const tapped = await cdp.eval(`(() => ({
+    expr: document.getElementById('expr').value,
+    used: document.querySelectorAll('.tf-card.is-used').length,
+  }))()`);
+  check('点牌面能填进算式并标成已用', tapped.expr.length > 0 && tapped.used === 1, `${tapped.expr} / 已用 ${tapped.used}`);
+
+  // 提示会给一条能直接提交的解法，提交后应该判对。
+  await cdp.eval(`document.querySelector('#clearBtn').click()`);
+  await cdp.eval(`document.querySelector('#hintBtn').click()`);
+  await sleep(300);
+  const hintText = await cdp.eval(`document.getElementById('hintline').textContent`);
+  const hintExpr = (/一种解法：(.+?) = 24/.exec(hintText) || [])[1];
+  check('提示给出一条解法', typeof hintExpr === 'string' && hintExpr.length > 0, hintText.trim().slice(0, 60));
+  if (hintExpr) {
+    await cdp.eval(`(() => {
+      const i = document.getElementById('expr');
+      i.value = ${JSON.stringify(hintExpr)};
+      i.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await cdp.eval(`document.querySelector('#submitBtn').click()`);
+    await sleep(450);
+    const afterSubmit = await cdp.eval(`(() => ({
+      hint: document.getElementById('hintline').textContent,
+      good: document.getElementById('hintline').classList.contains('is-good'),
+    }))()`);
+    // 答对后 1.1 秒会自动出下一题，提示条会被新一题的引导语覆盖，所以先读它再等换题。
+    await sleep(1200);
+    afterSubmit.level = await cdp.eval(`document.getElementById('level').textContent`);
+    results.twentyfour.afterSubmit = afterSubmit;
+    check('提示的解法提交后判对', afterSubmit.good === true && /对了/.test(afterSubmit.hint), afterSubmit.hint.trim().slice(0, 60));
+    check('答对后自动出下一题', afterSubmit.level === '2', afterSubmit.level);
+  }
+
+  // 错答案要给出人话提示，而且不能算分。
+  await cdp.eval(`(() => {
+    const i = document.getElementById('expr');
+    i.value = '1+1';
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#submitBtn').click();
+  })()`);
+  await sleep(300);
+  const wrong = await cdp.eval(`(() => ({
+    hint: document.getElementById('hintline').textContent,
+    bad: document.getElementById('hintline').classList.contains('is-bad'),
+  }))()`);
+  results.twentyfour.wrong = wrong;
+  check('错答案给出提示且标红', wrong.bad === true && wrong.hint.length > 4, wrong.hint.trim().slice(0, 60));
+
+  if (WANT_SHOTS) await shot('game-24-1440', { height: 900 });
+
   /* ---------- 笔记 ---------- */
   await goto(BASE + '/notes/');
   results.notes = await cdp.eval(`(() => ({
@@ -941,7 +1021,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 32 个页面', results.infra.sitemapCount === 32, String(results.infra.sitemapCount));
+  check('sitemap 收录 34 个页面', results.infra.sitemapCount === 34, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);
