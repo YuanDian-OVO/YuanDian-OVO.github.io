@@ -53,6 +53,18 @@ export const GAMES = [
     rules: '/games/carry/rules/',
     ready: true,
   },
+  {
+    slug: 'tape',
+    title: '磁带',
+    en: 'TAPE',
+    desc: '录下自己的走位，它会变成另一个你，替你踩着压力板。一盘一盘往外叠，把几条时间线编排到一起。十关。',
+    icon: 'refresh',
+    tags: ['逻辑', '解谜'],
+    mode: '单机',
+    pace: '一关五分钟',
+    rules: '/games/tape/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

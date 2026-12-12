@@ -1,0 +1,112 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+import { LEVELS, LEVEL_COUNT } from '../../../games/tape/levels.js';
+
+const sections = [
+  {
+    id: 'idea',
+    title: '这个游戏在讲什么',
+    html: `
+      <p>你在一个房间里走。每走一步，脚下就留下一个脚印。走完之后你把这段路<strong>封存</strong>成一盘磁带——然后它开始重放。</p>
+      <p>重放的那个你，还是一个完整的你：能站上压力板，能替你开门。于是房间里有好几个你，同时在做不同的事。</p>
+      <p>你要做的不是走得更快，而是<strong>安排谁在哪一拍站在哪</strong>。所有时间线共用同一个时钟，走一拍所有人都往前走一拍。</p>
+      <p class="rule-tip">这类玩法有个很老的源头：一个人录下自己的动作，再和自己配合。它的乐趣不在反应，在于你在脑子里同时跑好几条时间线。</p>
+    `,
+  },
+  {
+    id: 'record',
+    title: '怎么录一盘磁带',
+    html: `
+      <p>用方向键走（<code>WASD</code> 也行），<code>空格</code>原地等一拍。每一拍都会记进这一盘的磁带里。</p>
+      <p>走到你想让它待着的地方，按<strong>封存这一盘</strong>（或回车）。这一盘就存下来了，你回到起点，开始录新的一盘。</p>
+      <p>封存之后，上一盘会从第一拍重新走一遍，一路走到它的最后一格，然后<strong>停在那儿不动</strong>。</p>
+      <p>「停在那儿不动」是整套玩法的关键：它停下来之后会一直压着脚下的压力板。所以「派一个人去站着别动」是这游戏里最常用的一步。</p>
+      <p>走错了可以按<strong>退一步</strong>（退格键），也可以按 ↺ 整关重来。</p>
+    `,
+  },
+  {
+    id: 'time',
+    title: '时间是共用的',
+    html: `
+      <p>房间里的每一个人，每一拍都同时走一格。没有谁快谁慢。</p>
+      <p>这意味着<strong>「第几拍」本身就是一种资源</strong>。如果一扇门只在第 5 拍开着，你就得数着拍子，让自己正好在第 5 拍站在门口。</p>
+      <p>这一盘磁带录了几步，就是几拍。所以录的时候你可以故意多等几拍——按「等」键，人就停在原地，时间还在走。</p>
+      <p class="rule-tip">前几关用不上这个。到了「两个窗口」那一关，你会发现不数拍子根本过不去。</p>
+    `,
+  },
+  {
+    id: 'rules',
+    title: '四条规矩',
+    html: `
+      <p>没有写进这四条的东西都可以随便做，写进来的没有例外。</p>
+      <ul>
+        <li><strong>录像不是实体。</strong>门挡不住它，激光也烧不到它。门和激光只拦<strong>正在录的这一盘</strong>。</li>
+        <li><strong>门关着就过不去</strong>，你会被挡在门外原地罚站——这一拍还算在磁带里。</li>
+        <li><strong>激光亮着就站不住</strong>。踩上去这一盘当场作废，重新录，但已经封存的磁带都还在。</li>
+        <li><strong>压力板只数人头不数脚。</strong>两个人踩同一块板，也只算压住了一块。</li>
+      </ul>
+      <p>第一条是有意这么定的。如果门也能挡住录像，那么每加一盘磁带，前面所有磁带的轨迹都可能被改变，你刚想好的解就随时会崩。现在的规则下，<strong>一盘磁带一旦封存，它的轨迹就永远不会变</strong>，你只要专心算新的一盘。</p>
+    `,
+  },
+  {
+    id: 'levels',
+    title: '十关的路线',
+    html: `
+      <p>十关不是十个难度台阶，是十种不同的「配合方式」。每关会先教一件新东西：</p>
+      <ol>
+        <li><strong>空位</strong>——学会「封存之后它会替我一直压着板」。</li>
+        <li><strong>光</strong>——激光不是墙，是「亮着的时候不能站」。</li>
+        <li><strong>两块</strong>——一块板不够，一扇门要两块同时压。</li>
+        <li><strong>窗口</strong>——门只开一拍，得算准什么时候到。</li>
+        <li><strong>三盘</strong>——两道光各听各的板，要两个人分头去站着。</li>
+        <li><strong>绕</strong>——压板的人在门后面，开门的这盘得绕开那扇门。</li>
+        <li><strong>两个窗口</strong>——两扇门各只开一拍，两个时间点都要对上。</li>
+        <li><strong>交叉</strong>——两道光要的板在完全相反的两头。</li>
+        <li><strong>四盘</strong>——四盘磁带，每盘只干一件事。</li>
+        <li><strong>终局</strong>——门、光、时机全叠在一起。</li>
+      </ol>
+      <p>最多同时存在 ${LEVEL_COUNT} 盘以内的 ${''}6 盘磁带。超过就得重来——这个上限是为了让答案不至于变成「无限派人站桩」。</p>
+    `,
+  },
+  {
+    id: 'save',
+    title: '进度存在哪',
+    html: `
+      <p>关卡进度存在这台设备的浏览器里（<code>localStorage</code> 的 <code>yd-tape</code>），不联网，不上传。</p>
+      <p>但<strong>当前这一关的走位不存</strong>。刷新页面就回到关卡的起点，磁带也清空。这是故意的：解谜游戏的乐趣在于重排，不在于恢复现场。</p>
+      <p>清缓存、换浏览器、开无痕都会各存一份，互相不通。</p>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <ul>
+        <li><strong>先想「谁去站着」，再想「我什么时候进」。</strong>绝大多数关卡都是先解决板，再解决路。</li>
+        <li><strong>人越多越简单。</strong>卡住了就多封一盘——哪怕这一盘只是走到某块板上站着别动。</li>
+        <li><strong>数拍子。</strong>门开的那一拍，是从第 0 拍（还没动）开始数的。用「等」把时间往后拖。</li>
+        <li><strong>激光只烧你。</strong>别怕把磁带停在激光上——它不会死。</li>
+        <li>手机上用下面的方向盘，比滑屏稳。</li>
+      </ul>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="磁带 · 规则"
+  description="录下自己的走位，让它变成另一个你。压力板、门、激光、共用的时钟。十关。"
+  path="/games/tape/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/tape/', label: '磁带' }]}
+  sections={sections}
+  back={{ href: '/games/tape/', label: '回到游戏' }}
+  aside={`
+    <p>源码分两层：</p>
+    <ul>
+      <li><code>src/games/tape/sim.js</code> — 规则引擎，纯函数，node 里能直接跑</li>
+      <li><code>src/games/tape/levels.js</code> — 十关的棋盘、压力板、门和激光</li>
+      <li><code>src/pages/games/tape.astro</code> — 画面与按键</li>
+    </ul>
+    <p>十关都有标准解，跑 <code>node tools/tape-check.mjs</code> 会逐关搜一遍，确认每关真的能过。</p>
+  `}
+/>

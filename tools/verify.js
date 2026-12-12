@@ -633,10 +633,11 @@ async function main() {
     arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
-  check('游戏厅有 3 个可玩游戏', results.games.cards === 3, String(results.games.cards));
+  check('游戏厅有 4 个可玩游戏', results.games.cards === 4, String(results.games.cards));
   check('游戏厅第一个链接是穿格', results.games.links[0] === '/games/chuange/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
-  check('游戏厅三个游戏都有规则页入口', results.games.rules.length === 3 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/', JSON.stringify(results.games.rules));
+  check('游戏厅第四个链接是磁带', results.games.links[3] === '/games/tape/', String(results.games.links[3]));
+  check('游戏厅四个游戏都有规则页入口', results.games.rules.length === 4 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/', JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
@@ -901,7 +902,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 30 个页面', results.infra.sitemapCount === 30, String(results.infra.sitemapCount));
+  check('sitemap 收录 32 个页面', results.infra.sitemapCount === 32, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);
