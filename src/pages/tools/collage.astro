@@ -1,0 +1,258 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+const tool = getTool('collage');
+---
+
+<ToolPage tool={tool} howto="<p>选择图片后调整顺序和排版，再下载 PNG 或 JPEG。所有处理都在当前浏览器进行，图片不会上传。</p><p>竖向统一宽度，横向统一高度；网格使用方形单元格，完整保留图片，空白处填充背景色。GIF 只取静态帧，导出会重新编码，不保留原文件元数据。</p>">
+  <section class="tt-panel collage" id="collage-tool">
+    <div class="tt-head">
+      <span class="tt-label">图片顺序</span>
+      <div class="tt-head-actions">
+        <button class="tt-btn" id="collage-pick" type="button">添加图片</button>
+        <button class="tt-btn danger" id="collage-clear" type="button" disabled>清空</button>
+      </div>
+    </div>
+    <input id="collage-files" type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp" multiple hidden />
+    <div class="collage-drop" id="collage-drop">
+      <p>将多张图片拖到这里，或点击「添加图片」</p>
+      <p class="tt-note">仅本地处理 · 最多 20 张 · 每张 20 MB / 2400 万像素 · 总计 4800 万像素</p>
+    </div>
+    <ol id="collage-list" class="collage-list" aria-label="图片顺序"></ol>
+  </section>
+
+  <div class="tt-cols collage">
+    <section class="tt-panel">
+      <div class="tt-head"><span class="tt-label">排版与导出</span></div>
+      <div class="collage-options" id="collage-options">
+        <div class="tt-field">
+          <label for="collage-mode">布局</label>
+          <select class="tt-select" id="collage-mode">
+            <option value="vertical">竖向长图</option><option value="horizontal">横向拼图</option><option value="grid">网格拼图</option>
+          </select>
+        </div>
+        <div class="tt-field" id="collage-columns-field" hidden>
+          <label for="collage-columns">网格列数</label>
+          <input class="tt-input" id="collage-columns" type="number" value="2" min="1" max="6" step="1" />
+        </div>
+        <div class="tt-field">
+          <label for="collage-width">输出总宽度（px）</label>
+          <input class="tt-input" id="collage-width" type="number" value="1600" min="320" max="4096" step="1" />
+        </div>
+        <div class="tt-field">
+          <label for="collage-gap">图片间距（px）</label>
+          <input class="tt-input" id="collage-gap" type="number" value="16" min="0" max="160" step="1" />
+        </div>
+        <div class="tt-field">
+          <label for="collage-background">背景颜色</label>
+          <input id="collage-background" type="color" value="#ffffff" />
+        </div>
+        <div class="tt-field">
+          <label for="collage-format">下载格式</label>
+          <select class="tt-select" id="collage-format"><option value="png">PNG · 无损</option><option value="jpeg">JPEG · 体积更小</option></select>
+        </div>
+        <div class="tt-field" id="collage-quality-field" hidden>
+          <label for="collage-quality">JPEG 质量（0.5–1）</label>
+          <input class="tt-input" id="collage-quality" type="number" value="0.9" min="0.5" max="1" step="0.05" />
+        </div>
+        <p class="tt-note collage-limit">输出上限 1600 万像素 / 单边 16384 px。预览为缩略图，下载按设定尺寸生成。</p>
+      </div>
+    </section>
+    <section class="tt-panel">
+      <div class="tt-head"><span class="tt-label">预览</span><span class="tt-note" id="collage-size">等待图片</span></div>
+      <div class="collage-preview">
+        <canvas id="collage-preview" hidden aria-label="拼图缩略预览" role="img"></canvas>
+        <p class="tt-note" id="collage-empty">添加图片后，预览会自动更新</p>
+      </div>
+    </section>
+  </div>
+  <div class="tt-row collage">
+    <button class="tt-btn primary" id="collage-download" type="button" disabled>下载拼图</button>
+    <span class="tt-note">背景色也会填充图片的透明区域。</span>
+  </div>
+  <p class="tt-status" id="collage-status" role="status" aria-live="polite">等待添加图片</p>
+</ToolPage>
+
+<style>
+  .collage { font-size: 15px; }
+  .collage-drop { padding: 22px 18px; border-bottom: 1px dashed var(--line); text-align: center; background: var(--glass-2); }
+  .collage-drop.over { background: var(--grad-soft); outline: 2px dashed var(--accent); outline-offset: -4px; }
+  .collage-drop p { margin: 0; }
+  .collage-drop p + p { margin-top: 6px; }
+  .collage-list { margin: 0; padding: 0; list-style: none; max-height: 360px; overflow: auto; }
+  .collage-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px; }
+  .collage-limit { grid-column: 1 / -1; margin: 0; }
+  .collage-options input[type='color'] { width: 100%; height: 43px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-2); cursor: pointer; }
+  .collage-preview { display: grid; place-items: center; padding: 18px; min-height: 280px; overflow: hidden; }
+  .collage-preview canvas { display: block; max-width: 100%; max-height: 520px; width: auto; height: auto; object-fit: contain; border: 1px solid var(--line); }
+  :global(.collage-item) { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  :global(.collage-item:last-child) { border-bottom: 0; }
+  :global(.collage-thumb) { width: 52px; height: 52px; object-fit: contain; border-radius: 6px; background: var(--paper-2); flex: none; }
+  :global(.collage-info) { flex: 1; min-width: 0; }
+  :global(.collage-info b) { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :global(.collage-info small) { font-size: 14px; color: var(--ink-3); }
+  :global(.collage-actions) { display: flex; gap: 6px; flex-wrap: wrap; }
+  :global(.collage-actions .tt-btn) { font-size: 14px; padding: 6px 10px; min-height: 36px; }
+  @media (max-width: 600px) {
+    .collage-options { padding: 16px; gap: 14px; }
+    :global(.collage-item) { flex-wrap: wrap; padding: 12px; gap: 10px; }
+    :global(.collage-actions) { width: 100%; justify-content: flex-end; }
+    .collage-preview { padding: 12px; min-height: 220px; }
+  }
+</style>
+
+<script>
+  import { paintCollage, planCollage, type CollageMode, type CollageLayout } from '../../tools/collage-layout';
+
+  type Source = { name: string; width: number; height: number; image: HTMLImageElement; url: string };
+  const el = <T extends HTMLElement>(id: string) => document.getElementById(`collage-${id}`) as T;
+  const fileInput = el<HTMLInputElement>('files'), pick = el<HTMLButtonElement>('pick');
+  const clear = el<HTMLButtonElement>('clear'), download = el<HTMLButtonElement>('download');
+  const mode = el<HTMLSelectElement>('mode'), columns = el<HTMLInputElement>('columns');
+  const width = el<HTMLInputElement>('width'), gap = el<HTMLInputElement>('gap');
+  const background = el<HTMLInputElement>('background'), format = el<HTMLSelectElement>('format');
+  const quality = el<HTMLInputElement>('quality'), preview = el<HTMLCanvasElement>('preview');
+  const list = el<HTMLOListElement>('list'), status = el<HTMLParagraphElement>('status');
+  let sources: Source[] = [], layout: CollageLayout | null = null;
+  let version = 0, importVersion = 0, loading = false, exporting = false;
+  const pendingUrls = new Set<string>(), downloadUrls = new Set<string>();
+
+  function say(message: string, error = false) {
+    status.textContent = message;
+    status.className = `tt-status${error ? ' err' : ''}`;
+  }
+  function syncButtons() {
+    pick.disabled = loading;
+    clear.disabled = !sources.length && !loading;
+    download.disabled = loading || exporting || !layout;
+  }
+  function updatePreview() {
+    version++;
+    layout = null;
+    el('columns-field').hidden = mode.value !== 'grid';
+    el('quality-field').hidden = format.value !== 'jpeg';
+    try {
+      if (!sources.length) {
+        preview.width = preview.height = 1;
+        preview.hidden = true;
+        el('empty').textContent = '添加图片后，预览会自动更新';
+        el('empty').hidden = false;
+        el('size').textContent = '等待图片';
+        if (!loading) say('等待添加图片');
+        return;
+      }
+      const next = planCollage(sources, mode.value as CollageMode, width.valueAsNumber, gap.valueAsNumber, columns.valueAsNumber);
+      if (format.value === 'jpeg' && (!Number.isFinite(quality.valueAsNumber) || quality.valueAsNumber < 0.5 || quality.valueAsNumber > 1)) {
+        throw new Error('JPEG 质量请填写 0.5–1。');
+      }
+      paintCollage(preview, next, sources.map((source) => source.image), background.value, true);
+      layout = next;
+      preview.hidden = false;
+      el('empty').hidden = true;
+      el('size').textContent = `${next.width} × ${next.height} px`;
+      if (!loading) say(`${sources.length} 张图片 · 预览已更新，可下载`);
+    } catch (error) {
+      preview.hidden = true;
+      preview.width = preview.height = 1;
+      el('empty').hidden = false;
+      el('empty').textContent = '调整设置后可继续预览';
+      el('size').textContent = '超出范围或设置无效';
+      say(error instanceof Error ? error.message : '无法生成预览，请减小输出尺寸。', true);
+    } finally { syncButtons(); }
+  }
+  function renderList() {
+    list.replaceChildren();
+    sources.forEach((source, index) => {
+      const item = document.createElement('li'); item.className = 'collage-item';
+      const image = document.createElement('img'); image.className = 'collage-thumb'; image.src = source.url; image.alt = ''; image.width = image.height = 52;
+      const info = document.createElement('div'); info.className = 'collage-info';
+      const name = document.createElement('b'); name.textContent = `${index + 1}. ${source.name}`; name.title = source.name;
+      const dimensions = document.createElement('small'); dimensions.textContent = `${source.width} × ${source.height} px`;
+      info.append(name, dimensions);
+      const actions = document.createElement('div'); actions.className = 'collage-actions';
+      const controls: Array<[string, number]> = [['前移', -1], ['后移', 1], ['删除', 0]];
+      controls.forEach(([label, offset]) => {
+        const button = document.createElement('button'); button.className = 'tt-btn'; button.type = 'button'; button.textContent = String(label);
+        button.setAttribute('aria-label', `${label}第 ${index + 1} 张图片`);
+        button.disabled = loading || (offset === -1 && index === 0) || (offset === 1 && index === sources.length - 1);
+        button.addEventListener('click', () => {
+          if (offset === 0) { URL.revokeObjectURL(source.url); sources.splice(index, 1); }
+          else { const target = index + Number(offset); [sources[index], sources[target]] = [sources[target], sources[index]]; }
+          renderList(); updatePreview();
+          const focusIndex = offset === 0 ? Math.min(index, sources.length - 1) : index + Number(offset);
+          (list.children[focusIndex]?.querySelector('button') as HTMLButtonElement | null)?.focus();
+        });
+        actions.append(button);
+      });
+      item.append(image, info, actions); list.append(item);
+    });
+    syncButtons();
+  }
+  async function addFiles(files: File[]) {
+    if (loading || !files.length) return;
+    loading = true; version++;
+    const token = ++importVersion;
+    const errors: string[] = [];
+    renderList(); syncButtons(); say('正在读取图片…');
+    for (const file of files) {
+      if (token !== importVersion) break;
+      if (sources.length >= 20) { errors.push('最多选择 20 张图片'); break; }
+      if (!/^image\/(png|jpeg|webp|avif|gif|bmp|x-ms-bmp)$/.test(file.type)) { errors.push(`${file.name}：请选择 PNG、JPEG、WebP、AVIF、GIF 或 BMP`); continue; }
+      if (file.size > 20 * 1024 * 1024) { errors.push(`${file.name}：超过 20 MB`); continue; }
+      const url = URL.createObjectURL(file); pendingUrls.add(url);
+      try {
+        const image = new Image(); image.src = url; await image.decode();
+        if (token !== importVersion) { URL.revokeObjectURL(url); break; }
+        const pixels = image.naturalWidth * image.naturalHeight;
+        if (!pixels || pixels > 24_000_000 || image.naturalWidth > 16_384 || image.naturalHeight > 16_384) throw new Error('尺寸过大，单张上限 2400 万像素 / 单边 16384 px');
+        if (sources.reduce((sum, source) => sum + source.width * source.height, 0) + pixels > 48_000_000) throw new Error('总像素超过 4800 万，请先移除部分图片');
+        sources.push({ name: file.name, image, url, width: image.naturalWidth, height: image.naturalHeight });
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        const message = error instanceof Error && /^(尺寸|总像素)/.test(error.message) ? error.message : '图片无法读取或格式不受支持';
+        if (token === importVersion) errors.push(`${file.name}：${message}`);
+      } finally { pendingUrls.delete(url); }
+    }
+    if (token !== importVersion) return;
+    loading = false; fileInput.value = ''; renderList(); updatePreview();
+    if (errors.length) say(`${errors.slice(0, 2).join('；')}${errors.length > 2 ? `；另有 ${errors.length - 2} 项未添加` : ''}。已添加 ${sources.length} 张。`, true);
+  }
+  pick.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => void addFiles(Array.from(fileInput.files || [])));
+  const drop = el('drop');
+  ['dragenter', 'dragover'].forEach((event) => drop.addEventListener(event, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (event) => { event.preventDefault(); drop.classList.remove('over'); void addFiles(Array.from(event.dataTransfer?.files || [])); });
+  el('options').addEventListener('input', updatePreview);
+  clear.addEventListener('click', () => {
+    importVersion++; loading = false;
+    sources.forEach((source) => URL.revokeObjectURL(source.url)); sources = [];
+    pendingUrls.forEach((url) => URL.revokeObjectURL(url)); pendingUrls.clear();
+    fileInput.value = ''; el('empty').textContent = '添加图片后，预览会自动更新'; renderList(); updatePreview();
+  });
+  download.addEventListener('click', async () => {
+    if (!layout || loading || exporting) return;
+    const token = version, plan = layout, mime = format.value === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const canvas = document.createElement('canvas');
+    exporting = true; syncButtons(); say('正在生成下载文件…');
+    try {
+      paintCollage(canvas, plan, sources.map((source) => source.image), background.value);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, quality.valueAsNumber));
+      if (token !== version) return;
+      if (!blob || blob.type !== mime) throw new Error('浏览器无法导出此格式，请减小尺寸或改用 PNG。');
+      const url = URL.createObjectURL(blob); downloadUrls.add(url);
+      const link = document.createElement('a'); link.href = url; link.download = `collage-${plan.width}x${plan.height}.${mime === 'image/jpeg' ? 'jpg' : 'png'}`;
+      document.body.append(link); link.click(); link.remove();
+      window.setTimeout(() => { URL.revokeObjectURL(url); downloadUrls.delete(url); }, 30_000);
+      say(`下载已开始 · ${plan.width} × ${plan.height} px · ${(blob.size / 1024 / 1024).toFixed(2)} MB`);
+    } catch (error) {
+      if (token === version) say(error instanceof Error ? error.message : '导出失败，请减小尺寸后重试。', true);
+    } finally { canvas.width = canvas.height = 1; exporting = false; syncButtons(); }
+  });
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
+    importVersion++; version++;
+    sources.forEach((source) => URL.revokeObjectURL(source.url));
+    pendingUrls.forEach((url) => URL.revokeObjectURL(url)); downloadUrls.forEach((url) => URL.revokeObjectURL(url));
+  });
+</script>

@@ -1,0 +1,454 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('pdf');
+---
+
+<ToolPage
+  tool={tool}
+  howto="<p>文件只在浏览器中读取和处理，不会上传。</p><ul><li>合并：选择多个 PDF，可调整文件顺序后合并。</li><li>提取：选一个 PDF，输入页码范围，例如 <code>1-3, 6, 8-10</code>。</li><li>整理：勾选页面后可调整顺序或删除，再导出。</li><li>页码以原 PDF 中显示的顺序从 1 开始。加密、损坏或浏览器无法读取的文件会显示错误。</li></ul>"
+>
+  <section class="pdf-drop" id="drop" aria-label="选择 PDF 文件">
+    <input id="files" type="file" accept="application/pdf,.pdf" multiple hidden />
+    <div class="pdf-drop-mark" aria-hidden="true">PDF</div>
+    <strong>拖放 PDF 文件到这里</strong>
+    <span>可一次选择多个文件进行合并 · 最多 30 个文件 / 3000 页</span>
+    <span>文件完全在本地处理，不会上传 · 单文件 ≤ 100 MB，总计 ≤ 200 MB</span>
+    <button class="tt-btn" id="browse" type="button">选择 PDF</button>
+  </section>
+
+  <div class="pdf-toolbar" id="toolbar" hidden>
+    <label class="pdf-mode-label" for="mode">操作</label>
+    <select class="tt-input pdf-mode" id="mode">
+      <option value="merge">合并 PDF</option>
+      <option value="extract">提取页码范围</option>
+      <option value="organize">调整页面 / 删除页面</option>
+    </select>
+    <button class="tt-btn" id="add-more" type="button">添加文件</button>
+    <button class="tt-btn danger" id="clear" type="button">清空</button>
+  </div>
+
+  <div class="pdf-files" id="file-list" aria-live="polite"></div>
+
+  <section class="pdf-panel" id="page-panel" hidden>
+    <div class="pdf-panel-head">
+      <div>
+        <h2 id="page-title">页面</h2>
+        <p id="page-summary">勾选页面后，可批量移动或删除。</p>
+      </div>
+      <div class="pdf-page-actions" id="page-actions">
+        <button class="tt-btn" id="select-all" type="button">全选</button>
+        <button class="tt-btn" id="select-none" type="button">全不选</button>
+        <button class="tt-btn" id="move-up" type="button">上移</button>
+        <button class="tt-btn" id="move-down" type="button">下移</button>
+        <button class="tt-btn danger" id="delete-pages" type="button">删除所选</button>
+      </div>
+    </div>
+    <div class="pdf-source">
+      <label for="source-file">正在编辑</label>
+      <select class="tt-input" id="source-file" aria-label="选择要编辑的 PDF"></select>
+    </div>
+    <div class="pdf-range" id="range-box" hidden>
+      <label for="range">页码范围</label>
+      <input class="tt-input" id="range" type="text" inputmode="text" placeholder="例如 1-3, 6, 8-10" autocomplete="off" />
+      <span class="pdf-help" id="range-help">页码从 1 开始，多个范围用逗号分隔。</span>
+    </div>
+    <div class="pdf-pages" id="pages" aria-label="PDF 页面列表"></div>
+    <p class="pdf-help" id="pages-hint"></p>
+  </section>
+
+  <div class="pdf-export" id="export" hidden>
+    <label for="output-name">导出文件名</label>
+    <div class="pdf-export-row">
+      <input class="tt-input" id="output-name" type="text" value="合并后的文件" maxlength="100" />
+      <button class="tt-btn primary" id="download" type="button">导出并下载 PDF</button>
+    </div>
+  </div>
+
+  <div class="pdf-progress" id="progress-wrap" hidden>
+    <div class="pdf-progress-track"><span id="progress-bar"></span></div>
+    <span id="progress-text" role="status" aria-live="polite">准备中…</span>
+  </div>
+  <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">等待选择 PDF 文件</span></p>
+</ToolPage>
+
+<style>
+  .pdf-drop {
+    min-height: 220px;
+    padding: 28px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    text-align: center;
+    border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+    border-radius: var(--radius);
+    background: var(--glass-2);
+    transition: border-color .2s var(--ease), background .2s var(--ease);
+  }
+  .pdf-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .pdf-drop strong { font-size: 16px; color: var(--ink); }
+  .pdf-drop > span { font-size: 14px; color: var(--ink-3); }
+  .pdf-drop-mark {
+    width: 52px; height: 58px; display: grid; place-items: center;
+    border-radius: 9px; background: var(--grad-soft); color: var(--accent);
+    font-size: 14px; font-weight: 750; letter-spacing: .04em;
+  }
+  .pdf-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 20px 0 12px; }
+  .pdf-mode-label { font-size: 14px; color: var(--ink-2); }
+  .pdf-mode { width: auto; min-width: 190px; }
+  .pdf-files { display: grid; gap: 9px; }
+  :global(#file-list .pdf-file) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 12px;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--glass-2);
+  }
+  :global(#file-list .pdf-file-main) { min-width: 0; }
+  :global(#file-list .pdf-file-name) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ink); }
+  :global(#file-list .pdf-file-meta) { display: block; margin-top: 3px; color: var(--ink-3); font-size: 14px; }
+  :global(#file-list .pdf-file-meta.error) { color: var(--danger, #b42318); }
+  :global(#file-list .pdf-file-buttons) { display: flex; align-items: center; gap: 6px; }
+  :global(#file-list .pdf-file-buttons .tt-btn) { padding: 7px 10px; }
+  .pdf-panel { margin-top: 24px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass-2); }
+  .pdf-panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
+  .pdf-panel h2 { margin: 0; color: var(--ink); font-size: 17px; }
+  .pdf-panel-head p { margin: 5px 0 0; color: var(--ink-3); font-size: 14px; }
+  .pdf-page-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pdf-page-actions .tt-btn { padding: 7px 10px; }
+  .pdf-source { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+  .pdf-source label { flex: none; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .pdf-source select { max-width: 360px; }
+  .pdf-range { display: grid; grid-template-columns: auto minmax(160px, 1fr); gap: 8px 12px; align-items: center; max-width: 560px; margin: 18px 0; }
+  .pdf-range label, .pdf-export label { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+  .pdf-range .pdf-help { grid-column: 2; }
+  .pdf-help { margin: 10px 0 0; color: var(--ink-3); font-size: 14px; line-height: 1.55; }
+  .pdf-help.error { color: var(--err, #b42318); }
+  .pdf-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 8px; margin-top: 18px; }
+  :global(#pages .pdf-page) {
+    min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink-2); background: color-mix(in srgb, var(--paper) 45%, transparent);
+    font-size: 14px; cursor: pointer;
+  }
+  :global(#pages .pdf-page:has(input:checked)) { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  :global(#pages .pdf-page input) { width: 16px; height: 16px; accent-color: var(--accent); }
+  .pdf-export { margin-top: 22px; }
+  .pdf-export-row { display: flex; gap: 10px; margin-top: 8px; }
+  .pdf-export-row .tt-input { flex: 1; min-width: 0; }
+  .pdf-progress { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 12px; margin: 18px 0 8px; color: var(--ink-3); font-size: 14px; }
+  .pdf-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--line); }
+  .pdf-progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+  [hidden] { display: none !important; }
+  @media (max-width: 600px) {
+    .pdf-toolbar { align-items: stretch; }
+    .pdf-mode { flex: 1; min-width: 145px; }
+    :global(#file-list .pdf-file) { grid-template-columns: minmax(0,1fr); }
+    :global(#file-list .pdf-file-buttons) { justify-content: flex-end; }
+    .pdf-panel { padding: 14px; }
+    .pdf-range { grid-template-columns: 1fr; }
+    .pdf-range .pdf-help { grid-column: 1; }
+    .pdf-export-row { flex-direction: column; }
+    .pdf-export-row .tt-btn { width: 100%; justify-content: center; }
+    .pdf-pages { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+  }
+</style>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const input = $('files');
+  const drop = $('drop');
+  const toolbar = $('toolbar');
+  const fileList = $('file-list');
+  const mode = $('mode');
+  const pagePanel = $('page-panel');
+  const pagesEl = $('pages');
+  const rangeBox = $('range-box');
+  const rangeInput = $('range');
+  const rangeHelp = $('range-help');
+  const exportBox = $('export');
+  const downloadBtn = $('download');
+  const statusText = $('status-text');
+  const progressWrap = $('progress-wrap');
+  const progressBar = $('progress-bar');
+  const progressText = $('progress-text');
+
+  /** @type {{file: File, pages: number, error: string, selected: Set<number>, order: number[]}[]} */
+  let items = [];
+  let busy = false;
+  let PDFDocument;
+  let disabledBeforeBusy = new Map();
+
+  const formatBytes = (bytes) => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  };
+  const setStatus = (text, error = false) => {
+    statusText.textContent = text;
+    $('status').classList.toggle('err', error);
+  };
+  const setProgress = (value, text) => {
+    progressWrap.hidden = false;
+    progressBar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+    progressText.textContent = text;
+  };
+  const setBusy = (value) => {
+    busy = value;
+    if (value) {
+      document.querySelectorAll('#drop button, #toolbar button, #toolbar select, #file-list button, #page-panel button, #page-panel input, #page-panel select, #export button, #export input').forEach((control) => {
+        if (!disabledBeforeBusy.has(control)) disabledBeforeBusy.set(control, control.disabled);
+        control.disabled = true;
+      });
+    } else {
+      disabledBeforeBusy.forEach((disabled, control) => { control.disabled = disabled; });
+      disabledBeforeBusy.clear();
+    }
+    input.disabled = value;
+  };
+
+  async function loadLibrary() {
+    if (PDFDocument) return PDFDocument;
+    setStatus('正在加载 PDF 处理组件…');
+    const lib = await import('pdf-lib');
+    PDFDocument = lib.PDFDocument;
+    return PDFDocument;
+  }
+
+  function activeItem() {
+    const valid = items.filter((item) => !item.error);
+    return valid[Number($('source-file').value) || 0] || valid[0];
+  }
+  function updateModeUI() {
+    const currentMode = mode.value;
+    const merge = currentMode === 'merge';
+    const sourceSelect = $('source-file');
+    const previousSource = sourceSelect.value;
+    sourceSelect.replaceChildren();
+    items.filter((entry) => !entry.error).forEach((entry, index) => {
+      const option = document.createElement('option');
+      option.value = String(index); option.textContent = entry.file.name; sourceSelect.append(option);
+    });
+    if (previousSource && [...sourceSelect.options].some((option) => option.value === previousSource)) sourceSelect.value = previousSource;
+    const item = activeItem();
+    const ready = items.length > 0 && items.every((entry) => !entry.error);
+    toolbar.hidden = items.length === 0;
+    fileList.hidden = items.length === 0;
+    pagePanel.hidden = merge || !item;
+    rangeBox.hidden = currentMode !== 'extract';
+    $('page-actions').hidden = currentMode !== 'organize';
+    exportBox.hidden = !ready;
+    if (currentMode === 'extract') {
+      $('page-title').textContent = '提取页面';
+      $('pages-hint').textContent = '输入页码范围后导出。页码列表用于查看文档总页数。';
+      renderPages(item, false);
+    } else if (currentMode === 'organize') {
+      $('page-title').textContent = '页面顺序';
+      $('pages-hint').textContent = '勾选页面后可上移、下移或删除；导出时按下方顺序生成新 PDF。';
+      renderPages(item, true);
+    }
+    $('output-name').value = merge ? '合并后的文件' : currentMode === 'extract' ? '提取的页面' : '整理后的文件';
+    if (currentMode === 'merge') setStatus(`${items.length} 个 PDF 已就绪，可调整合并顺序。`);
+    else if (item) setStatus(`${item.file.name} · 共 ${item.pages} 页`);
+  }
+
+  function renderFiles() {
+    fileList.replaceChildren();
+    items.forEach((item, index) => {
+      const card = document.createElement('div');
+      card.className = 'pdf-file';
+      const info = document.createElement('div');
+      info.className = 'pdf-file-main';
+      const name = document.createElement('span');
+      name.className = 'pdf-file-name';
+      name.textContent = item.file.name;
+      const meta = document.createElement('span');
+      meta.className = `pdf-file-meta${item.error ? ' error' : ''}`;
+      meta.textContent = item.error || `${item.pages} 页 · ${formatBytes(item.file.size)}`;
+      info.append(name, meta);
+      const actions = document.createElement('div');
+      actions.className = 'pdf-file-buttons';
+      if (mode.value === 'merge') {
+        for (const [label, delta, disabled] of [['上移', -1, index === 0], ['下移', 1, index === items.length - 1]]) {
+          const button = document.createElement('button');
+          button.type = 'button'; button.className = 'tt-btn'; button.textContent = label; button.disabled = disabled;
+          button.addEventListener('click', () => { [items[index], items[index + delta]] = [items[index + delta], items[index]]; renderFiles(); });
+          actions.append(button);
+        }
+      }
+      const remove = document.createElement('button');
+      remove.type = 'button'; remove.className = 'tt-btn danger'; remove.textContent = '移除';
+      remove.addEventListener('click', () => { items.splice(index, 1); renderFiles(); updateModeUI(); });
+      actions.append(remove); card.append(info, actions); fileList.append(card);
+      if (busy) actions.querySelectorAll('button').forEach((button) => { if (!disabledBeforeBusy.has(button)) disabledBeforeBusy.set(button, button.disabled); button.disabled = true; });
+    });
+  }
+
+  function renderPages(item, checkable) {
+    pagesEl.replaceChildren();
+    if (!item) return;
+    const pageNumbers = checkable ? item.order.map((index) => index + 1) : Array.from({ length: item.pages }, (_, index) => index + 1);
+    $('page-summary').textContent = `原文件 ${item.pages} 页${checkable ? ` · 当前保留 ${item.order.length} 页` : ''}。`;
+    for (const page of pageNumbers) {
+      const label = document.createElement(checkable ? 'label' : 'div');
+      label.className = 'pdf-page';
+      if (checkable) {
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox'; checkbox.checked = item.selected.has(page); checkbox.setAttribute('aria-label', `选择第 ${page} 页`);
+        checkbox.addEventListener('change', () => checkbox.checked ? item.selected.add(page) : item.selected.delete(page));
+        label.append(checkbox);
+      }
+      const text = document.createElement('span'); text.textContent = `第 ${page} 页`;
+      label.append(text); pagesEl.append(label);
+      if (busy) label.querySelectorAll('input').forEach((control) => { if (!disabledBeforeBusy.has(control)) disabledBeforeBusy.set(control, control.disabled); control.disabled = true; });
+    }
+  }
+
+  function parseRange(value, maxPages) {
+    const normalized = value.trim();
+    if (!normalized) throw new Error('请输入要提取的页码范围。');
+    const selected = new Set();
+    for (const raw of normalized.split(',')) {
+      const part = raw.trim();
+      const match = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(part);
+      if (!match) throw new Error(`页码格式无效：「${part}」。请使用 1-3, 6 这样的格式。`);
+      const first = Number(match[1]);
+      const last = Number(match[2] || match[1]);
+      if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 1 || last < 1 || first > maxPages || last > maxPages) throw new Error(`页码必须在 1 到 ${maxPages} 之间。`);
+      if (first > last) throw new Error(`范围起始页不能大于结束页：「${part}」。`);
+      for (let page = first; page <= last; page++) selected.add(page - 1);
+    }
+    if (!selected.size) throw new Error('至少选择一页。');
+    return [...selected].sort((a, b) => a - b);
+  }
+
+  async function addFiles(fileListInput) {
+    if (busy) return;
+    const incoming = [...fileListInput].filter((file) => file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
+    if (!incoming.length) { setStatus('请选择 PDF 文件。', true); return; }
+    const unique = incoming.filter((file) => !items.some((entry) => entry.file.name === file.name && entry.file.size === file.size && entry.file.lastModified === file.lastModified));
+    if (!unique.length) { setStatus('所选文件已经添加。', true); return; }
+    if (unique.length + items.length > 30) { setStatus('一次最多处理 30 个 PDF，请分批操作。', true); return; }
+    if (unique.some((file) => file.size > 100 * 1024 * 1024) || unique.reduce((sum, file) => sum + file.size, 0) + items.reduce((sum, item) => sum + item.file.size, 0) > 200 * 1024 * 1024) {
+      setStatus('单个文件最大 100 MB，一次文件总大小最大 200 MB，请分批处理。', true); return;
+    }
+    setBusy(true);
+    try {
+      const PDF = await loadLibrary();
+      let loaded = 0;
+      for (const file of unique) {
+        setProgress((loaded / unique.length) * 100, `正在读取 ${loaded + 1}/${unique.length}：${file.name}`);
+        const item = { file, pages: 0, error: '', selected: new Set(), order: [] };
+        items.push(item); renderFiles();
+        try {
+          const doc = await PDF.load(await file.arrayBuffer(), { ignoreEncryption: false });
+          item.pages = doc.getPageCount();
+          item.order = Array.from({ length: item.pages }, (_, page) => page);
+          if (!item.pages) item.error = 'PDF 不含页面';
+          if (item.pages > 3000 || items.filter((entry) => entry !== item && !entry.error).reduce((total, entry) => total + entry.pages, 0) + item.pages > 3000) item.error = '一次最多处理 3000 页，请先拆分较小文件';
+        } catch (error) {
+          item.error = error?.message?.includes('encrypted') ? '文件已加密，无法处理' : '无法读取此 PDF，文件可能已损坏或受保护';
+        }
+        loaded++;
+        renderFiles();
+      }
+      progressWrap.hidden = true;
+      if (mode.value !== 'merge' && items.length > 1) mode.value = 'merge';
+      renderFiles(); updateModeUI();
+      if (items.some((item) => item.error)) setStatus('部分文件无法读取，请移除错误文件后继续。', true);
+    } catch (error) {
+      setStatus(`PDF 处理组件加载失败：${error?.message || '未知错误'}`, true);
+      progressWrap.hidden = true;
+    } finally { setBusy(false); }
+  }
+
+  function changeSelected(delta) {
+    const item = activeItem();
+    if (!item || !item.selected.size) { setStatus('请先勾选要移动的页面。', true); return; }
+    if (delta < 0) {
+      for (let index = 1; index < item.order.length; index++) {
+        if (item.selected.has(item.order[index] + 1) && !item.selected.has(item.order[index - 1] + 1)) {
+          [item.order[index - 1], item.order[index]] = [item.order[index], item.order[index - 1]];
+        }
+      }
+    } else {
+      for (let index = item.order.length - 2; index >= 0; index--) {
+        if (item.selected.has(item.order[index] + 1) && !item.selected.has(item.order[index + 1] + 1)) {
+          [item.order[index], item.order[index + 1]] = [item.order[index + 1], item.order[index]];
+        }
+      }
+    }
+    renderPages(item, true);
+  }
+
+  async function exportPdf() {
+    if (busy || !items.length || items.some((item) => item.error)) return;
+    let name = $('output-name').value.trim().replace(/\.pdf$/i, '').replace(/[\/:*?"<>|]/g, '').trim();
+    if (!name) { setStatus('请填写有效的导出文件名。', true); $('output-name').focus(); return; }
+    try {
+      setBusy(true); setProgress(5, '正在准备…'); setStatus('正在本地处理 PDF…');
+      const PDF = await loadLibrary();
+      const output = await PDF.create();
+      const currentMode = mode.value;
+      if (currentMode === 'merge') {
+        let done = 0;
+        for (const item of items) {
+          setProgress(10 + (done / items.length) * 80, `正在合并 ${done + 1}/${items.length}：${item.file.name}`);
+          const source = await PDF.load(await item.file.arrayBuffer());
+          const copied = await output.copyPages(source, source.getPageIndices());
+          copied.forEach((page) => output.addPage(page));
+          done++;
+        }
+      } else {
+        const item = activeItem();
+        const source = await PDF.load(await item.file.arrayBuffer());
+        let indices;
+        if (currentMode === 'extract') {
+          try { indices = parseRange(rangeInput.value, item.pages); rangeHelp.textContent = `${indices.length} 页将按原顺序导出。`; rangeHelp.classList.remove('error'); }
+          catch (error) { rangeHelp.textContent = error.message; rangeHelp.classList.add('error'); setBusy(false); progressWrap.hidden = true; setStatus(error.message, true); return; }
+        } else {
+          indices = item.order;
+          if (indices.length < 1) { setBusy(false); progressWrap.hidden = true; setStatus('至少保留一页才能导出。', true); return; }
+        }
+        setProgress(40, `正在复制 ${indices.length} 页…`);
+        const copied = await output.copyPages(source, indices);
+        copied.forEach((page) => output.addPage(page));
+      }
+      setProgress(90, '正在生成 PDF 文件…');
+      const bytes = await output.save();
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = `${name}.pdf`; document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setProgress(100, `完成 · ${formatBytes(blob.size)}`);
+      setStatus(`已下载 ${name}.pdf · ${output.getPageCount()} 页`);
+    } catch (error) {
+      setStatus(`处理失败：${error?.message || 'PDF 处理时发生未知错误'}`, true);
+      progressText.textContent = '处理失败';
+    } finally { setBusy(false); }
+  }
+
+  $('browse').addEventListener('click', () => input.click());
+  $('add-more').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
+  $('clear').addEventListener('click', () => { items = []; fileList.replaceChildren(); pagesEl.replaceChildren(); toolbar.hidden = true; fileList.hidden = true; pagePanel.hidden = true; exportBox.hidden = true; progressWrap.hidden = true; setStatus('等待选择 PDF 文件'); });
+  mode.addEventListener('change', () => { renderFiles(); updateModeUI(); });
+  $('source-file').addEventListener('change', () => updateModeUI());
+  downloadBtn.addEventListener('click', exportPdf);
+  rangeInput.addEventListener('input', () => { rangeHelp.textContent = '页码从 1 开始，多个范围用逗号分隔。'; rangeHelp.classList.remove('error'); });
+  $('select-all').addEventListener('click', () => { const item = activeItem(); if (item) { item.selected = new Set(item.order.map((page) => page + 1)); renderPages(item, true); } });
+  $('select-none').addEventListener('click', () => { const item = activeItem(); if (item) { item.selected.clear(); renderPages(item, true); } });
+  $('move-up').addEventListener('click', () => changeSelected(-1));
+  $('move-down').addEventListener('click', () => changeSelected(1));
+  $('delete-pages').addEventListener('click', () => {
+    const item = activeItem();
+    if (!item?.selected.size) { setStatus('请先勾选要删除的页面。', true); return; }
+    const remove = new Set([...item.selected].map((page) => page - 1));
+    item.order = item.order.filter((page) => !remove.has(page)); item.selected.clear();
+    renderPages(item, true); setStatus(`已移除 ${remove.size} 页，剩余 ${item.order.length} 页。`);
+  });
+  drop.addEventListener('click', (event) => { if (event.target.closest('button')) return; input.click(); });
+  for (const eventName of ['dragenter', 'dragover']) drop.addEventListener(eventName, (event) => { event.preventDefault(); drop.classList.add('over'); });
+  for (const eventName of ['dragleave', 'drop']) drop.addEventListener(eventName, (event) => { event.preventDefault(); drop.classList.remove('over'); });
+  drop.addEventListener('drop', (event) => addFiles(event.dataTransfer.files));
+</script>

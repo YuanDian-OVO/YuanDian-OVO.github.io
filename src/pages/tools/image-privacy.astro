@@ -1,0 +1,119 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+const tool = getTool('image-privacy');
+---
+<ToolPage tool={tool} howto="<p>照片的 EXIF 可能包含位置、设备和拍摄时间。此页读取常见字段，并把图片重新编码，移除原文件的附带信息；文件不会上传。</p><p>PNG 不做额外有损压缩；JPEG 会重新压缩，透明区域填白。重新编码也可能改变色彩表现，动图只导出一帧。照片画面中可见的个人信息需要另外遮挡，清理元数据不会移除这些内容。</p>">
+  <section class="tt-panel">
+    <div class="tt-head"><label for="privacy-file" class="tt-label">选择照片</label><span class="tt-note">本地处理 · 单张不超过 30 MB</span></div>
+    <input id="privacy-file" class="tt-input" type="file" accept="image/jpeg,image/png,image/webp" />
+    <p class="tt-note">支持 JPEG、PNG、WebP。保留原图，下载清理后的副本。</p>
+  </section>
+  <div id="privacy-work" class="tt-cols" hidden>
+    <section class="tt-panel"><div class="tt-head"><strong class="tt-label">照片预览</strong></div><div class="preview"><img id="privacy-preview" alt="所选照片" /></div><p id="privacy-size" class="tt-note"></p></section>
+    <section class="tt-panel"><div class="tt-head"><strong class="tt-label">拍摄信息</strong></div><dl id="privacy-meta"></dl><p class="tt-note">未显示某个字段，不代表文件没有其他附带信息；导出会重新编码整张图片。</p></section>
+  </div>
+  <section class="tt-panel">
+    <div class="settings">
+      <label for="privacy-format">输出格式<select class="tt-select" id="privacy-format"><option value="image/png">PNG（无额外有损压缩）</option><option value="image/jpeg">JPEG（重新压缩，白底）</option></select></label>
+      <label for="privacy-quality" id="privacy-quality-wrap" hidden>JPEG 质量 <output id="privacy-quality-value">92%</output><input id="privacy-quality" type="range" min="60" max="100" value="92" /></label>
+      <button class="tt-btn primary" id="privacy-export" disabled type="button">清理并下载</button>
+    </div>
+    <p class="tt-note">保持原尺寸；超过 2,400 万像素或单边 12,000 像素的图片不处理，请先缩小。</p>
+  </section>
+  <p class="tt-status" id="privacy-status" role="status" aria-live="polite">等待选择照片</p>
+</ToolPage>
+<style>
+  .preview{display:grid;place-items:center;min-height:180px;background:var(--glass-2);border-radius:var(--radius-sm);padding:12px}.preview img{max-width:100%;max-height:420px;object-fit:contain}dl{margin:0}.settings{display:flex;flex-wrap:wrap;align-items:end;gap:16px}.settings label{display:grid;gap:8px;font-size:15px;min-width:0}.settings .tt-select{max-width:100%;font-size:16px}.settings button{min-height:44px}.tt-note{font-size:14px;overflow-wrap:anywhere}input[type=file]{width:100%;box-sizing:border-box;font-size:16px}input[type=range]{max-width:220px}#privacy-meta :global(div){display:grid;grid-template-columns:95px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}#privacy-meta :global(dt){color:var(--ink-3)}#privacy-meta :global(dd){margin:0;overflow-wrap:anywhere}@media(max-width:600px){.settings{align-items:stretch}.settings>label,.settings>button{width:100%}}
+</style>
+<script>
+  import MetadataWorker from '../../tools/privacy-metadata.worker?worker';
+  import { imageDimensions } from '../../tools/image-dimensions';
+  const byId = (id) => document.getElementById(id);
+  let metadataWorker = null;
+  let cancelMetadata = null;
+  function readMetadata(file) {
+    return new Promise((resolve, reject) => {
+      const worker = new MetadataWorker(); metadataWorker = worker;
+      const finish = (error, data) => { clearTimeout(timer); worker.terminate(); if (metadataWorker === worker) { metadataWorker = null; cancelMetadata = null; } error ? reject(error) : resolve(data); };
+      const timer = setTimeout(() => finish(new Error('读取超时')), 5000);
+      cancelMetadata = () => finish(new Error('读取已取消'));
+      worker.onmessage = ({ data }) => finish(data.error ? new Error(data.error) : null, data.data);
+      worker.onerror = () => finish(new Error('无法读取拍摄信息'));
+      worker.postMessage(file);
+    });
+  }
+  const input = byId('privacy-file');
+  const preview = byId('privacy-preview');
+  const button = byId('privacy-export');
+  const status = byId('privacy-status');
+  const format = byId('privacy-format');
+  const quality = byId('privacy-quality');
+  let active = null;
+  let sourceUrl = '';
+  let sequence = 0;
+  let busy = false;
+  const bytes = n => n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(2)} MB`;
+  function report(text, error = false) { status.textContent = text; status.classList.toggle('bad', error); }
+  function rows(items) {
+    const root = byId('privacy-meta'); root.replaceChildren();
+    for (const [label, value] of items) {
+      const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = label; dd.textContent = value == null || value === '' ? '未记录' : String(value);
+      row.append(dt, dd); root.append(row);
+    }
+  }
+  input.addEventListener('change', async () => {
+    const seq = ++sequence, file = input.files?.[0]; cancelMetadata?.(); active = null; button.disabled = true;
+    byId('privacy-work').hidden = true;
+    if (sourceUrl) { URL.revokeObjectURL(sourceUrl); sourceUrl = ''; }
+    preview.removeAttribute('src');
+    if (!file) { report('等待选择照片'); return; }
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) { report('请选择 JPEG、PNG 或 WebP 图片', true); return; }
+    if (file.size > 30 * 1048576) { report('文件超过 30 MB，请先缩小图片', true); return; }
+    report('正在本地读取照片…');
+    const url = URL.createObjectURL(file); sourceUrl = url;
+    try {
+      const [width, height] = await imageDimensions(file);
+      if (seq !== sequence) return;
+      if (!width || !height || width * height > 24000000 || Math.max(width, height) > 12000) throw new Error('图片尺寸过大，请先缩小到 2,400 万像素以内，单边不超过 12,000 像素');
+      const image = new Image(); image.src = url; await image.decode();
+      if (seq !== sequence) return;
+      if (image.naturalWidth * image.naturalHeight > 24000000 || Math.max(image.naturalWidth,image.naturalHeight)>12000) throw new Error('图片尺寸过大，请先缩小到 2,400 万像素以内，单边不超过 12,000 像素');
+      active = { file, image }; preview.src = url; byId('privacy-work').hidden = false;
+      byId('privacy-size').textContent = `${file.name} · ${image.naturalWidth} × ${image.naturalHeight} · ${bytes(file.size)}`;
+      rows([['拍摄信息','正在读取…']]);
+      button.disabled = busy;
+      try {
+        const data = await readMetadata(file);
+        if (seq !== sequence) return;
+        const date = data?.DateTimeOriginal || data?.CreateDate;
+        const gps = Number.isFinite(data?.latitude) && Number.isFinite(data?.longitude) ? `${data.latitude.toFixed(6)}, ${data.longitude.toFixed(6)}` : [data?.GPSLatitude, data?.GPSLongitude].filter(v => v != null && v !== '').join(', ');
+        rows([['设备',[data?.Make,data?.Model].filter(Boolean).join(' ')],['拍摄时间',date instanceof Date ? date.toLocaleString() : date],['位置坐标',gps],['镜头',data?.LensModel],['编辑软件',data?.Software]]);
+        report(data && Object.keys(data).length ? '已读取拍摄信息，可清理并下载' : '未检测到常见拍摄信息，仍可重新编码清理');
+      } catch { if(seq === sequence){ rows([['拍摄信息','无法解析；仍可重新编码清理']]); report('元数据读取失败，图片仍可清理'); } }
+    } catch (error) { if(seq === sequence){ active=null; button.disabled=true; report(error.message || '浏览器无法读取这张图片',true); } }
+  });
+  format.addEventListener('change', () => { byId('privacy-quality-wrap').hidden = format.value !== 'image/jpeg'; });
+  quality.addEventListener('input', () => { byId('privacy-quality-value').textContent = `${quality.value}%`; });
+  button.addEventListener('click', async () => {
+    if (!active || busy) return;
+    const source = active, seq = sequence, mime = format.value;
+    busy = true; button.disabled = true; input.disabled = true; report('正在清理并编码…');
+    try {
+      const canvas = document.createElement('canvas'); canvas.width=source.image.naturalWidth; canvas.height=source.image.naturalHeight;
+      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error('浏览器无法创建图片画布');
+      if (mime === 'image/jpeg') { ctx.fillStyle='#ffffff'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+      ctx.drawImage(source.image,0,0);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,mime,Number(quality.value)/100));
+      canvas.width=1; canvas.height=1;
+      if (!blob || blob.type !== mime) throw new Error('浏览器无法生成所选格式');
+      if (seq !== sequence) return;
+      const ext=mime==='image/jpeg'?'jpg':'png';
+      const a=document.createElement('a'), url=URL.createObjectURL(blob); a.href=url; a.download=`${source.file.name.replace(/\.[^.]+$/,'')}-clean.${ext}`; a.click(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+      report(`已清理并导出 ${ext.toUpperCase()} · ${bytes(blob.size)} · ${mime==='image/jpeg'?'已重新压缩，透明区域填白':'保持原尺寸'}`);
+    } catch (error) { report(error.message || '处理失败，请尝试较小的图片',true); }
+    finally { busy=false; input.disabled=false; button.disabled=!active; }
+  });
+  window.addEventListener('pagehide', (event) => { if (event.persisted) return; sequence++; cancelMetadata?.(); if(sourceUrl)URL.revokeObjectURL(sourceUrl); });
+</script>

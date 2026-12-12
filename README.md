@@ -115,6 +115,14 @@ npm run build
 npm run serve        # http://127.0.0.1:5180
 ```
 
+### 本地文件工具
+
+- `/tools/collage/`：横向、纵向或网格拼图，支持排序、间距、背景与 PNG/JPEG 导出。
+- `/tools/pdf/`：使用 `pdf-lib` 合并 PDF、提取页码、移动或删除页面；加密文件不支持。
+- `/tools/image-privacy/`：查看常见拍摄信息，通过 Canvas 重新编码清理原文件元数据。JPEG 会重新压缩，色彩表现可能变化；可见的个人信息需另行遮挡。`exifr` 在可超时终止的 Worker 中运行。
+
+三个工具均在浏览器本地处理文件，不上传。先运行构建和 `npm run serve`，再执行 `npm run verify:files`，可检查真实导出文件的图片尺寸、元数据、PDF 页序及手机布局。该检查需要 Windows Edge，测试产物写入已忽略的 `tools/shots/file-tools/`。
+
 ### 自检
 
 `tools/verify.js` 会启动 headless Edge，逐页断言 DOM、跑一遍工具的核心输入输出，并把截图存到 `tools/shots/`。
