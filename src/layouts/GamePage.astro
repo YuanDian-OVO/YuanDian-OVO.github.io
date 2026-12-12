@@ -36,6 +36,18 @@ const { game, howto, lede } = Astro.props;
           </div>
         </div>
       )}
+
+      {game.credit && (
+        <div class="credit">
+          <span class="credit-k">玩法出处</span>
+          <span class="credit-v">
+            核心思路来自 <a href={game.credit.url} target="_blank" rel="noopener noreferrer"
+              >{game.credit.who}《{game.credit.work}》</a
+            >。<br />
+            {game.credit.note}
+          </span>
+        </div>
+      )}
     </div>
   </section>
 </Base>

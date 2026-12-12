@@ -97,10 +97,10 @@ async function connect(code) {
 async function solveLocally(level, seed) {
   // 动态 import 站点自己的引擎，保证和服务端判定用的是同一套代码
   const { randomSpec, makeLevel } = await import(
-    '../../src/games/function-chess/levels.js'
+    '../../src/games/chuange/levels.js'
   );
-  const { judge } = await import('../../src/games/function-chess/judge.js');
-  const { parse } = await import('../../src/games/function-chess/expr.js');
+  const { judge } = await import('../../src/games/chuange/judge.js');
+  const { parse } = await import('../../src/games/chuange/expr.js');
 
   const lv = makeLevel(randomSpec(seed), -1, seed);
   const answer = parse(lv.expr); // randomSpec 生成的 spec.expr 就是这局的唯一解

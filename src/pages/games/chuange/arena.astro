@@ -3,7 +3,7 @@ import GamePage from '../../../layouts/GamePage.astro';
 import Icon from '../../../components/Icon.astro';
 import { getGame } from '../../../games/registry.js';
 
-const game = getGame('function-chess');
+const game = getGame('chuange');
 const lede = '同一张棋盘，谁先解出来谁赢。三局两胜。';
 
 const howto = `
@@ -42,7 +42,7 @@ const howto = `
           />
         </div>
         <p class="ar-hint" id="serverHint">
-          还没部署的话，先看 <a href="/games/function-chess/rules/#online">联机说明</a>。地址会存在这台机器上。
+          还没部署的话，先看 <a href="/games/chuange/rules/#online">联机说明</a>。地址会存在这台机器上。
         </p>
 
         <div class="ar-actions">
@@ -779,9 +779,9 @@ const howto = `
 </style>
 
 <script>
-  import { W, H, XMIN, XMAX, YMIN, YMAX, keyOf } from '../../../games/function-chess/levels.js';
-  import { tryParse } from '../../../games/function-chess/expr.js';
-  import { createRoom, createRoomCode, pingServer } from '../../../games/function-chess/arena-client.js';
+  import { W, H, XMIN, XMAX, YMIN, YMAX, keyOf } from '../../../games/chuange/levels.js';
+  import { tryParse } from '../../../games/chuange/expr.js';
+  import { createRoom, createRoomCode, pingServer } from '../../../games/chuange/arena-client.js';
 
   (() => {
     'use strict';

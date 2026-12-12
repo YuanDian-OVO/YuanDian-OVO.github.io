@@ -30,6 +30,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
         <p class="hall-count">{READY_GAMES.length} 个能玩 · 都在浏览器里跑</p>
         <DensityToggle />
       </div>
+
       <div class="hall">
         {READY_GAMES.map((g) => (
           <div class="hall-card reveal">
@@ -91,6 +92,21 @@ const upcoming = GAMES.filter((g) => !g.ready);
       <p class="hall-note">
         游戏数量不多，因为每个都想自己先玩到不想关。慢慢加。
       </p>
+      {GAMES.some((g) => g.credit) && (
+        <p class="hall-credit">
+          <strong>关于玩法出处：</strong>
+          {GAMES.filter((g) => g.credit).map((g, i) => (
+            <>
+              {i > 0 && '、'}
+              <a href={g.credit.url} target="_blank" rel="noopener noreferrer">
+                {g.title}
+              </a>
+              {' 的核心玩法来自 ' + g.credit.who + '《' + g.credit.work + '》'}
+            </>
+          ))}
+          。名字、代码、关卡都是自己写的，只有思路是别人的——详情写在各自的规则页顶部。
+        </p>
+      )}
     </div>
   </section>
 </Base>
@@ -264,6 +280,28 @@ const upcoming = GAMES.filter((g) => !g.ready);
     color: var(--ink-4);
     font-family: var(--font-mono);
     letter-spacing: 0.04em;
+  }
+
+  .hall-credit {
+    margin-top: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    line-height: 1.85;
+    color: var(--ink-3);
+    max-width: 62ch;
+  }
+  .hall-credit strong {
+    color: var(--ink-2);
+    font-weight: 600;
+  }
+  .hall-credit a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  .hall-credit a:hover {
+    border-bottom-color: var(--accent);
   }
 
   @media (max-width: 860px) {

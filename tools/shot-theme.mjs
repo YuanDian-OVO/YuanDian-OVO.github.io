@@ -22,7 +22,7 @@ const THEME = String(arg('theme', 'light'));
 const W = Number(arg('w', 1440));
 const H = Number(arg('h', 1150));
 const ROUTES = String(
-  arg('routes', '/tools/,/games/,/games/function-chess/,/games/gate-workshop/'),
+  arg('routes', '/tools/,/games/,/games/chuange/,/games/gate-workshop/'),
 ).split(',');
 // 可选：进页面后先点一下某个元素（比如移动端菜单按钮），再截图
 const CLICK = arg('click', '');

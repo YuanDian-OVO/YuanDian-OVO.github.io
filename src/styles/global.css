@@ -1686,3 +1686,52 @@ html[data-density='compact'] .hall-foot {
     margin-bottom: 2px;
   }
 }
+
+/* ── 17. 玩法出处 ────────────────────────────────────────────────
+   游戏页脚的小字区块。存在的理由不是好看，是把来路写清楚：
+   核心玩法是别人的，代码和关卡是自己的，这两件事分开说。 */
+.credit {
+  display: flex;
+  gap: 14px;
+  align-items: baseline;
+  margin-top: 34px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  font-size: 12.5px;
+  line-height: 1.8;
+  color: var(--ink-3);
+}
+
+.credit-k {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-4);
+  padding-top: 2px;
+}
+
+.credit-v { min-width: 0; }
+
+.credit-v a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.credit-v a:hover {
+  border-bottom-color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .credit {
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 16px;
+  }
+  .credit-k { padding-top: 0; }
+}

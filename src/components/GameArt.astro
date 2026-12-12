@@ -2,7 +2,7 @@
 /**
  * 游戏卡片的装饰图。
  *
- * 以前游戏厅和首页各写死一张「坐标网格 + 目标块 + 曲线」，第一个游戏是函数棋，
+ * 以前游戏厅和首页各写死一张「坐标网格 + 目标块 + 曲线」，第一个游戏是穿格，
  * 看着还行；加上第二个游戏之后两张卡片长得一模一样，就只能靠标题区分了。
  * 这里按 slug 出不同的图案，两处共用，加游戏时只要补一个分支。
  *
@@ -19,7 +19,7 @@ const { slug, cls = 'hall' } = Astro.props;
     </linearGradient>
   </defs>
 
-  {slug === 'function-chess' && (
+  {slug === 'chuange' && (
     <>
       <g class={`${cls}-grid`}>
         {Array.from({ length: 8 }, (_, i) => (
@@ -80,7 +80,7 @@ const { slug, cls = 'hall' } = Astro.props;
   )}
 
   {/* 还没有专属图案的游戏：给一张中性的网格，别留空 */}
-  {slug !== 'function-chess' && slug !== 'gate-workshop' && slug !== 'carry' && (
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

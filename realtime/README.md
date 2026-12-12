@@ -1,17 +1,17 @@
 # 原点 · 对战房间服务
 
-函数棋的联机对战后端。一个房间两个人，谁先解出同一张随机棋盘谁赢，三局两胜。
+穿格的联机对战后端。一个房间两个人，谁先解出同一张随机棋盘谁赢，三局两胜。
 
 跑在 Cloudflare Workers 上，房间用 Durable Objects 实现。**免费额度就够用**，不用买服务器。
 
 ## 为什么判定在服务端
 
-函数棋的判定就是「拿表达式扫 3000 个点，看有没有碰红格、漏绿格」。这个逻辑完全可以放浏览器里跑——单人模式就是这么做的。
+穿格的判定就是「拿表达式扫 3000 个点，看有没有碰红格、漏绿格」。这个逻辑完全可以放浏览器里跑——单人模式就是这么做的。
 
 但联机不行。判定在客户端，改个 `return true` 就能一直赢。所以：
 
 - 客户端只上传一行**表达式字符串**（最多 120 字符），不上传任何判定结果；
-- 服务端用站点自己的 `src/games/function-chess/judge.js` 跑判定，把结论发回来；
+- 服务端用站点自己的 `src/games/chuange/judge.js` 跑判定，把结论发回来；
 - 棋盘快照里**不含标准答案 `expr`，也不含种子 `seed`**——`randomSpec(seed)` 是确定性函数，种子一旦泄露，反推答案只需要一行代码。
 
 最后这条踩过坑：最初 `snapshot()` 把 `seed` 一起发出去了，等于把答案间接送给了客户端。
@@ -91,9 +91,9 @@ PUT /client/v4/accounts/{account_id}/workers/domains
 
 ### 填进页面
 
-把地址填进 `/games/function-chess/arena/` 的「房间服务地址」输入框就行。
+把地址填进 `/games/chuange/arena/` 的「房间服务地址」输入框就行。
 
-如果想让所有人都默认用你的服务，改 `src/pages/games/function-chess/arena.astro` 里的：
+如果想让所有人都默认用你的服务，改 `src/pages/games/chuange/arena.astro` 里的：
 
 ```js
 const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';

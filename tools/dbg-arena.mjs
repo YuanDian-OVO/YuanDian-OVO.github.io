@@ -82,7 +82,7 @@ const main = async () => {
   await page.send('Page.enable');
   await page.send('Runtime.enable');
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
-  await page.send('Page.navigate', { url: `${BASE}/games/function-chess/arena/` });
+  await page.send('Page.navigate', { url: `${BASE}/games/chuange/arena/` });
   await sleep(1500);
 
   await page.eval(`localStorage.setItem('yd-theme','dark')`);

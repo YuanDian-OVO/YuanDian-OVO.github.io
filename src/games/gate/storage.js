@@ -62,7 +62,7 @@ export function normalizeState(raw, levels) {
       }
     }
   }
-  // 已通关的关卡默认解锁后面两关，跟函数棋一个节奏
+  // 已通关的关卡默认解锁后面两关，跟穿格一个节奏
   let frontier = s.unlocked;
   for (let i = 0; i < levels.length; i++) if (s.completed[i]) frontier = Math.max(frontier, Math.min(levels.length, i + 2));
   s.unlocked = Math.max(s.unlocked, frontier);

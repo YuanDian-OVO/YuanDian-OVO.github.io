@@ -183,10 +183,10 @@ async function fetchSeed(code) {
 /** 用站点自己的引擎，按种子重算棋盘并求解 */
 async function solveBySeed(seed) {
   const { randomSpec, makeLevel } = await import(
-    '../src/games/function-chess/levels.js'
+    '../src/games/chuange/levels.js'
   );
-  const { judge } = await import('../src/games/function-chess/judge.js');
-  const { parse } = await import('../src/games/function-chess/expr.js');
+  const { judge } = await import('../src/games/chuange/judge.js');
+  const { parse } = await import('../src/games/chuange/expr.js');
   const lv = makeLevel(randomSpec(seed), -1, seed);
   const r = judge(lv, parse(lv.expr));
   return { expr: lv.expr, ok: r.ok };
@@ -202,7 +202,7 @@ const main = async () => {
 
   try {
     // ---------- 1. 首屏 ----------
-    await A.page.goto(`${BASE}/games/function-chess/arena/`);
+    await A.page.goto(`${BASE}/games/chuange/arena/`);
     const boot = await A.page.eval(`(() => ({
       title: document.title,
       server: !!document.querySelector('#serverUrl'),
@@ -212,7 +212,7 @@ const main = async () => {
       keys: document.querySelectorAll('#arenaPad .ar-key').length,
       canvas: !!document.querySelector('#arenaBoard'),
     }))()`);
-    check('对战页标题正确', /对战|函数棋/.test(boot.title || ''), boot.title);
+    check('对战页标题正确', /对战|穿格/.test(boot.title || ''), boot.title);
     check('有服务地址输入框', boot.server === true);
     check('有开房 / 进房两个按钮', boot.create === true && boot.join === true);
     check('对局区默认隐藏', boot.roomHidden === true);
@@ -243,7 +243,7 @@ const main = async () => {
     check('2 号位空着', /等一个人/.test(aRoom.side2), aRoom.side2);
 
     // ---------- 3. B 用码进房 ----------
-    await B.page.goto(`${BASE}/games/function-chess/arena/`);
+    await B.page.goto(`${BASE}/games/chuange/arena/`);
     await B.page.eval(`document.querySelector('#serverUrl').value = ${JSON.stringify(SERVER)}`);
     await B.page.eval(`document.querySelector('#joinCode').value = ${JSON.stringify(code)}`);
     await B.page.eval(`document.querySelector('#joinBtn').click()`);
@@ -372,7 +372,7 @@ const main = async () => {
       deviceScaleFactor: 1,
       mobile: true,
     });
-    await A.page.goto(`${BASE}/games/function-chess/arena/`);
+    await A.page.goto(`${BASE}/games/chuange/arena/`);
     await sleep(600);
     const m = await A.page.eval(`(() => ({
       sw: document.documentElement.scrollWidth,

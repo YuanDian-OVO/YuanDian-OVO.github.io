@@ -117,7 +117,7 @@ const main = async () => {
   const A = await browser('sa', 'light');
   const B = await browser('sb', 'light');
   try {
-    await A.page.send('Page.navigate', { url: `${BASE}/games/function-chess/arena/` });
+    await A.page.send('Page.navigate', { url: `${BASE}/games/chuange/arena/` });
     await sleep(1200);
     await A.page.eval(`localStorage.setItem('yd-theme','light')`);
     await A.page.eval(`document.documentElement.dataset.theme='light'`);
@@ -132,7 +132,7 @@ const main = async () => {
     await A.page.shot('ar-room-waiting-1440', 1440, 1150);
 
     // 第二个人进来
-    await B.page.send('Page.navigate', { url: `${BASE}/games/function-chess/arena/` });
+    await B.page.send('Page.navigate', { url: `${BASE}/games/chuange/arena/` });
     await sleep(1200);
     await B.page.eval(`localStorage.setItem('yd-theme','light')`);
     await B.page.eval(`document.documentElement.dataset.theme='light'`);

@@ -577,10 +577,10 @@ async function main() {
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
   check('游戏厅有 3 个可玩游戏', results.games.cards === 3, String(results.games.cards));
-  check('游戏厅第一个链接是函数棋', results.games.links[0] === '/games/function-chess/', String(results.games.links[0]));
+  check('游戏厅第一个链接是穿格', results.games.links[0] === '/games/chuange/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
-  check('游戏厅三个游戏都有规则页入口', results.games.rules.length === 3 && results.games.rules[0] === '/games/function-chess/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/', JSON.stringify(results.games.rules));
-  check('函数棋有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/function-chess/arena/', JSON.stringify(results.games.arenas));
+  check('游戏厅三个游戏都有规则页入口', results.games.rules.length === 3 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/', JSON.stringify(results.games.rules));
+  check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
 
@@ -603,7 +603,7 @@ async function main() {
   check('导航里有「OI」', results.oi.nav.includes('OI'), results.oi.nav.join('/'));
   if (WANT_SHOTS) await shot('oi-1440', { height: 900 });
 
-  await goto(BASE + '/games/function-chess/');
+  await goto(BASE + '/games/chuange/');
   await sleep(900);
   results.funcChess = await cdp.eval(`(() => ({
     title: document.title,
@@ -619,7 +619,7 @@ async function main() {
     slots: document.querySelectorAll('.fc-cell').length,
     level: document.getElementById('levelName')?.textContent,
   }))()`);
-  check('函数棋页标题', results.funcChess.h1 === '函数棋', results.funcChess.h1);
+  check('穿格页标题', results.funcChess.h1 === '穿格', results.funcChess.h1);
   check('棋盘已绘制', results.funcChess.painted > 5000, String(results.funcChess.painted));
   check('关卡进度 12 格', results.funcChess.slots === 12, String(results.funcChess.slots));
 
@@ -652,7 +652,7 @@ async function main() {
   check('越界曲线会报错', /越出棋盘|穿过|禁区/.test(results.funcChess.bad || ''), results.funcChess.bad);
 
   // 刷新后回到该打的关
-  await goto(BASE + '/games/function-chess/');
+  await goto(BASE + '/games/chuange/');
   await sleep(900);
   results.funcChess.reload = await cdp.eval(`({
     level: document.getElementById('levelName')?.textContent,
@@ -756,7 +756,7 @@ async function main() {
     h1: document.querySelector('h1')?.textContent,
     h2: document.querySelectorAll('.prose h2').length,
   }))()`);
-  check('关于页 5 个 h2', results.about.h2 === 5, String(results.about.h2));
+  check('关于页 6 个 h2', results.about.h2 === 6, String(results.about.h2));
   await shot('about-1440', { full: true });
 
   /* ---------- 404 ---------- */

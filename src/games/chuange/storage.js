@@ -1,12 +1,12 @@
 /**
- * 函数棋 · 存档层
+ * 穿格 · 存档层
  *
  * 浏览器里存在 localStorage；同时能把进度导出成一个 JSON 文件，
  * 拿到另一台机器上导入，不用登录、不用云同步。
  *
  * 导出文件长这样（format 与 version 是给未来的自己留的退路）：
  * {
- *   "format": "yuandian.function-chess.progress",
+ *   "format": "yuandian.chuange.progress",
  *   "version": 1,
  *   "exportedAt": "2026-12-06T12:00:00.000Z",
  *   "player": { "score": 620, "record": 620, "streak": 2, "unlocked": 5, "current": 4 },
@@ -16,8 +16,11 @@
 
 import { specs, clamp } from './levels.js';
 
-export const STORE_KEY = 'yd-func-chess';
-export const FILE_FORMAT = 'yuandian.function-chess.progress';
+export const STORE_KEY = 'yd-chuange';
+// 老版本的键名是 yd-func-chess，改名后老玩家进度会「消失」。
+// 读的时候顺手看一眼老键，有就迁过来，迁完把老键删掉。
+const LEGACY_KEY = 'yd-func-chess';
+export const FILE_FORMAT = 'yuandian.chuange.progress';
 export const FILE_VERSION = 1;
 export const LEVEL_COUNT = specs.length;
 
@@ -57,8 +60,19 @@ export function normalizeState(raw) {
 /** 从 localStorage 读，读不到或坏了都给一份新的 */
 export function loadState() {
   try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    return normalizeState(raw);
+    const mine = localStorage.getItem(STORE_KEY);
+    const raw = JSON.parse(mine || localStorage.getItem(LEGACY_KEY) || 'null');
+    const state = normalizeState(raw);
+    // 从老键迁移过来的，立刻写进新键并清掉老键，只迁这一次
+    if (!mine && localStorage.getItem(LEGACY_KEY)) {
+      saveState(state);
+      try {
+        localStorage.removeItem(LEGACY_KEY);
+      } catch (e) {
+        /* 忽略 */
+      }
+    }
+    return state;
   } catch (e) {
     return freshState();
   }
@@ -108,7 +122,7 @@ export function toPortable(state, now = new Date()) {
 /** 导出文件名：带日期，方便在下载目录里分辨 */
 export function fileNameFor(date = new Date()) {
   const p = (n) => String(n).padStart(2, '0');
-  return `function-chess-${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.json`;
+  return `chuange-${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}-${p(date.getHours())}${p(date.getMinutes())}.json`;
 }
 
 /**
@@ -120,7 +134,7 @@ export function parsePortable(text) {
     return { ok: false, error: '文件是空的。' };
   }
   if (text.length > MAX_FILE_BYTES) {
-    return { ok: false, error: '文件太大，不像是一份函数棋存档。' };
+    return { ok: false, error: '文件太大，不像是一份穿格存档。' };
   }
 
   let data;
@@ -133,7 +147,7 @@ export function parsePortable(text) {
     return { ok: false, error: '文件内容不是一个对象。' };
   }
   if (data.format !== FILE_FORMAT) {
-    return { ok: false, error: 'format 对不上，这不是函数棋的存档文件。' };
+    return { ok: false, error: 'format 对不上，这不是穿格的存档文件。' };
   }
   if (!Number.isInteger(data.version) || data.version < 1) {
     return { ok: false, error: 'version 字段缺失或不是正整数。' };

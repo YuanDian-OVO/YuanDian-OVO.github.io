@@ -1,5 +1,5 @@
 /**
- * 原点 · 函数棋对战房间
+ * 原点 · 穿格对战房间
  *
  * 一个 Cloudflare Worker，路由层很薄，真正的房间逻辑在 Durable Object 里。
  * 一个房间码对应一个 DO 实例，天然串行——不用自己写房间锁，
@@ -10,9 +10,9 @@
  * 真正的输赢由这里的 judge() 决定，改控制台也没用。
  */
 
-import { makeLevel, randomSpec } from '../../src/games/function-chess/levels.js';
-import { judge } from '../../src/games/function-chess/judge.js';
-import { parse } from '../../src/games/function-chess/expr.js';
+import { makeLevel, randomSpec } from '../../src/games/chuange/levels.js';
+import { judge } from '../../src/games/chuange/judge.js';
+import { parse } from '../../src/games/chuange/expr.js';
 
 const CORS_MAX_AGE = '86400';
 

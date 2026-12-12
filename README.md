@@ -73,7 +73,7 @@ yuandian-blog/
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
 │  ├─ content.config.ts     # 笔记 collection 的 schema
 │  ├─ games/registry.js     # 游戏清单：slug / 名称 / 简介 / 标签 / ready / rules
-│  ├─ games/function-chess/ # 函数棋的四层实现，见下
+│  ├─ games/chuange/ # 穿格的四层实现，见下
 │  ├─ tools/registry.js     # 工具清单：slug / 名称 / 分类 / 简介 / 标签 / ready
 │  ├─ oi/registry.js        # OI 分区清单：slug / 名称 / 简介 / 图标 / ready
 │  └─ config.js             # 站点信息与导航
@@ -238,6 +238,24 @@ const game = getGame('slug-name');
 
 游戏一律纯前端，进度存 localStorage；不要引后端。
 
+**如果玩法不是自己想的，在注册表里加一个 `credit` 字段**，游戏页页脚和游戏厅页脚会自动渲染出来：
+
+```js
+{
+  slug: 'some-game',
+  title: '某个游戏',
+  // ...
+  credit: {
+    who: '原作者或团队',
+    work: '原作标题',
+    url: 'https://原始出处',
+    note: '一句话说清楚哪些是自己的、哪些不是。',
+  },
+}
+```
+
+这不是客套。玩法规则本身不受著作权保护，但**游戏名受《反不正当竞争法》保护**——名字撞了、社区还认识原作，很难用「致敬」解释过去。所以规矩是：**名字自己起，代码自己写，来路写清楚。** 站内的「穿格」就是这么处理的，见 `/games/chuange/rules/#origin`。
+
 ### 加一个 OI 板块
 
 OI 分区的四张卡由 `src/oi/registry.js` 决定。要让某一块能点开：
@@ -281,12 +299,12 @@ const sections = [
 ---
 
 <RulePage
-  title="函数棋的规则"
+  title="穿格的规则"
   lede="三行讲清楚怎么玩。"
-  path="/games/function-chess/rules/"
-  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/function-chess/', label: '函数棋' }]}
+  path="/games/chuange/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/chuange/', label: '穿格' }]}
   sections={sections}
-  back={{ href: '/games/function-chess/', label: '回到游戏' }}
+  back={{ href: '/games/chuange/', label: '回到游戏' }}
 />
 ```
 
@@ -301,9 +319,9 @@ const sections = [
 
 面包屑最后一节默认写「规则」，工具页那种场景传 `crumbLabel="用法"`。
 
-### 函数棋的代码分层
+### 穿格的代码分层
 
-`src/games/function-chess/` 里是纯逻辑，不碰 DOM，可以单独 import 到 Node 里跑测试：
+`src/games/chuange/` 里是纯逻辑，不碰 DOM，可以单独 import 到 Node 里跑测试：
 
 | 文件 | 作用 |
 | --- | --- |
@@ -392,13 +410,13 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 
 ## 联机对战是怎么做的
 
-函数棋有个对战模式（`/games/function-chess/arena/`）：两个人拿到同一张随机棋盘，谁先解出来谁赢，三局两胜。
+穿格有个对战模式（`/games/chuange/arena/`）：两个人拿到同一张随机棋盘，谁先解出来谁赢，三局两胜。
 
 **这是全站唯一需要服务端的功能。** 静态页照旧托管在 GitHub Pages，只把房间服务单独放在 Cloudflare Workers 上，代码在 `realtime/`。
 
 为什么不能纯前端：判定逻辑（拿表达式扫 3000 个点，看有没有碰红格）如果跑在浏览器里，改一行 `return true` 就永远赢。所以判定放在服务端，客户端只上传一行表达式字符串。
 
-**判定引擎直接复用站点的 `src/games/function-chess/judge.js`**——它是纯函数、不碰 DOM，服务端 Node 环境直接 import 就能跑。这是之前把函数棋拆成四层的意外收获，写服务端时一行判定代码都没重写。
+**判定引擎直接复用站点的 `src/games/chuange/judge.js`**——它是纯函数、不碰 DOM，服务端 Node 环境直接 import 就能跑。这是之前把穿格拆成四层的意外收获，写服务端时一行判定代码都没重写。
 
 房间用 Durable Objects：一个房间一个实例，天生串行，不用自己写锁；状态存在 `storage` 里，掉线重连和 Worker 回收都不会丢；人走光就 `deleteAll()`。
 
@@ -436,3 +454,5 @@ npm run deploy       # 默认印出 https://yuandian-arena.<子域>.workers.dev
 ## 许可
 
 代码随便用；文章归作者。
+
+**游戏玩法的出处单列一条**：`穿格` 的核心机制（网格 + 必穿格 + 禁区 + 输入 `y=f(x)` 采样判定）来自 B 站 **Shaihai工作室** 的《函数棋 Function Chess》，2026 年 5 月公开。本站这版是重新实现的，名字（穿格）、代码、12 道关卡都是自己的，没有复制原作任何代码、图片或文案。出处写在 `/games/chuange/rules/#origin`，注册表里是 `credit` 字段。

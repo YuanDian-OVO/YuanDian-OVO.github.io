@@ -8,16 +8,25 @@
  */
 export const GAMES = [
   {
-    slug: 'function-chess',
-    title: '函数棋',
-    en: 'CURVE RUNNER',
+    slug: 'chuange',
+    title: '穿格',
+    en: 'GRID PASS',
     desc: '输入一个函数，让它的曲线穿过所有目标格、绕开所有禁区。12 关，每关 3000 点判定。',
     icon: 'game',
     tags: ['数学', '解谜'],
     mode: '单机 / 对战',
     pace: '一关三分钟',
-    rules: '/games/function-chess/rules/',
-    arena: '/games/function-chess/arena/',
+    rules: '/games/chuange/rules/',
+    arena: '/games/chuange/arena/',
+    // 玩法出处。这个不是客套——核心机制（网格 + 绿格必穿 + 红格即死 + 输入 y=f(x) 采样判定）
+    // 是 Shaihai工作室 在 2026 年 5 月先做出来的，我们这版是照着重写的实现。
+    // 名字、代码、关卡都是自己的，但思路不是。写在这里，页脚和规则页会自动带上。
+    credit: {
+      who: 'Shaihai工作室',
+      work: '函数棋 Function Chess',
+      url: 'https://www.bilibili.com/video/BV1PMG26qEtu',
+      note: '玩法思路来自这里。名字、代码、12 道关卡是重新写的，没有复制原作任何素材。',
+    },
     ready: true,
   },
   {
