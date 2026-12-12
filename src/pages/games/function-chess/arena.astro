@@ -787,8 +787,15 @@ const howto = `
     const NAME_KEY = 'yd-arena-name';
     const CODE_KEY = 'yd-arena-code';
 
-    /** 默认地址：部署后把这里改成你的 workers 域名 */
-    const DEFAULT_SERVER = '';
+    /**
+     * 默认地址：部署好的房间服务。
+     *
+     * 为什么不填 workers.dev：那个域名在国内基本连不上（DNS 被污染到
+     * Facebook / Twitter 的 IP，浏览器直接超时）。现在挂在 Cloudflare 的
+     * 自定义域名下，走的是正常解析的 IP，国内能开。
+     * 服务端代码在仓库的 realtime/ 目录，改完用 wrangler deploy 重新发。
+     */
+    const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 
     const canvas = $('#arenaBoard');
     const ctx = canvas.getContext('2d');
