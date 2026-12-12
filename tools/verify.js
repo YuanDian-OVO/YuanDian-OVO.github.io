@@ -599,9 +599,48 @@ async function main() {
   check('切换第 2 道样题（圆）', /圆/.test(results.geometry.chip3.title || ''), results.geometry.chip3.title);
   check('曲线面板可见', results.geometry.chip3.curve !== 'none', results.geometry.chip3.curve);
 
-  // 回到第一题截图
+  // 回到第一题
   await cdp.eval(`document.querySelectorAll('.geo-chip')[0].click()`);
   await sleep(600);
+
+  results.geometry.hero = await cdp.eval(`(() => {
+    const panel = document.getElementById('board-panel');
+    const td = document.querySelector('#data-body tr.is-wide td');
+    return {
+      heroName: document.getElementById('hero-name')?.textContent.trim(),
+      heroNum: document.getElementById('hero-num')?.textContent.trim(),
+      heroShown: !document.getElementById('hero')?.hidden,
+      verdict: document.getElementById('verdict')?.textContent.trim(),
+      verdictShown: !document.getElementById('verdict')?.hidden,
+      segFits: td ? td.getBoundingClientRect().width <= panel.parentElement.getBoundingClientRect().width : true,
+      segLines: td ? Math.round(td.getBoundingClientRect().height / 22) : 0,
+    };
+  })()`);
+  check('目标量卡片有值', !!results.geometry.hero.heroNum && results.geometry.hero.heroShown, results.geometry.hero.heroNum);
+  check('结论行给出取到最值的取值', /最小值|最大值/.test(results.geometry.hero.verdict || ''), results.geometry.hero.verdict);
+  check('线段行没撑破右侧面板', results.geometry.hero.segFits === true, String(results.geometry.hero.segFits));
+
+  // 全屏：面板固定、画布重新量过、站点头尾让位
+  await cdp.eval(`document.getElementById('btn-full').click()`);
+  await sleep(700);
+  results.geometry.full = await cdp.eval(`(() => {
+    const panel = document.getElementById('board-panel');
+    const head = document.querySelector('.site-header');
+    return {
+      on: panel.classList.contains('is-full'),
+      pos: getComputedStyle(panel).position,
+      body: document.body.classList.contains('geo-full-open'),
+      pressed: document.getElementById('btn-full').getAttribute('aria-pressed'),
+      headHidden: getComputedStyle(head).visibility,
+      boardW: Math.round(document.getElementById('board').getBoundingClientRect().width),
+    };
+  })()`);
+  check('全屏按钮把画布面板固定住', results.geometry.full.on && results.geometry.full.pos === 'fixed', results.geometry.full.pos);
+  check('全屏时站点头让位', results.geometry.full.headHidden === 'hidden', results.geometry.full.headHidden);
+  check('全屏后画布铺满', results.geometry.full.boardW > 900, String(results.geometry.full.boardW));
+  await cdp.eval(`document.getElementById('btn-full').click()`);
+  await sleep(500);
+
   if (WANT_SHOTS) await shot('tool-geometry-1440', { height: 1000 });
 
   /* 几何助手的用法页 */

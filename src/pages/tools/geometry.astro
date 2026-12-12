@@ -5,27 +5,34 @@ import { getTool } from '../../tools/registry.js';
 import { SAMPLES } from '../../data/geometry/samples.js';
 
 const tool = getTool('geometry');
-const howto = `<p>这是一个用几何约束描述题目、再由浏览器实时求解的演示工具。点上方任一样题就能看到效果：拖动蓝色动点，或者按播放让它自己跑。</p>
+const howto = `<p>用几何约束描述题目，再让浏览器实时求解。点上面任一样题就有结果：拖动画布里的动点，或者按播放让它自己跑一遍。</p>
 <ul>
 <li><b>图形是算出来的，不是画上去的。</b>每道题用一份 DSL 描述「哪些点是定点、哪些沿线段滑动、哪些由中点/垂足/交点派生」，坐标和中间量都由浏览器现算。</li>
-<li><b>最值和曲线是扫出来的。</b>工具把参数从区间一端扫到另一端，取目标函数的极值，再画成下面那条曲线。曲线上的绿点就是最值位置。</li>
+<li><b>最值和曲线是扫出来的。</b>工具把参数从区间一端扫到另一端，取目标函数的极值，再画成右边那条曲线。曲线上的绿点就是最值位置，下面那行结论会直接告诉你「哪个参数走到多少时取到多少」。</li>
+<li><b>看不清就全屏。</b>右上角「全屏」把画布铺满整个窗口，按 Esc 退出；滚轮或「＋ −」缩放，「适应」回到原始取景。左下角的图例说明哪条线是定点、哪个点是能拖的。</li>
 <li><b>识别功能是可选的。</b>内置的四道样题不需要联网，也不消耗任何额度。想识别自己的题，需要在页面下方配一个识别通道（自备 Key 直连，或者填别人给你的中转地址）。</li>
 <li><b>不上传、不登录、不埋点。</b>除了你主动点「识别」时把那张图发出去，其他计算全在本机完成。</li>
 </ul>`;
 ---
 
 <ToolPage tool={tool} howto={howto}>
-  <div class="geo-bar">
+  <div class="geo-case">
     <div class="geo-samples" id="samples" role="tablist" aria-label="内置样题"></div>
-    <a class="geo-guide" href="/tools/geometry/guide/">
-      <Icon name="info" size={12} /> 使用说明
-    </a>
+    <div class="geo-case-meta">
+      <div class="geo-case-top">
+        <h2 class="geo-case-title" id="case-title">样题</h2>
+        <a class="geo-guide" href="/tools/geometry/guide/">
+          <Icon name="info" size={12} /> 使用说明
+        </a>
+      </div>
+      <p class="geo-case-goal" id="case-goal"></p>
+    </div>
   </div>
 
   <div class="geo-stage">
-    <section class="tt-panel geo-board-panel">
-      <div class="tt-head">
-        <span class="tt-label" id="case-title">样题</span>
+    <section class="tt-panel geo-board-panel" id="board-panel">
+      <div class="tt-head geo-board-head">
+        <span class="tt-label">画布</span>
         <div class="tt-head-actions geo-actions">
           <button class="tt-btn geo-mini" id="btn-trace" type="button" aria-pressed="true" title="显示动点轨迹">轨迹</button>
           <button class="tt-btn geo-mini" id="btn-labels" type="button" aria-pressed="true" title="显示点的名字">标签</button>
@@ -33,44 +40,65 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
             <button class="tt-btn geo-mini" id="btn-zoom-out" type="button" aria-label="缩小">−</button>
             <span class="geo-zoom-val" id="zoom-val">100%</span>
             <button class="tt-btn geo-mini" id="btn-zoom-in" type="button" aria-label="放大">＋</button>
-            <button class="tt-btn geo-mini" id="btn-fit" type="button">复位</button>
+            <button class="tt-btn geo-mini" id="btn-fit" type="button">适应</button>
           </span>
+          <button class="tt-btn geo-mini geo-full-btn" id="btn-full" type="button" aria-pressed="false" title="全屏看这张图">
+            <span class="geo-i geo-i-expand"><Icon name="expand" size={13} /></span>
+            <span class="geo-i geo-i-collapse"><Icon name="collapse" size={13} /></span>
+            <span class="geo-full-text">全屏</span>
+          </button>
         </div>
       </div>
 
       <div class="geo-board" id="board-wrap">
         <canvas id="board"></canvas>
+        <div class="geo-floats">
+          <p class="geo-hint" id="hint"></p>
+          <div class="geo-legend" aria-hidden="true">
+            <span class="geo-lg"><i class="geo-dot" data-k="fixed"></i>定点</span>
+            <span class="geo-lg"><i class="geo-dot" data-k="driver"></i>动点</span>
+            <span class="geo-lg"><i class="geo-dot" data-k="follower"></i>从动点</span>
+          </div>
+        </div>
       </div>
 
       <div class="geo-controls">
-        <button class="tt-btn primary" id="btn-play" type="button">
+        <button class="geo-play" id="btn-play" type="button">
           <Icon name="play" size={13} /> <span id="play-text">播放</span>
         </button>
-        <button class="tt-btn" id="btn-reset" type="button">
+        <button class="tt-btn geo-reset" id="btn-reset" type="button">
           <Icon name="refresh" size={13} /> 重来
         </button>
         <input class="tt-range geo-slider" id="slider" type="range" min="0" max="1000" value="0" aria-label="参数" />
-        <span class="tt-note geo-slider-note" id="slider-label"></span>
+        <span class="geo-readout" id="slider-label"></span>
       </div>
-      <p class="geo-hint" id="hint"></p>
     </section>
 
     <div class="geo-side">
-      <section class="tt-panel">
+      <section class="tt-panel geo-data">
         <div class="tt-head">
           <span class="tt-label" id="data-title">数据</span>
           <span class="tt-label" id="data-tag"></span>
         </div>
+
+        <div class="geo-hero" id="hero" hidden>
+          <span class="geo-hero-name" id="hero-name">目标量</span>
+          <span class="geo-hero-val">
+            <b id="hero-num">0.00</b><i id="hero-unit"></i>
+          </span>
+        </div>
+
         <table class="tt-table"><tbody id="data-body"></tbody></table>
         <div class="geo-given" id="given"></div>
       </section>
 
-      <section class="tt-panel">
+      <section class="tt-panel geo-curve">
         <div class="tt-head">
           <span class="tt-label">目标量曲线</span>
           <span class="tt-label" id="curve-unit"></span>
         </div>
         <div class="geo-curve-wrap"><canvas id="curve"></canvas></div>
+        <p class="geo-verdict" id="verdict"></p>
         <p class="tt-note geo-curve-note" id="curve-label">拖动滑块或播放，看目标量怎么变</p>
       </section>
     </div>
@@ -241,8 +269,16 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const items = (meta.given || []).map((g) => `<li>${esc(g)}</li>`).join('');
     box.innerHTML =
       (items ? `<p class="geo-given-label">已知</p><ul>${items}</ul>` : '') +
-      (meta.goal ? `<p class="geo-given-label">求</p><p class="geo-goal">${esc(meta.goal)}</p>` : '') +
       (meta.note ? `<p class="geo-note">${esc(meta.note)}</p>` : '');
+
+    // 「求什么」挪到上面那张题目卡里：它比放在数据栏更该被先看到。
+    const goal = $('case-goal');
+    const goalText = meta.goal || '';
+    // 样题自带的措辞里已经有「求…」时不再重复加一个「求」
+    goal.innerHTML = goalText
+      ? (/^求/.test(goalText) ? esc(goalText) : `<b>求</b>${esc(goalText)}`)
+      : '';
+    goal.hidden = !goalText;
   }
 
   function esc(s) {
@@ -304,12 +340,23 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const rows = [];
     const objExpr = (dsl.objective && dsl.objective.expr) || '';
     const objName = objExpr
-      ? objExpr.replace(/len\(([A-Za-z]{2})\)/g, '$1').replace(/area\(([^)]*)\)/g, 'S($1)').replace(/angle\(([^)]*)\)/g, '∠$1')
+      ? objExpr
+          .replace(/len\(\s*([A-Za-z])\s*,\s*([A-Za-z])\s*\)/g, '$1$2')
+          .replace(/len\(([A-Za-z]{2})\)/g, '$1')
+          .replace(/area\(([^)]*)\)/g, 'S($1)')
+          .replace(/angle\(([^)]*)\)/g, '∠$1')
       : '';
 
+    // 目标量的当前值做成右栏顶上那个大数字，表格里就不再重复一遍。
+    const hero = $('hero');
     if (objExpr) {
-      rows.push(['目标量', objName || objExpr]);
-      rows.push(['当前值', fmt(objVal) + unit]);
+      hero.hidden = false;
+      $('hero-name').textContent = objName || '目标量';
+      $('hero-num').textContent = fmt(objVal);
+      $('hero-unit').textContent = unit || '';
+      hero.classList.toggle('is-bad', !isFinite(objVal));
+    } else {
+      hero.hidden = true;
     }
 
     if (dyn && state.peak) {
@@ -325,6 +372,26 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
           .join('，');
         rows.push(['取到时', pstr]);
       }
+    }
+
+    // 曲线下面那条结论：把「最值出现在哪」写成一句话，比让用户自己去读绿点直观。
+    const verdict = $('verdict');
+    const peakType = (dsl.objective && dsl.objective.type) || 'max';
+    if (dyn && state.peak && peakType !== 'value') {
+      const where = state.peak.tv
+        .map((v, i) => {
+          const p = state.params[i];
+          const nm = (p && (p.title || p.label)) || '参数';
+          return `<b>${esc(nm)}</b> 取 ${fmt(v)}${p && p.unit ? esc(p.unit) : ''}`;
+        })
+        .join('，');
+      verdict.innerHTML = `当 ${where} 时，${peakType === 'min' ? '最小值' : '最大值'}是 <b>${fmt(state.peak.v)}${esc(unit)}</b>`;
+      verdict.hidden = false;
+    } else if (!dyn) {
+      verdict.textContent = '这道题没有动点，曲线不适用。';
+      verdict.hidden = false;
+    } else {
+      verdict.hidden = true;
     }
 
     state.params.forEach((p, i) => {
@@ -343,11 +410,21 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const seen = new Set();
     const uniq = segs.filter(([k]) => (seen.has(k) ? false : (seen.add(k), true)));
     if (uniq.length) {
-      rows.push(['线段', uniq.slice(0, 8).map(([k, v]) => `${k}=${fmt(v)}`).join('，')]);
+      rows.push([
+        '线段',
+        uniq
+          .slice(0, 8)
+          .map(([k, v]) => `<span class="geo-seg">${esc(k)} ${fmt(v)}</span>`)
+          .join(' · '),
+      ]);
     }
 
     $('data-body').innerHTML = rows
-      .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${/^[\d.]+/.test(v) ? v : esc(v)}</td></tr>`)
+      .map(([k, v]) => {
+        const wide = k === '线段';
+        const cell = wide || /^[\d.]+/.test(v) ? v : esc(v);
+        return `<tr${wide ? ' class="is-wide"' : ''}><th>${esc(k)}</th><td>${cell}</td></tr>`;
+      })
       .join('');
     $('curve-unit').textContent = unit ? '单位 ' + unit : '';
   }
@@ -496,6 +573,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     const line = cs.getPropertyValue('--line-2').trim() || '#b9c5d3';
     const ink3 = cs.getPropertyValue('--ink-3').trim() || '#6c7787';
     const accent = cs.getPropertyValue('--accent').trim() || '#1f4f75';
+    const ok = cs.getPropertyValue('--ok').trim() || '#1d6455';
     const mono = cs.getPropertyValue('--font-mono').trim() || 'monospace';
 
     c.strokeStyle = line;
@@ -521,25 +599,42 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
       c.fillText(fmt(vv), L - 5, Y(vv) + 3);
     }
 
-    c.beginPath();
-    c.strokeStyle = accent;
-    c.lineWidth = 1.6;
-    arr.forEach((o, k) => {
-      if (!isFinite(o.v)) return;
-      const x = X(o.t);
-      const y = Y(o.v);
-      if (k === 0) c.moveTo(x, y);
-      else c.lineTo(x, y);
+    const pts2 = [];
+    arr.forEach((o) => {
+      if (isFinite(o.v)) pts2.push([X(o.t), Y(o.v)]);
     });
-    c.stroke();
 
-    // 最值
+    if (pts2.length > 1) {
+      // 曲线下方铺一层很淡的面积，哪段高哪段低一眼能看出来
+      c.save();
+      c.globalAlpha = 0.13;
+      c.fillStyle = accent;
+      c.beginPath();
+      c.moveTo(pts2[0][0], T + gh);
+      pts2.forEach(([x, y]) => c.lineTo(x, y));
+      c.lineTo(pts2[pts2.length - 1][0], T + gh);
+      c.closePath();
+      c.fill();
+      c.restore();
+
+      c.beginPath();
+      c.strokeStyle = accent;
+      c.lineWidth = 2;
+      c.lineJoin = 'round';
+      pts2.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.stroke();
+    }
+
+    // 最值点：绿点 + 一圈描边，和下面那条结论对应
     if (state.peak) {
       const pk = state.peak;
-      c.fillStyle = ink3;
+      c.fillStyle = ok;
+      c.strokeStyle = cs.getPropertyValue('--paper').trim() || '#fff';
+      c.lineWidth = 1.5;
       c.beginPath();
-      c.arc(X(pk.t), Y(pk.v), 3.2, 0, Math.PI * 2);
+      c.arc(X(pk.t), Y(pk.v), 3.4, 0, Math.PI * 2);
       c.fill();
+      c.stroke();
     }
 
     // 当前位置
@@ -594,6 +689,37 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
       render();
     });
   });
+
+  /* ================= 全屏 ================= */
+  const boardPanel = $('board-panel');
+  const btnFull = $('btn-full');
+
+  function setFull(on) {
+    boardPanel.classList.toggle('is-full', on);
+    btnFull.setAttribute('aria-pressed', String(on));
+    btnFull.querySelector('.geo-full-text').textContent = on ? '退出' : '全屏';
+    document.body.classList.toggle('geo-full-open', on);
+    // 面板尺寸变了，画布要按新尺寸重新量一遍再画
+    requestAnimationFrame(() => state.dsl && render());
+  }
+
+  btnFull.addEventListener('click', () => setFull(!boardPanel.classList.contains('is-full')));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && boardPanel.classList.contains('is-full')) setFull(false);
+  });
+
+  /* ================= 尺寸变化 ================= */
+  // 没有这一条时：窗口缩放、切全屏、移动端转屏之后，画布还按旧尺寸画，会糊/变形。
+  let lastBoardKey = '';
+  function remeasure() {
+    const r = board.getBoundingClientRect();
+    const key = Math.round(r.width) + 'x' + Math.round(r.height);
+    if (!r.width || !r.height || key === lastBoardKey) return;
+    lastBoardKey = key;
+    if (state.dsl) render();
+  }
+  if (window.ResizeObserver) new ResizeObserver(remeasure).observe(board);
+  window.addEventListener('resize', remeasure);
 
   function pos(e) {
     const r = board.getBoundingClientRect();
@@ -974,82 +1100,108 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
 </script>
 
 <style is:global>
-  /* ---------- 样题 chips ---------- */
-  .geo-bar {
+  /* 这一整块走 is:global：样题 chip、数据行、曲线、图例这些节点都是 JS 注入的，
+     拿不到 Astro 的 data-astro-cid-*，用普通 scoped 选择器会静默失效。 */
+
+  /* ---------- 题目卡：样题切换 + 这题在问什么 ---------- */
+  .geo-case {
+    display: grid;
+    gap: 12px;
+    padding: 14px 16px 15px;
+    margin-bottom: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass-2);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+  }
+  .geo-samples {
     display: flex;
-    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .geo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 14px 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .18s var(--ease-out), border-color .18s var(--ease-out), color .18s var(--ease-out),
+      transform .18s var(--ease-out);
+  }
+  .geo-chip:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    color: var(--ink);
+    transform: translateY(-1px);
+  }
+  .geo-chip.on {
+    background: var(--grad);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 10px 22px -12px rgba(79, 123, 255, 0.95);
+  }
+  .geo-chip-no {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    opacity: 0.6;
+  }
+  .geo-chip.on .geo-chip-no {
+    opacity: 0.85;
+  }
+
+  .geo-case-top {
+    display: flex;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 16px;
+    gap: 12px;
+  }
+  .geo-case-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .geo-case-goal {
+    margin: 5px 0 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--ink-2);
+  }
+  .geo-case-goal b {
+    margin-right: 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--accent);
   }
   .geo-guide {
     flex: none;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding-top: 7px;
     font-size: 12.5px;
     color: var(--ink-3);
     white-space: nowrap;
+    transition: color .18s var(--ease-out);
   }
   .geo-guide:hover {
     color: var(--accent);
-  }
-  .geo-samples {
-    display: flex;
-    flex: 1;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-width: 0;
-  }
-  @media (max-width: 640px) {
-    /* 窄屏上让说明链接跟在样题后面换行，别顶到标题底下单占一行 */
-    .geo-bar {
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-    .geo-guide {
-      order: 2;
-      padding-top: 0;
-      padding-left: 4px;
-      font-size: 12px;
-    }
-  }
-  .geo-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 7px 13px 7px 9px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: transparent;
-    color: var(--ink-2);
-    font: inherit;
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 0.18s var(--ease);
-  }
-  .geo-chip:hover {
-    border-color: var(--ink-3);
-    color: var(--ink);
-  }
-  .geo-chip.on {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--paper);
-  }
-  /* 下面几个类名都是 JS 注入的，没有 data-astro-cid-*，必须走 :global */
-  :global(.geo-chip-no) {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    opacity: 0.55;
   }
 
   /* ---------- 版面 ---------- */
   .geo-stage {
     display: grid;
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
     gap: 14px;
     align-items: start;
   }
@@ -1091,25 +1243,40 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     border-left: 1px solid var(--line);
   }
   .geo-zoom-val {
+    min-width: 38px;
+    text-align: center;
     font-family: var(--font-mono);
     font-size: 10.5px;
     color: var(--ink-3);
-    min-width: 38px;
-    text-align: center;
+  }
+  .geo-full-btn {
+    gap: 5px;
+  }
+  .geo-full-btn .geo-i {
+    display: inline-flex;
+  }
+  .geo-full-btn .geo-i-collapse {
+    display: none;
+  }
+  .geo-full-btn[aria-pressed='true'] .geo-i-expand {
+    display: none;
+  }
+  .geo-full-btn[aria-pressed='true'] .geo-i-collapse {
+    display: inline-flex;
   }
 
   /* ---------- 画布 ---------- */
   .geo-board {
     position: relative;
-    height: clamp(320px, 46vw, 480px);
-    margin: 10px 0;
+    height: clamp(380px, 46vw, 540px);
+    margin: 12px;
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--paper) 55%, transparent);
     overflow: hidden;
   }
   [data-theme='dark'] .geo-board {
-    background: color-mix(in srgb, var(--paper) 70%, transparent);
+    background: color-mix(in srgb, var(--paper) 78%, transparent);
     border-color: var(--line-2);
   }
   .geo-board canvas {
@@ -1119,31 +1286,181 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     touch-action: none;
   }
 
-  /* ---------- 控制条 ---------- */
+  /* 浮在画布上的提示和图例。整层不吃指针事件，否则会挡住拖点。 */
+  .geo-floats {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px;
+    pointer-events: none;
+  }
+  .geo-hint {
+    align-self: flex-start;
+    max-width: min(100%, 430px);
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+  .geo-hint:empty {
+    display: none;
+  }
+  .geo-hint.bad {
+    color: var(--err);
+    border-color: color-mix(in srgb, var(--err) 38%, var(--line));
+  }
+  .geo-legend {
+    /* 这三个颜色和 public/js/geometry.js 里 THEMES[theme].col 是一对，改一边就得改另一边 */
+    --c-fixed: #0d1526;
+    --c-driver: #3f66f5;
+    --c-follower: #c07a1e;
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  [data-theme='dark'] .geo-legend {
+    --c-fixed: #eef2fa;
+    --c-driver: #6d8cff;
+    --c-follower: #e8a862;
+  }
+  .geo-lg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .geo-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .geo-dot[data-k='fixed'] {
+    background: var(--c-fixed);
+  }
+  .geo-dot[data-k='driver'] {
+    background: var(--c-driver);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-driver) 22%, transparent);
+  }
+  .geo-dot[data-k='follower'] {
+    background: var(--c-follower);
+  }
+
+  /* ---------- 播放条 ---------- */
   .geo-controls {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: wrap;
+    padding: 0 14px 14px;
+  }
+  .geo-play {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--grad);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 10px 22px -12px rgba(79, 123, 255, 0.95);
+    transition: transform .18s var(--ease-out), filter .18s var(--ease-out);
+  }
+  .geo-play:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.06);
+  }
+  .geo-play svg {
+    width: 13px;
+    height: 13px;
+    fill: currentColor;
+    stroke: none;
+  }
+  .geo-play:disabled,
+  .geo-reset:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    transform: none;
+    filter: none;
   }
   .geo-slider {
-    flex: 1 1 180px;
-    min-width: 120px;
+    flex: 1 1 200px;
+    min-width: 140px;
     accent-color: var(--accent);
   }
-  .geo-slider-note {
+  .geo-readout {
     font-family: var(--font-mono);
     font-size: 11px;
     color: var(--ink-3);
     white-space: nowrap;
   }
-  .geo-hint {
-    margin: 10px 0 0;
-    font-size: 12px;
-    color: var(--ink-3);
-    min-height: 16px;
+
+  /* ---------- 右栏：目标量 ---------- */
+  .geo-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 14px 16px 6px;
+    padding: 13px 16px 14px;
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+    border-radius: var(--radius-sm);
+    background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
   }
-  .geo-hint.bad {
+  .geo-hero-name {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.02em;
+    color: var(--ink-3);
+  }
+  .geo-hero-val {
+    display: flex;
+    align-items: baseline;
+    gap: 3px;
+    min-width: 0;
+  }
+  #hero-num {
+    font-family: var(--font-display);
+    font-size: 40px;
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    background: var(--grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  #hero-unit {
+    font-style: normal;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+  .geo-hero.is-bad #hero-num {
+    background: none;
     color: var(--err);
   }
 
@@ -1153,12 +1470,23 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     font-family: var(--font-mono);
     font-size: 10.5px;
   }
+  /* 线段那一行是一串「AB 2.00 · BC 2.00」，别让 word-break 把 BD 拆成 B / D */
+  .geo-data tr.is-wide td {
+    word-break: normal;
+    overflow-wrap: normal;
+    line-height: 1.75;
+  }
+  /* 每个「AB 2.00」整体不可断；分隔点写在 span 外面，
+     这样相邻两段之间靠那个空格提供换行机会，表格不会被撑出面板。 */
+  .geo-data .geo-seg {
+    white-space: nowrap;
+  }
   .geo-given {
-    margin-top: 14px;
+    margin: 6px 16px 16px;
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }
-  :global(.geo-given-label) {
+  .geo-given-label {
     margin: 0 0 6px;
     font-family: var(--font-mono);
     font-size: 10px;
@@ -1167,30 +1495,24 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     color: var(--ink-4);
   }
   .geo-given ul {
-    margin: 0 0 12px;
+    margin: 0 0 10px;
     padding-left: 18px;
     font-size: 12.5px;
-    line-height: 1.7;
+    line-height: 1.75;
     color: var(--ink-2);
   }
-  :global(.geo-goal) {
-    margin: 0 0 10px;
-    font-size: 13px;
-    color: var(--ink);
-    font-weight: 500;
-  }
-  :global(.geo-note) {
+  .geo-note {
     margin: 0;
     font-size: 11.5px;
-    line-height: 1.65;
+    line-height: 1.7;
     color: var(--ink-3);
   }
 
   /* ---------- 曲线 ---------- */
   .geo-curve-wrap {
-    height: 168px;
-    margin-top: 8px;
-    padding: 6px 6px 2px;
+    height: 188px;
+    margin: 12px 12px 0;
+    padding: 8px 8px 4px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--paper) 55%, transparent);
@@ -1200,10 +1522,52 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     width: 100%;
     height: 100%;
   }
+  .geo-verdict {
+    margin: 10px 16px 0;
+    padding: 9px 12px;
+    border: 1px solid color-mix(in srgb, var(--ok) 26%, transparent);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--ok) 11%, transparent);
+    font-size: 12px;
+    line-height: 1.65;
+    color: var(--ink-2);
+  }
+  .geo-verdict b {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    color: var(--ok);
+  }
   .geo-curve-note {
-    margin: 6px 0 0;
+    margin: 8px 16px 14px;
     font-size: 11px;
-    line-height: 1.5;
+    line-height: 1.55;
+  }
+
+  /* ---------- 全屏 ---------- */
+  body.geo-full-open {
+    overflow: hidden;
+  }
+  /* 面板在 main 的层叠上下文里，抬 z-index 也压不过 sticky 的站点头，
+     所以全屏时直接把头尾藏起来，别让导航条浮在画布上。 */
+  body.geo-full-open .site-header,
+  body.geo-full-open .site-footer {
+    visibility: hidden;
+  }
+  .geo-board-panel.is-full {
+    position: fixed;
+    inset: 12px;
+    z-index: 120;
+    background: var(--paper);
+    border-color: var(--line-2);
+    box-shadow: 0 32px 80px -32px rgba(0, 0, 0, 0.65);
+  }
+  .geo-board-panel.is-full .tt-head {
+    background: var(--paper-2);
+  }
+  .geo-board-panel.is-full .geo-board {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
   }
 
   /* ---------- 识别区 ---------- */
@@ -1212,9 +1576,10 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
   }
   .geo-ocr-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 16px;
     align-items: start;
+    padding: 14px 16px 16px;
   }
   @media (max-width: 820px) {
     .geo-ocr-body {
@@ -1225,19 +1590,19 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 150px;
-    padding: 14px;
+    min-height: 168px;
+    padding: 16px;
     border: 1.5px dashed color-mix(in srgb, var(--ink) 18%, transparent);
     border-radius: var(--radius);
     background: var(--glass-2);
     cursor: pointer;
-    transition: all 0.18s var(--ease);
+    transition: border-color .18s var(--ease-out), background .18s var(--ease-out);
     overflow: hidden;
   }
   .geo-drop:hover,
   .geo-drop.over {
     border-color: var(--accent);
-    background: var(--accent-soft);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
   .geo-drop.has {
     border-style: solid;
@@ -1246,14 +1611,14 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
   .geo-drop img {
     display: block;
     max-width: 100%;
-    max-height: 260px;
+    max-height: 280px;
     object-fit: contain;
   }
   .geo-drop-text {
     font-size: 12.5px;
     color: var(--ink-3);
     text-align: center;
-    line-height: 1.6;
+    line-height: 1.7;
   }
   .geo-ocr-form {
     display: grid;
@@ -1262,7 +1627,7 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
 
   /* ---------- 设置 ---------- */
   .geo-settings {
-    margin-top: 14px;
+    margin: 0 16px 16px;
     padding-top: 14px;
     border-top: 1px solid var(--line);
   }
@@ -1282,5 +1647,81 @@ const howto = `<p>这是一个用几何约束描述题目、再由浏览器实�
   }
   #ocr-badge.ok {
     color: var(--ok);
+  }
+
+  /* ---------- 窄屏 ---------- */
+  @media (max-width: 720px) {
+    .geo-case {
+      padding: 12px 13px 14px;
+      margin-bottom: 12px;
+    }
+    .geo-case-title {
+      font-size: 17px;
+    }
+    .geo-case-top {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    /* 窄屏上「画布」这个标签没有信息量，留着会把控制按钮挤成三行 */
+    .geo-board-head {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .geo-board-head .tt-label {
+      display: none;
+    }
+    .geo-zoom {
+      margin-left: 0;
+      padding-left: 0;
+      border-left: 0;
+    }
+    .geo-board {
+      height: clamp(320px, 68vw, 430px);
+      margin: 10px;
+    }
+    .geo-controls {
+      padding: 0 12px 12px;
+      gap: 8px;
+    }
+    .geo-play {
+      height: 32px;
+      padding: 0 14px;
+    }
+    .geo-readout {
+      flex: 1 1 100%;
+    }
+    #hero-num {
+      font-size: 34px;
+    }
+    .geo-hero {
+      margin: 12px 13px 4px;
+      padding: 12px 13px;
+    }
+    .geo-given,
+    .geo-verdict,
+    .geo-curve-note {
+      margin-left: 13px;
+      margin-right: 13px;
+    }
+    .geo-ocr-body {
+      padding: 12px 13px 14px;
+    }
+    .geo-settings {
+      margin: 0 13px 14px;
+    }
+    .geo-legend {
+      gap: 10px;
+      padding: 5px 10px;
+      font-size: 10.5px;
+    }
+    .geo-hint {
+      padding: 5px 10px;
+      font-size: 11px;
+    }
+    /* 手机画布矮，画布自身的内边距只有 4%，浮层压上去必然盖住 A/D 或 B/C 标签。
+       这两条信息由下方的「怎么用」和滑块读数承担，直接收起来。 */
+    .geo-floats {
+      display: none;
+    }
   }
 </style>

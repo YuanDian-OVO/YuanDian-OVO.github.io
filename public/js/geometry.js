@@ -1298,20 +1298,20 @@
      高对比关系在深色画布上同样成立。 */
   var THEMES = {
     light: {
-      grid: "#dee6ef", base: "#121821", aux: "#6c7787", hi: "#1f4f75",
-      mark: "#6c7787", parallel: "#1d6455",
-      traceF: "rgba(31,79,117,.45)", traceD: "rgba(20,58,88,.8)",
-      polyFill: "rgba(31,79,117,.13)", polyStroke: "#1f4f75",
-      halo: "#f2f5f9", labelHalo: "rgba(242,245,249,.96)", labelFixed: "#121821",
-      col: { fixed: "#121821", driver: "#1f4f75", follower: "#8a5418" }
+      grid: "#c3cfe4", base: "#0d1526", aux: "#67748b", hi: "#3f66f5",
+      mark: "#67748b", parallel: "#0f9b7d",
+      traceF: "rgba(63,102,245,.38)", traceD: "rgba(44,75,214,.8)",
+      polyFill: "rgba(63,102,245,.12)", polyStroke: "#3f66f5",
+      halo: "#f7f8fc", labelHalo: "rgba(247,248,252,.96)", labelFixed: "#0d1526",
+      col: { fixed: "#0d1526", driver: "#3f66f5", follower: "#c07a1e" }
     },
     dark: {
-      grid: "#222a35", base: "#e4eaf2", aux: "#7d8797", hi: "#7db0da",
-      mark: "#aab4c2", parallel: "#5cb8a4",
-      traceF: "rgba(125,176,218,.42)", traceD: "rgba(162,200,230,.8)",
-      polyFill: "rgba(125,176,218,.15)", polyStroke: "#7db0da",
-      halo: "#0c1016", labelHalo: "rgba(12,16,22,.94)", labelFixed: "#e4eaf2",
-      col: { fixed: "#e4eaf2", driver: "#7db0da", follower: "#dd9a5c" }
+      grid: "#36445c", base: "#eef2fa", aux: "#8491a6", hi: "#6d8cff",
+      mark: "#b1bccd", parallel: "#35c9a8",
+      traceF: "rgba(109,140,255,.40)", traceD: "rgba(147,170,255,.85)",
+      polyFill: "rgba(109,140,255,.16)", polyStroke: "#6d8cff",
+      halo: "#070a11", labelHalo: "rgba(7,10,17,.94)", labelFixed: "#eef2fa",
+      col: { fixed: "#eef2fa", driver: "#6d8cff", follower: "#e8a862" }
     }
   };
   // 视图留白系数：图与画布边缘之间留出约 12% 空间，否则点标签会被裁掉
@@ -1479,12 +1479,17 @@
     var gx3 = v.wx(0), gx4 = v.wx(v.w), gy3 = v.wy(v.h), gy4 = v.wy(0);
     var vxmin = Math.min(gx3, gx4), vxmax = Math.max(gx3, gx4);
     var vymin = Math.min(gy3, gy4), vymax = Math.max(gy3, gy4);
-    ctx.save(); ctx.strokeStyle = TH.grid; ctx.lineWidth = 1;
+    /* 网格改成点阵：整条横竖线会在图形背后织成一张网，抢线的注意力；
+       点只交代比例尺，图本身才是主体。按「当前可见的世界范围」铺点，
+       缩放/平移后不会出现空白没点的地方。 */
+    ctx.save(); ctx.fillStyle = TH.grid;
     var step = niceStep(Math.max(vxmax - vxmin, vymax - vymin));
-    var gx = Math.ceil(vxmin / step) * step;
-    for (var x = gx; x <= vxmax; x += step) { ctx.beginPath(); ctx.moveTo(v.sx(x), v.sy(vymin)); ctx.lineTo(v.sx(x), v.sy(vymax)); ctx.stroke(); }
-    var gy = Math.ceil(vymin / step) * step;
-    for (var y = gy; y <= vymax; y += step) { ctx.beginPath(); ctx.moveTo(v.sx(vxmin), v.sy(y)); ctx.lineTo(v.sx(vxmax), v.sy(y)); ctx.stroke(); }
+    var dotR = 1.3;
+    for (var x = Math.ceil(vxmin / step) * step; x <= vxmax; x += step) {
+      for (var y = Math.ceil(vymin / step) * step; y <= vymax; y += step) {
+        ctx.beginPath(); ctx.arc(v.sx(x), v.sy(y), dotR, 0, Math.PI * 2); ctx.fill();
+      }
+    }
     ctx.restore();
 
     // 圆（⊙O 等）—— 必须在网格之后、线段之前
