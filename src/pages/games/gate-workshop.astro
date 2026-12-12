@@ -56,6 +56,7 @@ const howto = `
 
       <div class="gw-board" id="board">
         <svg class="gw-wires" id="wires" aria-hidden="true"></svg>
+        <svg class="gw-wires gw-ghost-layer" id="ghostLayer" aria-hidden="true"></svg>
         <div class="gw-grid" id="grid"></div>
       </div>
 
@@ -386,11 +387,26 @@ const howto = `
     overflow: visible;
     pointer-events: none;
   }
+  /* 拖拽虚线单独一层放在线上面，避免重画时被一起清掉 */
+  .gw-ghost-layer {
+    z-index: 2;
+  }
+  /* 线分两层画：先铺一条更宽的浅色「线槽」，再描中间的芯。
+     以前只有一条 2px 的线，颜色又和格线一个色，连多了就糊成一片看不出谁接谁。 */
+  .gw-wire-casing {
+    fill: none;
+    stroke: color-mix(in srgb, var(--ink) 14%, transparent);
+    stroke-width: calc(var(--gw-port, 11px) * 0.56);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+  }
   .gw-wire {
     fill: none;
-    stroke: var(--gw-line);
-    stroke-width: 2.2;
+    stroke: color-mix(in srgb, var(--ink) 72%, transparent);
+    stroke-width: calc(var(--gw-port, 11px) * 0.24);
     stroke-linecap: round;
+    stroke-linejoin: round;
     pointer-events: stroke;
     cursor: pointer;
     transition: stroke 0.14s var(--ease), stroke-width 0.14s var(--ease);
@@ -400,17 +416,45 @@ const howto = `
   }
   .gw-wire:hover {
     stroke: var(--accent-3);
-    stroke-width: 3;
+    stroke-width: calc(var(--gw-port, 11px) * 0.36);
   }
   .gw-wire.sel {
     stroke: var(--err);
-    stroke-width: 3.6;
+    stroke-width: calc(var(--gw-port, 11px) * 0.4);
   }
+  .gw-wire-casing.sel {
+    stroke: color-mix(in srgb, var(--err) 22%, transparent);
+  }
+  .gw-wire-cap {
+    fill: color-mix(in srgb, var(--ink) 72%, transparent);
+    pointer-events: none;
+  }
+  .gw-wire-cap.on {
+    fill: var(--accent);
+  }
+  .gw-wire-cap.sel {
+    fill: var(--err);
+  }
+  /* 拖拽中跟着指针走的那根虚线 */
   .gw-wire.ghost {
     fill: none;
     stroke: var(--accent-3);
+    stroke-width: calc(var(--gw-port, 11px) * 0.28);
+    stroke-dasharray: 7 6;
+    animation: gw-march 0.55s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes gw-march {
+    to { stroke-dashoffset: -13; }
+  }
+  .gw-ghost-dot {
+    fill: var(--accent-3);
+    pointer-events: none;
+  }
+  .gw-ghost-ring {
+    fill: none;
+    stroke: var(--accent-3);
     stroke-width: 2;
-    stroke-dasharray: 4 4;
     pointer-events: none;
   }
 
@@ -533,6 +577,7 @@ const howto = `
   }
   .gw-port.is-filled::after {
     border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 18%, var(--paper));
   }
   .gw-port.is-live::after {
     border-color: var(--accent);
@@ -984,6 +1029,7 @@ const howto = `
     const board = $('#board');
     const gridEl = $('#grid');
     const wiresEl = $('#wires');
+    const ghostLayerEl = $('#ghostLayer');
     const inRail = $('#inRail');
     const dotsEl = $('#dots');
     const gatesEl = $('#gates');
@@ -1004,6 +1050,8 @@ const howto = `
     let armedSlot = null;  // 等着放门的槽位
     let selSlot = null;    // 已选中的门（用来移除）
     let selWire = null;    // 已选中的线（src|dst）
+    let pointerAt = null;  // 指针在画板里的位置，用来画「拖拽中」的虚线
+    let ghostEls = null;   // 虚线那一层的三个元素，只建一次、之后挪位置
     let won = false;
 
     const level = () => LEVELS[index];
@@ -1257,8 +1305,151 @@ const howto = `
     }
 
     function wirePath(a, b) {
-      const dx = Math.max(16, Math.abs(b.x - a.x) * 0.45);
-      return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+      // 正常情况：右出左进，走一条水平方向的控制曲线
+      if (b.x - a.x >= 24) {
+        const dx = Math.max(18, (b.x - a.x) * 0.45);
+        return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
+      }
+      // 目标在源头左边（拖拽途中会出现）：绕一个回形弯，别让曲线穿过门框
+      const out = 26;
+      const midX = Math.max(a.x + out, b.x + out);
+      const midY = (a.y + b.y) / 2;
+      return `M ${a.x} ${a.y} C ${a.x + out} ${a.y}, ${midX} ${a.y}, ${midX} ${midY}`
+        + ` C ${midX} ${b.y}, ${b.x + out} ${b.y}, ${b.x} ${b.y}`;
+    }
+
+    /* 正交走线：右出 → 在“目标列左边那条缝”里竖直走一段 → 水平进。
+       以前是三次贝塞尔斜线，一关连十几根就糊成一团；改成曼哈顿折线之后，
+       同一列缝里的线是并排的平行线，再密也看得出谁接谁。 */
+    function orthPath(a, b, laneX) {
+      const r = 4;
+      const dy = b.y - a.y;
+      // 同一行：一条横线就够了
+      if (Math.abs(dy) < 1.2) return `M ${a.x} ${a.y} H ${b.x}`;
+
+      const s = dy > 0 ? 1 : -1;
+      // 道位置两头都要夹住：左边别压到源端口上，右边别越过目标端口。
+      // 只夹左边的话，缝宽富余时最右边那条线的道会跑到目标端口右边，
+      // 接着又掉进下面的退化分支，白白多拐两个弯。
+      const lx = Math.min(Math.max(laneX, a.x + r + 2), b.x - r - 1);
+      // 列缝在目标右边（相邻两列的端口离得很近时会这样）：竖线换到源头右边一站，
+      // 走「出一点 → 竖着下 → 横进去」。以前这里直接退化成一整条水平线，
+      // 终点压根没到端口，画面上就是一根接空的线。
+      if (lx + r > b.x - 1) {
+        const sx = Math.min(b.x - r - 1, a.x + 14);
+        if (sx > a.x + r + 1) {
+          return `M ${a.x} ${a.y}`
+            + ` H ${sx - r}`
+            + ` Q ${sx} ${a.y} ${sx} ${a.y + s * r}`
+            + ` V ${b.y - s * r}`
+            + ` Q ${sx} ${b.y} ${sx + r} ${b.y}`
+            + ` H ${b.x}`;
+        }
+        // 连这 14px 都没有：贴着源头竖下去再横过去
+        return `M ${a.x} ${a.y} V ${b.y} H ${b.x}`;
+      }
+
+      return `M ${a.x} ${a.y}`
+        + ` H ${lx - r}`
+        + ` Q ${lx} ${a.y} ${lx} ${a.y + s * r}`
+        + ` V ${b.y - s * r}`
+        + ` Q ${lx} ${b.y} ${lx + r} ${b.y}`
+        + ` H ${b.x}`;
+    }
+
+    /* 跨列走线：先出到源列右边的竖缝，顺着某一条「行缝」横过去，
+       再在目标列左边的竖缝里下来，最后水平进端口。
+       行缝和列缝都是空白，所以线不会压在门框上——这才是电路图的样子。 */
+    /**
+     * 跨列走线：出竖缝 → 行缝横穿 → 进竖缝 → 水平入端口。
+     * outX / inX 由调用方按「列缝」夹好（必须落在缝里，不能压到中间那些列的门），
+     * 这里只负责画，不再自己夹——夹在 [源端口, 目标端口] 之间是不够的，
+     * 第 9 关那种跨两列的线，x 落在中间的列上就是直接穿过别人的门。
+     */
+    function channelPath(a, b, outX, inX, channelY) {
+      if (!(inX > outX + 4)) inX = outX + 4;
+
+      // 两段竖线各有各的方向：出线看「源 → 通道」，入线看「通道 → 目标」。
+      // 早先两段共用一个方向，碰上通道在目标上边、源却在目标下边时，
+      // 入线会先往回拐一个半径再折回来，画面上就多出一个小台阶。
+      const vs = channelY >= a.y ? 1 : -1;
+      const ds = b.y >= channelY ? 1 : -1;
+      const vLen1 = Math.abs(channelY - a.y);
+      const vLen2 = Math.abs(b.y - channelY);
+      const hLen = inX - outX;
+      const r = Math.max(0, Math.min(4, vLen1 / 2, vLen2 / 2, hLen / 4,
+        Math.max(0, outX - a.x) / 2, Math.max(0, b.x - inX) / 2));
+
+      return `M ${a.x} ${a.y}`
+        + ` H ${outX - r}`
+        + ` Q ${outX} ${a.y} ${outX} ${a.y + vs * r}`
+        + ` V ${channelY - vs * r}`
+        + ` Q ${outX} ${channelY} ${outX + r} ${channelY}`
+        + ` H ${inX - r}`
+        + ` Q ${inX} ${channelY} ${inX} ${channelY + ds * r}`
+        + ` V ${b.y - ds * r}`
+        + ` Q ${inX} ${b.y} ${inX + r} ${b.y}`
+        + ` H ${b.x}`;
+    }
+
+    function columnOf(id) {
+      if (id.startsWith('in:')) return 0;
+      if (id === 'lamp') return 999;
+      return slotCol(id.startsWith('slot:') ? id.slice(5) : id.split(':')[0]);
+    }
+
+    /* 量出所有格子的位置，推算出「列缝的 x」和「行缝的 y」 */
+    function routingGeometry() {
+      const L = level();
+      const wb = wiresEl.getBoundingClientRect();
+      const box = (el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          l: r.left - wb.left, r: r.right - wb.left,
+          t: r.top - wb.top, b: r.bottom - wb.top,
+          cx: r.left + r.width / 2 - wb.left, cy: r.top + r.height / 2 - wb.top,
+        };
+      };
+
+      const cell = {};
+      for (let c = 1; c <= L.cols; c++) {
+        for (let r = 1; r <= L.rows; r++) {
+          const el = gridEl.querySelector(`[data-slot="${c}-${r}"]`);
+          if (el) cell[`${c}-${r}`] = box(el);
+        }
+      }
+
+      // 列缝：第 c 列左边那一条竖缝的中心 x
+      // 第 1 列的左边不是「上一列的右边缘」，而是画板自己的左边界（输入开关在板外），
+      // 所以这里用 0 当左界，不然缝会算到 x≈1，一加偏移就跑到板外被 overflow 裁掉。
+      const colGap = {};
+      for (let c = 1; c <= L.cols; c++) {
+        const here = cell[`${c}-1`];
+        if (!here) continue;
+        const prev = c > 1 ? cell[`${c - 1}-1`] : null;
+        colGap[c] = prev ? (prev.r + here.l) / 2 : here.l / 2;
+      }
+
+      // 列缝可用宽度（用来算这条缝里能排几道）
+      const colGapRoom = {};
+      for (let c = 1; c <= L.cols; c++) {
+        const here = cell[`${c}-1`];
+        const prev = c > 1 ? cell[`${c - 1}-1`] : null;
+        colGapRoom[c] = prev ? Math.max(4, here.l - prev.r) : Math.max(4, here.l);
+      }
+
+      // 行缝：第 r 行上方那一条横缝的中心 y
+      const rowGap = {};
+      const rowGapRoom = {};
+      for (let r = 1; r <= L.rows; r++) {
+        const here = cell[`1-${r}`];
+        if (!here) continue;
+        const prev = r > 1 ? cell[`1-${r - 1}`] : null;
+        rowGap[r] = prev ? (prev.b + here.t) / 2 : Math.max(4, here.t / 2);
+        rowGapRoom[r] = prev ? Math.max(4, here.t - prev.b) : Math.max(4, here.t);
+      }
+
+      return { colGap, colGapRoom, rowGap, rowGapRoom };
     }
 
     function drawWires() {
@@ -1268,6 +1459,9 @@ const howto = `
       if (!w || !h) return;
 
       wiresEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      // 虚线那一层不在这里清：它由 refreshGhost() 负责，
+      // 每次重建元素会让 CSS 动画从头播，拖拽时看起来就是「不动」。
+      ghostLayerEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
       wiresEl.innerHTML = '';
 
       const val = simulate(slots, lamp, L, switches).val;
@@ -1285,15 +1479,109 @@ const howto = `
         links.push({ key: `slot:${lamp}|lamp`, src: 'slot:' + lamp, dst: 'lamp' });
       }
 
+      // 先把两头的坐标都量出来，再统一分配通道，线才不会互相压
+      const measured = [];
       for (const link of links) {
         const a = srcEl(link.src);
         const bEl = link.dst === 'lamp'
           ? $('#lamp')
           : gridEl.querySelector(`[data-port-in="${link.dst}"]`);
         if (!a || !bEl) continue;
+        measured.push({
+          link,
+          pa: offset(a),
+          pb: offset(bEl),
+          scol: columnOf(link.src),
+          tcol: link.dst === 'lamp' ? L.cols + 1 : columnOf(link.dst),
+          trow: link.dst === 'lamp' ? 1 : Number(link.dst.split(':')[0].split('-')[1]),
+        });
+      }
+
+      const geo = routingGeometry();
+
+      // 每条竖缝、每条横缝各记一个已用道数，后来的线往外挪一格
+      const usedV = new Map();
+      const usedH = new Map();
+      const nextSlot = (map, key, total, step) => {
+        const n = map.get(key) || 0;
+        map.set(key, n + 1);
+        const count = Math.max(1, total);
+        return (n - (count - 1) / 2) * step;
+      };
+
+      const countsV = new Map();
+      const countsH = new Map();
+      // 跨列线的通道行是 chRow（目标在第一行时改走下面一条），道数必须按 chRow 分组，
+      // 否则第一行和第二行的线各算各的道，最后会叠在同一个 y 上。
+      const channelRowOf = (m) => (m.trow > 1 ? m.trow : Math.min(L.rows, m.trow + 1));
+      for (const m of measured) {
+        if (m.tcol - m.scol > 1) {
+          countsV.set(m.scol + 1, (countsV.get(m.scol + 1) || 0) + 1);
+          const cr = channelRowOf(m);
+          countsH.set(cr, (countsH.get(cr) || 0) + 1);
+        } else {
+          countsV.set(m.tcol, (countsV.get(m.tcol) || 0) + 1);
+        }
+      }
+
+      // 道偏移最后一定要夹回缝里：线槽本身有宽度（约 6px），一根缝里挤十来根线时
+      // 摊开的量会超过缝宽，最外面那几根就压到门框边上了。夹的时候留 3px 给线槽。
+      const laneX = (col, off, fallback) => {
+        const c = geo.colGap[col];
+        const cx = Number.isFinite(c) ? c : fallback;
+        const half = Math.max(0, (geo.colGapRoom[col] || 8) / 2 - 3);
+        return cx + Math.max(-half, Math.min(half, off));
+      };
+      const laneY = (row, off, fallback) => {
+        const g = geo.rowGap[row];
+        const cy = Number.isFinite(g) ? g : fallback;
+        const half = Math.max(0, (geo.rowGapRoom[row] || 10) / 2 - 3);
+        return cy + Math.max(-half, Math.min(half, off));
+      };
+
+      for (const m of measured) {
+        const { pa, pb } = m;
+        if (m.tcol - m.scol <= 1) {
+          const room = geo.colGapRoom[m.tcol] || 8;
+          const total = countsV.get(m.tcol) || 1;
+          const step = Math.min(6, room / Math.max(1, total));
+          const off = nextSlot(usedV, m.tcol, total, step);
+          m.d = orthPath(pa, pb, laneX(m.tcol, off, pb.x - 10));
+          continue;
+        }
+
+        // 跨列：竖缝出 → 行缝横穿 → 竖缝进
+        const outRoom = geo.colGapRoom[m.scol + 1] || 8;
+        const outTotal = countsV.get(m.scol + 1) || 1;
+        const outOff = nextSlot(usedV, m.scol + 1, outTotal, Math.min(6, outRoom / Math.max(1, outTotal)));
+        const laneOutX = laneX(m.scol + 1, outOff, pa.x + 14);
+
+        // 行缝选在目标行上方；目标就是第一行时走它下方那条
+        const chRow = channelRowOf(m);
+        const chTotal = countsH.get(chRow) || 1;
+        const chRoom = geo.rowGapRoom[chRow] || 10;
+        const chOff = nextSlot(usedH, chRow, chTotal, Math.min(5, chRoom / Math.max(1, chTotal)));
+        const channelY = laneY(chRow, chOff, pb.y - 12);
+
+        const inRoom = geo.colGapRoom[m.tcol] || 8;
+        const inTotal = countsV.get(m.tcol) || 1;
+        const inOff = nextSlot(usedV, m.tcol, inTotal, Math.min(6, inRoom / Math.max(1, inTotal)));
+        const laneInX = laneX(m.tcol, inOff, pb.x - 10);
+
+        m.d = channelPath(pa, pb, laneOutX, laneInX, channelY);
+      }
+
+      for (const m of measured) {
+        const { link, pa, pb } = m;
+        const d = m.d || orthPath(pa, pb, pb.x - 10);
+
+        const casing = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        casing.setAttribute('d', d);
+        casing.setAttribute('class', 'gw-wire-casing' + (selWire === link.key ? ' sel' : ''));
+        wiresEl.appendChild(casing);
 
         const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        p.setAttribute('d', wirePath(offset(a), offset(bEl)));
+        p.setAttribute('d', d);
         let cls = 'gw-wire';
         if (val[link.src]) cls += ' on';
         if (selWire === link.key) cls += ' sel';
@@ -1304,19 +1592,60 @@ const howto = `
           onWireClick(link.key);
         });
         wiresEl.appendChild(p);
+
+        // 两头的端子帽：不画的话，线停在小圆点边上会显得没接上
+        for (const pt of [pa, pb]) {
+          const cap = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          cap.setAttribute('cx', pt.x);
+          cap.setAttribute('cy', pt.y);
+          cap.setAttribute('r', 3.2);
+          cap.setAttribute('class', 'gw-wire-cap' + (val[link.src] ? ' on' : '') + (selWire === link.key ? ' sel' : ''));
+          wiresEl.appendChild(cap);
+        }
       }
 
       if (selSrc) {
         const a = srcEl(selSrc);
         if (a) {
           const p = offset(a);
-          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-          dot.setAttribute('cx', p.x);
-          dot.setAttribute('cy', p.y);
-          dot.setAttribute('r', 9);
-          dot.setAttribute('class', 'gw-wire ghost');
-          wiresEl.appendChild(dot);
+          const to = pointerAt || { x: p.x + 60, y: p.y };
+          drawGhost(wirePath(p, to), to);
+        } else {
+          hideGhost();
         }
+      } else {
+        hideGhost();
+      }
+    }
+
+    /* 拖拽虚线单独一层：drawWires() 每次都把整层线清空重建，
+       虚线跟着指针重画时如果也重建元素，CSS 动画每帧从头开始，看起来就是「不动」。
+       所以这层只建一次，之后只改 d 和圆心的位置。 */
+    function drawGhost(d, to) {
+      if (!ghostEls || !ghostEls.path.isConnected) {
+        const wrap = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('class', 'gw-wire ghost');
+        const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        ring.setAttribute('r', 7);
+        ring.setAttribute('class', 'gw-ghost-ring');
+        const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        dot.setAttribute('r', 3);
+        dot.setAttribute('class', 'gw-ghost-dot');
+        wrap.append(path, ring, dot);
+        ghostLayerEl.appendChild(wrap);
+        ghostEls = { wrap, path, ring, dot };
+      }
+      ghostEls.path.setAttribute('d', d);
+      ghostEls.ring.setAttribute('cx', to.x);
+      ghostEls.ring.setAttribute('cy', to.y);
+      ghostEls.dot.setAttribute('cx', to.x);
+      ghostEls.dot.setAttribute('cy', to.y);
+    }
+    function hideGhost() {
+      if (ghostEls) {
+        ghostEls.wrap.remove();
+        ghostEls = null;
       }
     }
 
@@ -1337,6 +1666,10 @@ const howto = `
         const sid = selSrc.slice(5);
         if (!slots[sid] || !slots[sid].gate) selSrc = null;
       }
+      // 选中时先让虚线落在源头旁边，指针一动再跟过去
+      const a = selSrc ? srcEl(selSrc) : null;
+      const p = a ? offset(a) : null;
+      pointerAt = p ? { x: p.x + 48, y: p.y } : null;
       render();
     }
 
@@ -1362,6 +1695,7 @@ const howto = `
       s.inputs = s.inputs || {};
       s.inputs[i] = selSrc;
       selSrc = null;
+      pointerAt = null;
       persistDraft();
       render();
     }
@@ -1587,6 +1921,37 @@ const howto = `
 
     document.addEventListener('fullscreenchange', syncFullscreenBtn);
 
+    // 选好输出端之后，虚线要跟着手指/指针走，否则看不出「现在正在连线」。
+    // pointermove 会高频触发，这里用一帧一次的方式重画，别把整块线重绘几十遍。
+    let ghostTick = 0;
+    stage.addEventListener('pointermove', (e) => {
+      if (!selSrc) return;
+      const b = wiresEl.getBoundingClientRect();
+      pointerAt = { x: e.clientX - b.left, y: e.clientY - b.top };
+      if (ghostTick) return;
+      ghostTick = requestAnimationFrame(() => {
+        ghostTick = 0;
+        drawWires();
+      });
+    });
+    stage.addEventListener('pointerleave', () => {
+      pointerAt = null;
+      if (selSrc) drawWires();
+    });
+    // 手指抬起后就没有 pointermove 了，把虚线收回到源头旁边，别停在一个随机的旧位置
+    stage.addEventListener('pointerup', () => {
+      if (!selSrc) return;
+      const a = srcEl(selSrc);
+      const p = a ? offset(a) : null;
+      pointerAt = p ? { x: p.x + 48, y: p.y } : null;
+      drawWires();
+    });
+    // 触摸被系统手势打断时不会有 pointerup，不接这一条虚线会停在半路上
+    stage.addEventListener('pointercancel', () => {
+      pointerAt = null;
+      if (selSrc) drawWires();
+    });
+
     // 点空白处取消选择
     stage.addEventListener('click', (e) => {
       if (e.target.closest('.gw-slot, .gw-port, .gw-gate, .gw-src, .gw-lamp, .gw-btn, .gw-icon, .gw-gate-btn, .gw-sw, .gw-dot, .gw-wire')) return;
@@ -1595,6 +1960,7 @@ const howto = `
       selSlot = null;
       selWire = null;
       armedSlot = null;
+      pointerAt = null;
       render();
     });
 
