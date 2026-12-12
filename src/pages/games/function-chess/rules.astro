@@ -184,9 +184,13 @@ const sections = [
       <pre><code>cd realtime
 npm install
 npx wrangler login          # 浏览器里点一下授权
-npm run deploy              # 会打印一个 https://xxx.workers.dev</code></pre>
+npm run deploy              # 打印一个 https://xxx.workers.dev</code></pre>
       <p>拿到地址后填进对战页的输入框就行，地址会存在你这台机器的 localStorage 里。</p>
-      <div class="rule-tip">国内直连 <code>workers.dev</code> 有时候会慢或者连不上。如果你想自己搭，一个香港的小机器也能跑同一份代码——它只是个普通 WebSocket 服务。</div>
+      <div class="rule-tip">
+        <strong>workers.dev 在国内基本连不上。</strong>这个域名解析被污染（会指到 Facebook、Twitter 的 IP），浏览器直接超时报错，不是慢，是打不开。站内这份服务因此挂在自定义域名 <code>arena.mathgeo.dpdns.org</code> 下——同一个 Cloudflare 账号、同一份代码，只是域名正常解析。
+        <br />
+        自己部署的话，两条路：一是把 <code>wrangler.toml</code> 里的 <code>routes</code> 改成你托管在 Cloudflare 的域名；二是不用 Cloudflare，随便找台香港的小机器跑同一份代码，它只是个普通 WebSocket 服务。
+      </div>
     `,
   },
 ];

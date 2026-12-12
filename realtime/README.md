@@ -57,15 +57,46 @@ Windows 上如果 `wrangler dev` 起不来，先确认 `TMPDIR` / `TEMP` / `TMP`
 ```bash
 cd realtime
 npx wrangler login   # 浏览器里点一下授权
-npm run deploy       # 打印一个 https://yuandian-arena.<你的子域>.workers.dev
+npm run deploy       # 默认印出一个 https://yuandian-arena.<你的子域>.workers.dev
 ```
 
-把打印出来的地址填进 `/games/function-chess/arena/` 的「房间服务地址」输入框就行。
+### 先把域名改掉：workers.dev 在国内用不了
+
+`workers.dev` 这个域在国内 DNS 解析被污染——会解析到 Facebook、Twitter 的 IP，浏览器直接超时报错。不是慢，是打不开，只有挂梯子的人能联机。
+
+解决办法不是换服务商，**Cloudflare 本身是通的，只是这个域名被墙**。给 Worker 挂一个自己的域名就行。`wrangler.toml` 里已经写好了：
+
+```toml
+routes = [
+  { pattern = "arena.mathgeo.dpdns.org", custom_domain = true }
+]
+```
+
+前提：这个域名整个托管在 Cloudflare（NS 指过去、状态是 active），Worker 会自动拿到证书。`mathgeo.dpdns.org` 是之前给几何助手申请的，已经 active，所以直接用它的子域。
+
+**换成自己的域名**：在 Cloudflare 里添好 zone 并等到 active，把 `pattern` 改成你要的域名，重新 `npm run deploy`。第一次也可以直接用 API 绑（wrangler 之外的路子）：
+
+```bash
+PUT /client/v4/accounts/{account_id}/workers/domains
+{ "zone_id": "...", "hostname": "arena.example.com",
+  "service": "yuandian-arena", "environment": "production" }
+```
+
+**两个容易踩的地方**：
+
+1. `routes` 必须写在 `[vars]` 表**之前**。TOML 里一旦开了表，后面的裸键就归属那张表——写在 `[vars]` 后面会被当成一个叫 `routes` 的环境变量发进去，wrangler 只警告不报错，绑不上域名。
+2. 绑了 `routes` 之后 `workers.dev` 地址默认就**关掉**了（wrangler 会提示）。这是好事，别去开回来。
+
+`yuandian-ovo.ccwu.cc` 现在挂在 DNSHE，不是 Cloudflare 的 zone。要用它的子域，得先把整个域名迁到 Cloudflare —— 那意味着 GitHub Pages 的 A/CNAME 记录也要跟着搬，先别动。
+
+### 填进页面
+
+把地址填进 `/games/function-chess/arena/` 的「房间服务地址」输入框就行。
 
 如果想让所有人都默认用你的服务，改 `src/pages/games/function-chess/arena.astro` 里的：
 
 ```js
-const DEFAULT_SERVER = '';   // 换成你的 workers 地址
+const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 ```
 
 改了之后访客就不用自己填了。

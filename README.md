@@ -408,8 +408,16 @@ npm install
 npm run dev          # 本地 http://127.0.0.1:8788
 npm test             # 两个 WebSocket 客户端打完整一局
 npx wrangler login
-npm run deploy       # 拿到 https://yuandian-arena.<子域>.workers.dev
+npm run deploy       # 默认印出 https://yuandian-arena.<子域>.workers.dev
 ```
+
+> **别用 `workers.dev`。** 那个域名在国内解析被污染（会指到 Facebook、Twitter 的 IP），浏览器直接超时，等于只有挂梯子的人能联机。站内这份服务因此挂在自己的域名下：`wrangler.toml` 里写了
+> ```toml
+> routes = [{ pattern = "arena.mathgeo.dpdns.org", custom_domain = true }]
+> ```
+> 前提是这个域名整个托管在 Cloudflare（NS 指过去、状态是 active）。`mathgeo.dpdns.org` 是之前给几何助手申请的那个；`yuandian-ovo.ccwu.cc` 目前挂在 DNSHE，要换成它下面的子域得先把整个域名迁进 Cloudflare。
+>
+> 两个坑：`routes` 必须写在 `[vars]` 之前，不然 TOML 会把它当成一个叫 `routes` 的环境变量；另外 `workers.dev` 是**按域名**被封的，不是 IP，所以挂自定义域名就通了，不用换服务商。
 
 部署完把地址填进对战页的「房间服务地址」输入框，或者改 `arena.astro` 里的 `DEFAULT_SERVER`，让所有访客默认用你的服务。
 
