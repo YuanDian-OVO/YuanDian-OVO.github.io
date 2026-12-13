@@ -31,11 +31,23 @@ function recordable(level, ghosts, cells) {
   return true;
 }
 
-/** 活人在 ghosts 存在时走到 target 的格子路径（门/激光按真实规则） */
+/** 磁带同一格最多连录 2 拍（最多等 1 拍）；第 3 次起拒绝，堵死站桩压板 */
+const MAX_RUN = 2;
+
+function runLength(cells) {
+  let run = 1;
+  for (let i = 1; i < cells.length; i++) {
+    if (cells[i][0] === cells[i - 1][0] && cells[i][1] === cells[i - 1][1]) run++;
+    else run = 1;
+  }
+  return run;
+}
+
+/** 活人在 ghosts 存在时走到 target 的格子路径（门/激光按真实规则，等待受上限约束） */
 function bfsTo(level, ghosts, target, maxBeats = 120) {
   const start = [level.spawn.x, level.spawn.y];
-  const q = [{ x: start[0], y: start[1], t: 0, path: [start] }];
-  const seen = new Set([key(...start) + '@0']);
+  const q = [{ x: start[0], y: start[1], t: 0, run: 1, path: [start] }];
+  const seen = new Set([key(...start) + '@0@1']);
   while (q.length) {
     const cur = q.shift();
     if (cur.x === target[0] && cur.y === target[1]) return cur.path;
@@ -52,11 +64,13 @@ function bfsTo(level, ghosts, target, maxBeats = 120) {
       const st2 = settle(level, [...ghostsAt(cur.t + 1, ghosts), { x: nx, y: ny, alive: true }]);
       const beam = level.beamAt.get(k);
       if (beam && st2.activeBeams.has(beam.id)) continue;
+      const run = k === key(cur.x, cur.y) ? cur.run + 1 : 1;
+      if (run > MAX_RUN) continue;
       const nt = cur.t + 1;
-      const sk = k + '@' + nt;
+      const sk = k + '@' + nt + '@' + run;
       if (seen.has(sk)) continue;
       seen.add(sk);
-      q.push({ x: nx, y: ny, t: nt, path: [...cur.path, [nx, ny]] });
+      q.push({ x: nx, y: ny, t: nt, run, path: [...cur.path, [nx, ny]] });
     }
   }
   return null;
@@ -76,9 +90,9 @@ function solve(level, maxSealed) {
     for (const p of plates) {
       const path = bfsTo(level, ghosts, [p.x, p.y]);
       if (!path) continue;
-      for (let w = 0; w <= 3; w++) {
+      for (let w = 0; w <= 1; w++) {
         const cells = [...path, ...Array(w).fill([p.x, p.y])];
-        if (cells.length < 2) continue;
+        if (cells.length < 2 || runLength(cells) > MAX_RUN) continue;
         if (!recordable(level, ghosts, cells)) continue;
         const r = dfs([...ghosts, cells], depth + 1);
         if (r) return r;
