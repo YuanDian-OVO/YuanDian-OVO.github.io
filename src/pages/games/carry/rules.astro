@@ -43,7 +43,7 @@ const sections = [
     html: `
       <p>没有关卡，没有失败，也没有最后一关。你从一只继电器起家，一路买到数据中心，看着屏幕上的数字从个位爬到十几位。</p>
       <p>玩法只有一件事：<strong>钱够就买</strong>。买的越早，滚得越快。但光等会很慢，所以还有一条主动线——<strong>超频</strong>。</p>
-      <p class="rule-tip">这类游戏最大的问题是前十分钟没事干。这里是靠超频解决的：前半小时你其实在打一场和温度的拉锯战。</p>
+      <p class="rule-tip">这里靠超频解决：前半小时你其实在打一场和温度的拉锯战。</p>
     `,
   },
   {
@@ -82,7 +82,7 @@ const sections = [
       <p>累计算力攒到 ${RESET_BASE.toLocaleString('en-US')} 之后，底部会出现重置按钮。按下去：八层建筑、散热器、手头现金全部归零，换回来一级<strong>制程</strong>。</p>
       <p>每一级制程是<strong>永久 +10% 产量</strong>，永久有效，重置多少次都不会掉。名字依次是「微米 → 纳米 → 埃」，再往后就是「埃+N」。</p>
       <p>下一级的门槛是上一级的十二倍。所以重置不是「无聊了就来一发」，而是确实攒到了一个量级再推。</p>
-      <p class="rule-tip">第一级大概五分钟就能拿到。拿到之后你会发现回到开局的样子，但所有东西都快了 10%——那个「重新起步但明显更快」的感觉就是这类游戏的糖。</p>
+      <p class="rule-tip">第一级大概五分钟就能拿到。拿到之后你会发现回到开局的样子，但所有东西都快了 10%。</p>
     `,
   },
   {
@@ -176,6 +176,6 @@ const sections = [
       <li><code>src/games/carry/storage.js</code> — 存档与导入导出</li>
       <li><code>src/pages/games/carry.astro</code> — 画面与交互</li>
     </ul>
-    <p>数值是用 <code>tools/carry-tune.mjs</code> 模拟校准的，不是拍脑袋定的。</p>
+    <p>数值是用 <code>tools/carry-tune.mjs</code> 模拟校准的。</p>
   `}
 />

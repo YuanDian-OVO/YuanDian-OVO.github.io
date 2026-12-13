@@ -443,7 +443,7 @@ const howto = `
   </script>
 
   <style is:global>
-    .kk-stage { --kk-cell: clamp(44px, 9vw, 68px); }
+    .kk-stage { --kk-cell: clamp(54px, 10vw, 72px); }
     .kk-menu-lead, .kk-menu-tip { color: var(--ink-2); font-size: 15px; }
     .kk-menu { max-width: 720px; margin: 0 auto; text-align: center; }
     .kk-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0; }
@@ -456,15 +456,15 @@ const howto = `
     .kk-mode:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--accent); }
     .kk-mode-size { font-size: 28px; font-weight: 800; font-family: var(--font-mono); }
     .kk-mode-name { font-size: 17px; font-weight: 700; }
-    .kk-mode-note { font-size: 13px; color: var(--ink-3); }
-    .kk-mode-best { font-size: 13px; color: var(--accent); margin-top: 4px; }
+    .kk-mode-note { font-size: 14px; color: var(--ink-3); }
+    .kk-mode-best { font-size: 14px; color: var(--accent); margin-top: 4px; }
     .kk-mode-key {
-      position: absolute; top: 12px; right: 14px; font-size: 12px;
+      position: absolute; top: 12px; right: 14px; font-size: 14px;
       color: var(--ink-4); font-family: var(--font-mono);
     }
     kbd {
       display: inline-block; padding: 1px 6px; border: 1px solid var(--line-2);
-      border-radius: 5px; background: var(--paper-2); font-family: var(--font-mono); font-size: .9em;
+      border-radius: 5px; background: var(--paper-2); font-family: var(--font-mono); font-size: 14px;
     }
     .kk-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
     .kk-top-left, .kk-top-right { display: flex; align-items: center; gap: 12px; }
@@ -495,7 +495,7 @@ const howto = `
       position: relative; width: var(--kk-cell); height: var(--kk-cell);
       border: none; background: var(--paper); color: var(--ink); cursor: pointer;
       display: flex; align-items: center; justify-content: center;
-      font-size: calc(var(--kk-cell) * .48); font-family: var(--font-mono); font-weight: 600;
+      font-size: max(14px, calc(var(--kk-cell) * .48)); font-family: var(--font-mono); font-weight: 600;
       padding: 0; transition: background .12s;
     }
     /* 笼边界用 JS 写入 style.boxShadow，可按四条边任意组合叠加 */
@@ -505,18 +505,18 @@ const howto = `
     .kk-cell.is-good { background: rgba(46, 160, 90, .16); }
     .kk-cell.is-bad { background: rgba(220, 70, 70, .18); }
     .kk-cage-label {
-      position: absolute; top: 2px; left: 4px; font-size: calc(var(--kk-cell) * .24);
+      position: absolute; top: 2px; left: 4px; font-size: max(14px, calc(var(--kk-cell) * .24));
       color: var(--accent); font-family: var(--font-mono); font-weight: 700; line-height: 1;
     }
     .kk-val { line-height: 1; }
     .kk-notes {
-      position: absolute; right: 2px; bottom: 1px; font-size: calc(var(--kk-cell) * .2);
+      position: absolute; right: 2px; bottom: 1px; font-size: max(14px, calc(var(--kk-cell) * .2));
       color: var(--ink-3); font-family: var(--font-mono); letter-spacing: 1px; line-height: 1;
     }
-    .kk-board-tip { color: var(--ink-3); font-size: 13px; margin-top: 10px; text-align: center; }
+    .kk-board-tip { color: var(--ink-3); font-size: 14px; margin-top: 10px; text-align: center; }
     .kk-side { flex: 1 1 260px; min-width: 240px; max-width: 340px; display: flex; flex-direction: column; gap: 16px; }
     .kk-panel { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass); }
-    .kk-panel-title { font-size: 13px; color: var(--ink-3); margin: 0 0 12px; font-weight: 600; }
+    .kk-panel-title { font-size: 14px; color: var(--ink-3); margin: 0 0 12px; font-weight: 600; }
     .kk-numrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .kk-num {
       padding: 12px 0; border: 1px solid var(--line-2); border-radius: var(--radius-sm);
@@ -526,7 +526,7 @@ const howto = `
     .kk-num:hover { border-color: var(--accent); background: var(--accent-soft); }
     .kk-toolrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .kk-toolrow .kk-btn { flex: 1 1 auto; }
-    .kk-note { font-size: 13px; color: var(--ink-3); line-height: 1.6; margin: 12px 0 0; }
+    .kk-note { font-size: 14px; color: var(--ink-3); line-height: 1.6; margin: 12px 0 0; }
     .kk-note-good { color: #2a9d5b; }
     .kk-note-warn { color: #d07a20; }
     .kk-win { position: fixed; inset: 0; z-index: 50; background: rgba(6, 9, 18, .6); display: flex; align-items: center; justify-content: center; padding: 20px; }
@@ -534,12 +534,12 @@ const howto = `
       background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-lg);
       padding: 36px; text-align: center; box-shadow: var(--shadow-lg); max-width: 420px;
     }
-    .kk-win-kicker { color: var(--accent); font-size: 13px; letter-spacing: 2px; margin: 0 0 8px; }
+    .kk-win-kicker { color: var(--accent); font-size: 14px; letter-spacing: 2px; margin: 0 0 8px; }
     .kk-win-title { font-size: 32px; margin: 0 0 10px; }
     .kk-win-sub { color: var(--ink-2); font-size: 15px; margin: 0 0 24px; line-height: 1.7; }
     .kk-win-actions { display: flex; gap: 10px; justify-content: center; }
     @media (max-width: 640px) {
-      .kk-stage { --kk-cell: clamp(40px, 13vw, 60px); }
+      .kk-stage { --kk-cell: clamp(48px, 14vw, 64px); }
       .kk-modes { grid-template-columns: 1fr; }
       .kk-body { flex-direction: column; align-items: center; }
       .kk-board-wrap { margin: 0 auto; }

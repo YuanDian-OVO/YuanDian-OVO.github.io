@@ -30,73 +30,73 @@ const howto = `
 
 <GamePage game={game} lede="从一只继电器开始，堆到数据中心。按住超频，让芯片热起来。" howto={howto}>
   <div class="cy-stage" id="stage">
-    <!-- 二期区块：挑战 / 自动化，放在页首方便找到 -->
-    <div class="cy-head">
-      <div class="cy-readout cy-readout-main">
-        <span class="cy-label">算力</span>
-        <strong class="cy-money" id="money">0</strong>
+    <!-- 图标全部内联 SVG：不依赖字体/外链，深浅色都能跟着 currentColor 走。 -->
+    <svg class="cy-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+      <symbol id="cy-i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4" rx=".5"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+      <symbol id="cy-i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 5 14h6l-1 8 8-12h-6l1-8z"/></symbol>
+      <symbol id="cy-i-thermo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a2 2 0 0 0-2 2v9.5a4 4 0 1 0 4 0V5a2 2 0 0 0-2-2z"/><path d="M12 9v8"/></symbol>
+      <symbol id="cy-i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/></symbol>
+      <symbol id="cy-i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+      <symbol id="cy-i-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8C9 8 7 7 7 5s4-2 5 3zM12 8c3 0 5-1 5-3s-4-2-5 3z"/></symbol>
+      <symbol id="cy-i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></symbol>
+      <symbol id="cy-i-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="5"/><path d="M8.5 9.5 6 3h4l2 5M15.5 9.5 18 3h-4l-2 5M12 12l.7 1.5 1.6.2-1.2 1.1.3 1.6-1.4-.8-1.4.8.3-1.6-1.2-1.1 1.6-.2z"/></symbol>
+      <symbol id="cy-i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+      <symbol id="cy-i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+      <symbol id="cy-i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2.2 6.8H21l-5.5 4 2.1 6.8L12 15.6l-5.6 4 2.1-6.8L3 8.8h6.8L12 2z"/></symbol>
+      <symbol id="cy-i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 11l5 5 5-5M4 20h16"/></symbol>
+      <symbol id="cy-i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></symbol>
+      <symbol id="cy-i-tier-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V8m14 11V8M5 10h14M9 10l4-4"/><circle cx="9" cy="5" r="1.3"/><circle cx="13" cy="5" r="1.3"/></symbol>
+      <symbol id="cy-i-tier-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20h8M9 20V7a3 3 0 0 1 6 0v13M10 11h4M10 15h4M9 4c1-1 5-1 6 0"/></symbol>
+      <symbol id="cy-i-tier-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M9 8v8M9 12h7M16 8v8M19 10v4"/></symbol>
+      <symbol id="cy-i-tier-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+      <symbol id="cy-i-tier-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1"/><rect x="9" y="9" width="6" height="6" rx=".5"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
+      <symbol id="cy-i-tier-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="1" transform="rotate(45 12 12)"/><rect x="9.5" y="9.5" width="5" height="5" transform="rotate(45 12 12)"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></symbol>
+      <symbol id="cy-i-tier-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="4" rx="1"/><rect x="4" y="10" width="16" height="4" rx="1"/><rect x="4" y="16" width="16" height="4" rx="1"/><path d="M7 6h.01M7 12h.01M7 18h.01M12 6h5M12 12h5M12 18h5"/></symbol>
+      <symbol id="cy-i-tier-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9h18M3 14h18M7 6.5h.01M7 11.5h.01M7 16.5h.01M11 6.5h6M11 11.5h6M11 16.5h6"/></symbol>
+    </svg>
+
+    <header class="cy-head">
+      <div class="cy-brand">
+        <span class="cy-brand-mark"><svg class="cy-ico"><use href="#cy-i-chip" /></svg></span>
+        <div class="cy-readout cy-readout-main">
+          <span class="cy-label">算力 · CARRY</span>
+          <strong class="cy-money" id="money">0</strong>
+        </div>
       </div>
-      <div class="cy-readout">
-        <span class="cy-label">每秒</span>
-        <strong id="rate">1</strong>
-        <span class="cy-boost" id="boost" hidden>×5</span>
-      </div>
-      <div class="cy-readout">
-        <span class="cy-label">制程</span>
-        <strong id="processName">微米</strong>
-        <span class="cy-mult" id="processMult">+0%</span>
+      <div class="cy-head-stats">
+        <div class="cy-stat">
+          <svg class="cy-ico cy-ico-accent"><use href="#cy-i-bolt" /></svg>
+          <div><span class="cy-label">每秒</span><strong id="rate">1</strong></div>
+          <span class="cy-boost" id="boost" hidden>×5</span>
+        </div>
+        <div class="cy-stat">
+          <svg class="cy-ico cy-ico-accent"><use href="#cy-i-refresh" /></svg>
+          <div><span class="cy-label">制程</span><strong id="processName">微米</strong><span class="cy-mult" id="processMult">+0%</span></div>
+        </div>
       </div>
       <div class="cy-head-actions">
-        <button class="cy-ghost-btn" id="exportBtn" type="button">导出</button>
-        <button class="cy-ghost-btn" id="importBtn" type="button">导入</button>
+        <button class="cy-ghost-btn" id="exportBtn" type="button"><svg class="cy-ico"><use href="#cy-i-download" /></svg>导出</button>
+        <button class="cy-ghost-btn" id="importBtn" type="button"><svg class="cy-ico"><use href="#cy-i-upload" /></svg>导入</button>
         <input type="file" id="fileInput" accept="application/json,.json" hidden />
       </div>
-    </div>
+    </header>
 
     <p class="cy-offline" id="offline" hidden></p>
 
-    <div class="cy-meta-tabs" id="metaTabs" role="tablist" aria-label="元进度面板">
-      <button class="cy-meta-tab is-active" type="button" role="tab" aria-selected="true" data-tab="challenge">挑战</button>
-      <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="automation">自动化</button>
-      <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="ascension">飞升 · 遗物</button>
-    </div>
+    <nav class="cy-section-nav" aria-label="面板导航">
+      <a href="#stageMain" class="is-active"><svg class="cy-ico"><use href="#cy-i-bolt" /></svg>主界面</a>
+      <a href="#challengeSection"><svg class="cy-ico"><use href="#cy-i-shield" /></svg>挑战</a>
+      <a href="#questSection"><svg class="cy-ico"><use href="#cy-i-scroll" /></svg>合约</a>
+      <a href="#achievementSection"><svg class="cy-ico"><use href="#cy-i-medal" /></svg>成就</a>
+      <a href="#dailySection"><svg class="cy-ico"><use href="#cy-i-gift" /></svg>补给</a>
+    </nav>
 
-    <section class="cy-panel cy-meta-panel is-active" id="panel-challenge" data-panel="challenge" role="tabpanel">
-      <div class="cy-panel-head">
-        <h2>挑战</h2>
-        <span id="challengeNote">制程 1 之后开放 · 带限制重开一轮，换来永久奖励</span>
-      </div>
-      <div class="cy-challenges" id="challenges"></div>
-    </section>
-
-    <section class="cy-panel cy-meta-panel" id="panel-automation" data-panel="automation" role="tabpanel" hidden>
-      <div class="cy-panel-head">
-        <h2>自动化</h2>
-        <span>用晶片买来的奖励 · 按制程解锁</span>
-      </div>
-      <div class="cy-automations" id="automations"></div>
-    </section>
-
-    <section class="cy-panel cy-meta-panel" id="panel-ascension" data-panel="ascension" role="tabpanel" hidden>
-      <div class="cy-panel-head">
-        <h2>飞升</h2>
-        <span id="ascendNote">制程归零，换永久纪元加成</span>
-      </div>
-      <div class="cy-ascend-row">
-        <div>
-          <b id="epochName">0 纪元 · 微米</b>
-          <p id="epochEffect">下次飞升需要制程 3</p>
-        </div>
-        <button class="cy-extra-btn" id="ascendBtn" type="button" disabled>飞升</button>
-      </div>
-      <div class="cy-relics" id="relics"></div>
-    </section>
-
-    <div class="cy-main">
+    <main class="cy-main" id="stageMain">
       <section class="cy-desk">
         <button class="cy-maestro" id="holdBtn" type="button" aria-label="按住超频，松开降温">
           <span class="cy-maestro-ring" aria-hidden="true"></span>
           <span class="cy-maestro-core">
+            <svg class="cy-ico cy-maestro-ico"><use href="#cy-i-chip" /></svg>
             <b id="holdLabel">按住</b>
             <em>超频 ×5</em>
           </span>
@@ -104,7 +104,7 @@ const howto = `
 
         <div class="cy-thermal">
           <div class="cy-thermal-head">
-            <span>芯片温度</span>
+            <span><svg class="cy-ico"><use href="#cy-i-thermo" /></svg>芯片温度</span>
             <b id="heatText">0 / 100</b>
           </div>
           <div class="cy-thermal-bar">
@@ -116,7 +116,7 @@ const howto = `
 
         <div class="cy-cooler">
           <div class="cy-cooler-l">
-            <b>散热器</b>
+            <b><svg class="cy-ico"><use href="#cy-i-wind" /></svg>散热器</b>
             <span id="coolerCount">0 台</span>
             <em id="coolerEffect">安全窗 100 · 降温 14/秒</em>
           </div>
@@ -138,35 +138,62 @@ const howto = `
         </div>
         <div class="cy-list" id="tiers"></div>
       </section>
-    </div>
+    </main>
+
+    <section class="cy-meta" id="metaSection">
+      <div class="cy-meta-head">
+        <h2><svg class="cy-ico cy-ico-accent"><use href="#cy-i-refresh" /></svg>元进度</h2>
+        <p>飞升、挑战与自动化，按类别切换</p>
+      </div>
+      <div class="cy-meta-tabs" id="metaTabs" role="tablist" aria-label="元进度面板">
+        <button class="cy-meta-tab is-active" type="button" role="tab" aria-selected="true" data-tab="challenge"><svg class="cy-ico"><use href="#cy-i-shield" /></svg>挑战</button>
+        <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="automation"><svg class="cy-ico"><use href="#cy-i-bolt" /></svg>自动化</button>
+        <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="ascension"><svg class="cy-ico"><use href="#cy-i-chip" /></svg>飞升 · 遗物</button>
+      </div>
+      <section class="cy-panel cy-meta-panel is-active" id="challengeSection" data-panel="challenge" role="tabpanel">
+        <div class="cy-panel-head"><h2>挑战</h2><span id="challengeNote">制程 1 之后开放 · 带限制重开一轮，换来永久奖励</span></div>
+        <div class="cy-challenges" id="challenges"></div>
+      </section>
+      <section class="cy-panel cy-meta-panel" id="panel-automation" data-panel="automation" role="tabpanel" hidden>
+        <div class="cy-panel-head"><h2>自动化</h2><span>用晶片买来的奖励 · 按制程解锁</span></div>
+        <div class="cy-automations" id="automations"></div>
+      </section>
+      <section class="cy-panel cy-meta-panel" id="panel-ascension" data-panel="ascension" role="tabpanel" hidden>
+        <div class="cy-panel-head"><h2>飞升</h2><span id="ascendNote">制程归零，换永久纪元加成</span></div>
+        <div class="cy-ascend-row">
+          <div><b id="epochName">0 纪元 · 微米</b><p id="epochEffect">下次飞升需要制程 3</p></div>
+          <button class="cy-extra-btn" id="ascendBtn" type="button" disabled>飞升</button>
+        </div>
+        <div class="cy-relics" id="relics"></div>
+      </section>
+    </section>
 
     <section class="cy-reset">
       <div class="cy-reset-l">
-        <b>制程重置</b>
+        <b><svg class="cy-ico cy-ico-accent"><use href="#cy-i-refresh" /></svg>制程重置</b>
         <p id="resetNote">攒够门槛可以重置换永久加成。</p>
       </div>
       <button class="cy-reset-btn" id="resetBtn" type="button" disabled>还差很多</button>
     </section>
 
-    <section class="cy-extra">
+    <section class="cy-extra" id="dailySection">
       <div class="cy-daily" id="dailyBox">
+        <span class="cy-daily-mark"><svg class="cy-ico"><use href="#cy-i-gift" /></svg></span>
         <div class="cy-daily-l">
           <b>每日补给</b>
           <span id="dailyNote">每天领一次，晶片永久 +2% 产量。</span>
         </div>
         <button class="cy-extra-btn" id="dailyBtn" type="button">领取</button>
       </div>
+    </section>
 
+    <section class="cy-extra" id="questSection">
       <div class="cy-panel cy-quest-panel">
-        <div class="cy-panel-head"><h2>合约</h2><span id="chipText">0 枚晶片 · +0%</span></div>
+        <div class="cy-panel-head"><h2><svg class="cy-ico"><use href="#cy-i-scroll" /></svg>合约</h2><span id="chipText">0 枚晶片 · +0%</span></div>
         <div class="cy-quests" id="quests"></div>
       </div>
-
-      <div class="cy-panel cy-ach-panel">
-        <div class="cy-panel-head">
-          <h2>成就</h2>
-          <span id="achCount">0 / 0 · 永久 +0%</span>
-        </div>
+      <div class="cy-panel cy-ach-panel" id="achievementSection">
+        <div class="cy-panel-head"><h2><svg class="cy-ico"><use href="#cy-i-medal" /></svg>成就</h2><span id="achCount">0 / 0 · 永久 +0%</span></div>
         <div class="cy-achievements" id="achievements"></div>
       </div>
     </section>
@@ -344,7 +371,7 @@ const howto = `
     const host = $('#tiers');
     host.innerHTML = TIERS.map((tier) => `
       <div class="cy-tier" data-tier="${tier.id}">
-        <span class="cy-tier-no">${String(tier.id).padStart(2, '0')}</span>
+        <span class="cy-tier-no"><svg class="cy-ico"><use href="#cy-i-tier-${tier.id}" /></svg></span>
         <div class="cy-tier-body">
           <b class="cy-tier-name">${tier.name}<em>${tier.en}</em></b>
           <p class="cy-tier-blurb">${tier.blurb}</p>
@@ -465,7 +492,7 @@ const howto = `
         ? `退出挑战 ${Math.floor(prog.pct)}%`
         : done ? '已完成' : '开始挑战';
       return `<div class="cy-chal ${done ? 'is-done' : ''} ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}" data-chal="${ch.id}">
-        <div class="cy-chal-top"><b>${escapeHtml(ch.name)}</b><span>${isActive ? `进行中 ${Math.floor(prog.pct)}%` : escapeHtml(label)}</span></div>
+        <div class="cy-chal-top"><b><svg class="cy-ico"><use href="#cy-i-shield" /></svg>${escapeHtml(ch.name)}</b><span>${isActive ? `进行中 ${Math.floor(prog.pct)}%` : escapeHtml(label)}</span></div>
         <p>${escapeHtml(ch.desc)}</p>
         <em>${escapeHtml(ch.rule)} · 目标 ${format(challengeGoal(ch.id, state.process))} 算力 · 奖励 ${escapeHtml(ch.rewardText)}</em>
         ${isActive ? `<div class="cy-quest-bar"><i style="width:${prog.pct.toFixed(1)}%"></i></div>` : ''}
@@ -483,7 +510,7 @@ const howto = `
       const affordable = (state.chips || 0) >= a.cost;
       const label = owned ? '已解锁' : unlocked ? `购买 · ${a.cost} 晶片` : `制程 ${a.unlockProcess} 解锁`;
       return `<div class="cy-auto ${owned ? 'is-on' : ''}" data-auto="${a.id}">
-        <div><b>${escapeHtml(a.name)}</b><p>${escapeHtml(a.desc)}</p></div>
+        <div><b><svg class="cy-ico"><use href="#cy-i-gear" /></svg>${escapeHtml(a.name)}</b><p>${escapeHtml(a.desc)}</p></div>
         <button class="cy-extra-btn" type="button" data-auto-btn="${a.id}" ${owned || !unlocked || !affordable ? 'disabled' : ''}>${label}</button>
       </div>`;
     }).join('');
@@ -510,7 +537,7 @@ const howto = `
       const full = equippedList.length >= EQUIP_SLOTS;
       const label = !has ? `纪元 ${r.epoch} 解锁` : on ? '卸下' : full ? '装备位已满' : '装备';
       return `<div class="cy-relic ${has ? 'is-owned' : 'is-locked'} ${on ? 'is-equipped' : ''}" data-relic="${r.id}">
-        <b>${has ? escapeHtml(r.name) : '???'}</b>
+        <b><svg class="cy-ico cy-relic-ico"><use href="#cy-i-chip" /></svg>${has ? escapeHtml(r.name) : '???'}</b>
         <span>${escapeHtml(r.desc)}</span>
         <em>${has ? (on ? '生效中' : '未装备') : `纪元 ${r.epoch}`}</em>
         <button class="cy-extra-btn" type="button" data-relic-btn="${r.id}" ${!has || (!on && !canEquip(state.relics, state.equipped, r.id)) ? 'disabled' : ''}>${label}</button>
@@ -1118,6 +1145,72 @@ const howto = `
     --cy-line: color-mix(in srgb, var(--ink) 14%, transparent);
   }
 
+  /* ============ 图标与导航 ============ */
+  .cy-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .cy-ico {
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -.16em;
+    flex: 0 0 auto;
+    color: var(--ink-3);
+  }
+  .cy-ico-accent { color: var(--accent); }
+  .cy-brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .cy-brand-mark {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    flex: 0 0 auto;
+    border-radius: 12px;
+    background: var(--grad);
+    color: #fff;
+    box-shadow: var(--shadow);
+  }
+  .cy-brand-mark .cy-ico { width: 26px; height: 26px; color: #fff; }
+  .cy-head-stats { display: flex; align-items: flex-end; gap: 20px; }
+  .cy-stat { display: flex; align-items: flex-end; gap: 8px; }
+  .cy-stat > .cy-ico { font-size: 18px; margin-bottom: 5px; }
+  .cy-stat > div { display: flex; flex-direction: column; gap: 2px; }
+  .cy-section-nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 4px 0 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cy-section-nav a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    padding: 7px 12px;
+    font-size: 14px;
+    color: var(--ink-3);
+    text-decoration: none;
+    border: 1px solid transparent;
+    border-radius: var(--radius-pill);
+  }
+  .cy-section-nav a:hover { color: var(--ink); background: var(--cy-soft); }
+  .cy-section-nav a.is-active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+  .cy-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow);
+  }
+  .cy-meta-head h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+  .cy-meta-head p { margin-top: 2px; font-size: 14px; color: var(--ink-3); }
+  .cy-meta-panel[hidden] { display: none; }
+
   /* ============ 顶部读数 ============ */
   .cy-head {
     display: flex;
@@ -1137,7 +1230,7 @@ const howto = `
     flex: 1 1 auto;
   }
   .cy-label {
-    font-size: 11.5px;
+    font-size: 14px;
     letter-spacing: .14em;
     color: var(--ink-3);
   }
@@ -1155,14 +1248,14 @@ const howto = `
     align-self: flex-start;
     margin-top: 2px;
     padding: 1px 6px;
-    font-size: 11px;
+    font-size: 14px;
     font-style: normal;
     border-radius: var(--radius-pill);
     background: var(--grad);
     color: #fff;
   }
   .cy-mult {
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .cy-head-actions {
@@ -1171,8 +1264,11 @@ const howto = `
     margin-left: auto;
   }
   .cy-ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 7px 13px;
-    font-size: 12.5px;
+    font-size: 14px;
     font-family: inherit;
     color: var(--ink-2);
     background: transparent;
@@ -1187,8 +1283,11 @@ const howto = `
   }
 
   .cy-offline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     padding: 9px 14px;
-    font-size: 13px;
+    font-size: 14px;
     border-radius: var(--radius-sm);
     background: var(--accent-soft);
     color: var(--ink-2);
@@ -1260,13 +1359,14 @@ const howto = `
     gap: 3px;
     pointer-events: none;
   }
+  .cy-maestro-ico { width: 30px; height: 30px; color: var(--accent); margin-bottom: 2px; }
   .cy-maestro-core b {
     font-size: 21px;
     font-weight: 600;
     letter-spacing: .1em;
   }
   .cy-maestro-core em {
-    font-size: 11.5px;
+    font-size: 14px;
     font-style: normal;
     letter-spacing: .12em;
     color: var(--ink-3);
@@ -1305,10 +1405,11 @@ const howto = `
     flex-direction: column;
     gap: 7px;
   }
+  .cy-thermal-head span { display: inline-flex; align-items: center; gap: 5px; }
   .cy-thermal-head {
     display: flex;
     justify-content: space-between;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .cy-thermal-head b {
@@ -1352,7 +1453,7 @@ const howto = `
   }
   .cy-thermal-note {
     min-height: 2.8em;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.45;
     color: var(--ink-3);
   }
@@ -1372,17 +1473,18 @@ const howto = `
     gap: 1px;
     min-width: 0;
   }
+  .cy-cooler-l b { display: inline-flex; align-items: center; gap: 6px; }
   .cy-cooler-l b {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 600;
   }
   .cy-cooler-l span {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
   .cy-cooler-l em {
-    font-size: 11.5px;
+    font-size: 14px;
     font-style: normal;
     color: var(--ink-3);
   }
@@ -1411,12 +1513,12 @@ const howto = `
     transform: translateY(1px);
   }
   .cy-buy-n {
-    font-size: 10.5px;
+    font-size: 14px;
     letter-spacing: .08em;
     opacity: .85;
   }
   .cy-buy-cost {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -1445,7 +1547,7 @@ const howto = `
     gap: 12px;
   }
   .cy-list-head h2 {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: .16em;
     color: var(--ink-3);
@@ -1460,7 +1562,7 @@ const howto = `
   .cy-bulk button {
     padding: 3px 11px;
     font-family: inherit;
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-3);
     background: transparent;
     border: 0;
@@ -1494,7 +1596,13 @@ const howto = `
     border-color: color-mix(in srgb, var(--accent) 30%, transparent);
   }
   .cy-tier-no {
-    font-size: 11px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--cy-soft);
+    font-size: 15px;
     font-variant-numeric: tabular-nums;
     color: var(--ink-4);
   }
@@ -1509,13 +1617,13 @@ const howto = `
     font-weight: 600;
   }
   .cy-tier-name em {
-    font-size: 9.5px;
+    font-size: 14px;
     font-style: normal;
     letter-spacing: .16em;
     color: var(--ink-4);
   }
   .cy-tier-blurb {
-    font-size: 11.5px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--ink-3);
     overflow: hidden;
@@ -1536,12 +1644,12 @@ const howto = `
     font-variant-numeric: tabular-nums;
   }
   .cy-tier-rate {
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-2);
     font-variant-numeric: tabular-nums;
   }
   .cy-tier-next {
-    font-size: 10.5px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -1554,13 +1662,14 @@ const howto = `
     padding-top: 14px;
     border-top: 1px solid var(--line);
   }
+  .cy-reset-l b { display: inline-flex; align-items: center; gap: 6px; }
   .cy-reset-l b {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 600;
   }
   .cy-reset-l p {
     margin-top: 2px;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.55;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
@@ -1569,7 +1678,7 @@ const howto = `
     flex: 0 0 auto;
     padding: 9px 18px;
     font-family: inherit;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-3);
     background: transparent;
     border: 1px solid var(--line-2);
@@ -1590,7 +1699,10 @@ const howto = `
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 14px;
     align-items: start;
+    margin-top: 14px;
+    scroll-margin-top: 80px;
   }
+  .cy-main, .cy-meta, .cy-reset { scroll-margin-top: 80px; }
   .cy-daily {
     display: flex;
     align-items: center;
@@ -1601,19 +1713,29 @@ const howto = `
     border-radius: var(--radius-sm);
     background: var(--grad-soft, var(--accent-soft));
   }
+  .cy-daily-mark {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex: 0 0 auto;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  .cy-daily-mark .cy-ico { width: 22px; height: 22px; color: var(--accent); }
   .cy-daily-l {
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
   }
-  .cy-daily-l b { font-size: 13.5px; font-weight: 600; }
-  .cy-daily-l span { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); }
+  .cy-daily-l b { font-size: 14px; font-weight: 600; }
+  .cy-daily-l span { font-size: 14px; line-height: 1.5; color: var(--ink-3); }
   .cy-extra-btn {
     flex: 0 0 auto;
     padding: 7px 14px;
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 14px;
     color: #fff;
     background: var(--grad);
     border: 0;
@@ -1642,14 +1764,15 @@ const howto = `
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
   }
+  .cy-panel-head h2 { display: inline-flex; align-items: center; gap: 7px; }
   .cy-panel-head h2 {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: .16em;
     color: var(--ink-3);
   }
   .cy-panel-head span {
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
@@ -1663,7 +1786,7 @@ const howto = `
     flex: 0 0 auto;
     padding: 7px 14px;
     font-family: inherit;
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
     background: color-mix(in srgb, var(--paper) 55%, transparent);
     border: 1px solid var(--line);
@@ -1699,12 +1822,12 @@ const howto = `
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
   }
   .cy-chal-top b, .cy-auto b { font-weight: 600; }
-  .cy-chal-top span { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .cy-chal p, .cy-auto p { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
-  .cy-chal em { font-size: 10.5px; font-style: normal; color: var(--ink-4); line-height: 1.5; }
+  .cy-chal-top span { font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cy-chal p, .cy-auto p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+  .cy-chal em { font-size: 14px; font-style: normal; color: var(--ink-4); line-height: 1.5; }
   .cy-chal .cy-extra-btn, .cy-auto .cy-extra-btn { align-self: flex-start; }
   .cy-auto { flex-direction: row; align-items: center; justify-content: space-between; }
   .cy-auto.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
@@ -1717,7 +1840,7 @@ const howto = `
     padding: 10px 0 6px;
   }
   .cy-ascend-row b { font-size: 15px; font-weight: 600; }
-  .cy-ascend-row p { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+  .cy-ascend-row p { margin: 4px 0 0; font-size: 14px; color: var(--ink-3); line-height: 1.5; }
   .cy-relics {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1735,9 +1858,9 @@ const howto = `
   }
   .cy-relic.is-equipped { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
   .cy-relic.is-locked { opacity: .55; }
-  .cy-relic b { font-size: 12px; font-weight: 600; }
-  .cy-relic span { font-size: 11px; color: var(--ink-3); line-height: 1.45; }
-  .cy-relic em { font-size: 10.5px; font-style: normal; color: var(--ink-4); }
+  .cy-relic b { font-size: 14px; font-weight: 600; }
+  .cy-relic span { font-size: 14px; color: var(--ink-3); line-height: 1.45; }
+  .cy-relic em { font-size: 14px; font-style: normal; color: var(--ink-4); }
   .cy-relic .cy-extra-btn { align-self: flex-start; }
   .cy-quests, .cy-achievements {
     display: flex;
@@ -1757,11 +1880,11 @@ const howto = `
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
   }
-  .cy-quest-top span { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-  .cy-quest p { margin: 3px 0 6px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
-  .cy-quest em { font-size: 10.5px; font-style: normal; color: var(--ink-4); }
+  .cy-quest-top span { font-size: 14px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cy-quest p { margin: 3px 0 6px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+  .cy-quest em { font-size: 14px; font-style: normal; color: var(--ink-4); }
   .cy-quest-bar {
     height: 5px;
     margin-bottom: 5px;
@@ -1786,8 +1909,8 @@ const howto = `
     opacity: .55;
   }
   .cy-ach.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-  .cy-ach b { font-size: 12.5px; font-weight: 600; }
-  .cy-ach span { font-size: 11px; color: var(--ink-3); }
+  .cy-ach b { font-size: 14px; font-weight: 600; }
+  .cy-ach span { font-size: 14px; color: var(--ink-3); }
   .cy-toast {
     position: fixed;
     left: 50%;
@@ -1796,7 +1919,7 @@ const howto = `
     z-index: 50;
     max-width: min(90vw, 560px);
     padding: 10px 18px;
-    font-size: 13px;
+    font-size: 14px;
     color: #fff;
     background: var(--ink);
     border-radius: var(--radius-pill);

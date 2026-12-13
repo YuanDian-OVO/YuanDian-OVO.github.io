@@ -6,7 +6,7 @@ import { getTool } from '../../tools/registry.js';
 const tool = getTool('json');
 ---
 
-<ToolPage tool={tool} howto="<p>输入框里粘贴 JSON，右边直接出结果。三个按钮分别对应格式化、压缩和校验。</p><ul><li>解析用的是浏览器原生的 <code>JSON.parse</code>，和你在 Node 里跑的结果完全一致。</li><li>出错时会定位到具体位置：报错信息里的 <code>position</code> 会换算成行号和列号，省得自己数。</li><li>支持 JSON5 的部分写法不做处理——这个工具只认标准 JSON。</li></ul>">
+<ToolPage tool={tool} howto="<p>输入框里粘贴 JSON，右边直接出结果。</p><ul><li>解析用浏览器原生的 <code>JSON.parse</code>，与 Node 结果一致。</li><li>出错时会定位到具体位置：报错信息里的 <code>position</code> 会换算成行号和列号，省得自己数。</li><li>支持 JSON5 的部分写法不做处理——这个工具只认标准 JSON。</li></ul>">
   <div class="tt-cols">
     <section class="tt-panel">
       <div class="tt-head">

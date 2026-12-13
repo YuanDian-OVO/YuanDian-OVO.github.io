@@ -8,14 +8,14 @@ const lede = '同一张棋盘，谁先解出来谁赢。三局两胜。';
 
 const howto = `
   <p>这是一个<b>对战</b>模式：两个人拿到同一张随机棋盘，各自输入函数，谁先让曲线穿过全部绿格、又不碰红格，谁赢下这一局。</p>
-  <p>一个房间两个人，三局两胜。先在单人页上摸熟规则再来，不然会被打得很惨。</p>
+  <p>一个房间两个人，三局两胜。先在单人页上摸熟规则再来。</p>
   <ul>
     <li>点「开一个房间」拿到一个 4 位房间码，把它发给对手；</li>
     <li>对手打开这个页面，输入房间码进房，两人到齐自动开局；</li>
     <li>任意一方解出即本局结束，双方都想接着打就点「下一局」；</li>
     <li>先赢两局的一方拿下整场。</li>
   </ul>
-  <p>判定在服务端跑，本地改控制台是没用的。房间没人时会自动清空，不用担心留下垃圾。</p>
+  <p>判定在服务端跑，本地改控制台是没用的。房间没人时会自动清空。</p>
 `;
 ---
 
@@ -227,7 +227,7 @@ const howto = `
 
   .ar-label {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--ink-3);
@@ -235,12 +235,12 @@ const howto = `
 
   .ar-input {
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .ar-hint {
     margin: 0;
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.7;
     color: var(--ink-3);
   }
@@ -260,7 +260,7 @@ const howto = `
   }
 
   .ar-or {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -275,7 +275,7 @@ const howto = `
 
   .ar-badge {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--ink-4);
@@ -335,7 +335,7 @@ const howto = `
 
   .ar-side-no {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     color: var(--ink-4);
     flex: none;
   }
@@ -360,7 +360,7 @@ const howto = `
 
   .ar-side-tag {
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 14px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--ink-4);
@@ -402,7 +402,7 @@ const howto = `
     background: none;
     cursor: pointer;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -447,7 +447,7 @@ const howto = `
     background: var(--grad);
     color: #fff;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.08em;
     flex: none;
@@ -459,7 +459,7 @@ const howto = `
     gap: 16px;
     flex-wrap: wrap;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -500,7 +500,7 @@ const howto = `
 
   .ar-meta {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     color: var(--ink-4);
     margin-top: 2px;
   }
@@ -518,7 +518,7 @@ const howto = `
     margin: 0;
     padding: 0 20px;
     min-height: 20px;
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.65;
     color: var(--ink-3);
   }
@@ -536,7 +536,7 @@ const howto = `
 
   .ar-live {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -558,7 +558,7 @@ const howto = `
 
   .ar-prefix {
     font-family: var(--font-mono);
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-4);
     flex: none;
     padding-right: 8px;
@@ -593,7 +593,7 @@ const howto = `
     border-radius: var(--radius-sm);
     background: var(--glass-2);
     font-family: var(--font-mono);
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-2);
     cursor: pointer;
     transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
@@ -626,7 +626,7 @@ const howto = `
     padding: 10px 12px;
     border-radius: var(--radius-sm);
     background: color-mix(in srgb, var(--paper) 55%, transparent);
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--ink-2);
     min-height: 42px;
@@ -680,13 +680,13 @@ const howto = `
   }
 
   .ar-wait {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
 
   .ar-round {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -694,7 +694,7 @@ const howto = `
     margin: 0;
     padding: 0 18px 16px;
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -711,7 +711,7 @@ const howto = `
     border-radius: var(--radius-pill);
     background: var(--ink);
     color: var(--paper);
-    font-size: 13px;
+    font-size: 14px;
     opacity: 0;
     pointer-events: none;
     box-shadow: var(--shadow-lg);
@@ -753,7 +753,7 @@ const howto = `
 
     .ar-key {
       padding: 10px 0;
-      font-size: 13px;
+      font-size: 14px;
     }
 
     .ar-canvas {
@@ -773,7 +773,7 @@ const howto = `
   @media (max-width: 460px) {
     .ar-key {
       padding: 9px 0;
-      font-size: 12px;
+      font-size: 14px;
     }
   }
   /* 房间、状态与操作文字；棋盘及七列键盘布局不变。 */

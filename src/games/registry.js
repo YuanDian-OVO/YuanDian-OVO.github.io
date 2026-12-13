@@ -102,6 +102,18 @@ export const GAMES = [
     ready: true,
   },
   {
+    slug: 'gomoku',
+    title: '五子棋',
+    en: 'GOMOKU',
+    desc: '15×15 棋盘，横竖斜先连成五子。AI 三档难度，也能联机对战。',
+    icon: 'grid',
+    tags: ['对战', '策略', '联机'],
+    mode: '人机 / 联机',
+    pace: '一局五分钟',
+    rules: '/games/gomoku/rules/',
+    ready: true,
+  },
+  {
     slug: 'kenken',
     title: '算式数独',
     en: 'MATH SUDOKU',

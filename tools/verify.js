@@ -746,7 +746,8 @@ async function main() {
   check('游戏厅第五个链接是 24 点', results.games.links[4] === '/games/twentyfour/', String(results.games.links[4]));
   check('游戏厅第六个链接是重力四子棋', results.games.links[5] === '/games/connect-four/', String(results.games.links[5]));
   check('游戏厅第七个链接是步步为营', results.games.links[6] === '/games/quoridor/', String(results.games.links[6]));
-  check('游戏厅第八个链接是算式数独', results.games.links[7] === '/games/kenken/', String(results.games.links[7]));
+  check('游戏厅第八个链接是五子棋', results.games.links[7] === '/games/gomoku/', String(results.games.links[7]));
+  check('游戏厅第九个链接是算式数独', results.games.links[8] === '/games/kenken/', String(results.games.links[8]));
   check('游戏厅前七个游戏都有规则页入口', results.games.rules.length >= 7 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/' && results.games.rules[5] === '/games/connect-four/rules/' && results.games.rules[6] === '/games/quoridor/rules/', JSON.stringify(results.games.rules));
   check('算式数独有规则页入口', results.games.rules.includes('/games/kenken/rules/'), JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));

@@ -1,0 +1,83 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标',
+    html: `
+      <p>棋盘是 <strong>15 × 15</strong> 的交叉点网格。两人轮流落子，<strong>先在横、竖、斜任意方向连成五个同色棋子</strong>的人获胜。</p>
+      <p class="rule-tip">黑棋先走。连成五子就算赢，超过五个（六连、七连）同样算赢。</p>
+    `,
+  },
+  {
+    id: 'play',
+    title: '怎么下',
+    html: `
+      <ol>
+        <li>点棋盘上的<strong>交叉点</strong>落子。棋子落在交叉点上，不在格子里。</li>
+        <li>棋子落下后<strong>不能移动、不能拿掉</strong>，只能往空点继续下。</li>
+        <li>双方轮流，黑先白后。人机模式里你执黑（或改执白），联机模式里先建房的人执黑。</li>
+        <li>棋盘 225 个点全部下满还没人连成五个，就是<strong>平局</strong>。</li>
+      </ol>
+    `,
+  },
+  {
+    id: 'win',
+    title: '五连怎么算',
+    html: `
+      <p>只看四个方向，中间不能有空格、也不能夹着对方的棋子：</p>
+      <ul>
+        <li><strong>横</strong>：同一行，左右连续五个。</li>
+        <li><strong>竖</strong>：同一列，上下连续五个。</li>
+        <li><strong>斜 ↘</strong>：左上到右下连续五个。</li>
+        <li><strong>斜 ↗</strong>：左下到右上连续五个。</li>
+      </ul>
+      <p>连成的那条线会高亮出来。最后一个落下的子上会有一个小圈标记，方便你复盘。</p>
+    `,
+  },
+  {
+    id: 'ai',
+    title: '三档 AI 难度',
+    html: `
+      <p>难度只影响电脑，切换后<strong>从电脑下一手开始生效</strong>，不用重开。还可以选「电脑先」，让它执黑先走。</p>
+      <table>
+        <thead><tr><th>难度</th><th>它会做什么</th><th>适合</th></tr></thead>
+        <tbody>
+          <tr><td>简单</td><td>只看眼前一步，偶尔随手乱下，收不住你的活四</td><td>第一次玩、想轻松赢</td></tr>
+          <tr><td>普通</td><td>能堵你的活三活四，会抢中心，往前看两步</td><td>默认</td></tr>
+          <tr><td>困难</td><td>会做双活三、主动防你的双三，往前算四层</td><td>想认真下一局</td></tr>
+        </tbody>
+      </table>
+      <p class="rule-tip">悔棋会一次撤掉你和电脑各一手，回到黑方走。人机战绩记在本机，关掉页面也还在。</p>
+    `,
+  },
+  {
+    id: 'online',
+    title: '联机对战',
+    html: `
+      <p>切到「联机对战」，填好服务地址，点「开一个房间」拿到房间码，把它发给朋友；朋友填地址后输入房间码进房。两人到齐自动开局，<strong>三局两胜</strong>。</p>
+      <h3>部署自己的房间服务</h3>
+      <p>房间服务是一个 Cloudflare Worker，源码在仓库 <code>realtime/</code> 下，和穿格、步步为营共用同一个 Worker：</p>
+      <ol>
+        <li>在 <code>realtime/</code> 目录里运行 <code>npm install</code>，然后 <code>npx wrangler login</code>。</li>
+        <li>检查 <code>wrangler.toml</code> 里的 <code>ALLOWED_ORIGIN</code> 是否包含你站点的域名，以及 routes 里的自定义域名是否解析到 Cloudflare。</li>
+        <li>运行 <code>wrangler deploy</code> 部署，记下它给你的地址（例如 <code>https://arena.xxxx.workers.dev</code>）。</li>
+        <li>把地址填进页面的「房间服务地址」框，点「开一个房间」即可。</li>
+      </ol>
+      <p class="rule-tip">五子棋走 <code>/g/</code> 前缀，和穿格、步步为营、暗箱交易互不干扰。服务端会校验每一步落子是否合法、是否轮到你，改控制台也作弊不了。</p>
+    `,
+  },
+];
+
+---
+
+<RulePage
+  title="五子棋 · 游戏规则"
+  {sections}
+  aside={`
+    <p>这局棋不需要登录，也不联网（联机模式除外）。</p>
+    <p>AI 的搜索有硬时间上限，慢机器上也不会卡死。</p>
+    <p>想改难度直接在棋盘上方切；想换先手，切完会开新局。</p>
+  `}
+/>

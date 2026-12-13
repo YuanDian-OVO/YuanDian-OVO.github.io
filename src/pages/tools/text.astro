@@ -6,7 +6,7 @@ import { getTool } from '../../tools/registry.js';
 const tool = getTool('text');
 ---
 
-<ToolPage tool={tool} howto="<p>中英文分开统计：中文按字算，英文按单词算，这样字数更接近你实际读的量。</p><ul><li>「净字数」去掉了所有空白和标点。</li><li>阅读时间按中文 400 字/分钟、英文 220 词/分钟估算。</li><li>下面的表格是逐行统计，方便找出哪一段特别长。</li></ul>">
+<ToolPage tool={tool} howto="<p>中英文分开统计：中文按字算，英文按单词算。</p><ul><li>「净字数」去掉了所有空白和标点。</li><li>阅读时间按中文 400 字/分钟、英文 220 词/分钟估算。</li><li>下面的表格是逐行统计，方便找出哪一段特别长。</li></ul>">
   <div class="tt-cols">
     <section class="tt-panel">
       <div class="tt-head">
@@ -39,7 +39,6 @@ const tool = getTool('text');
       <Icon name="copy" size={13} /> 复制统计结果
     </button>
     <div class="tt-spacer"></div>
-    <span class="tt-note">中文字按字计，英文按词计</span>
   </div>
 
   <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span>等待输入</p>
@@ -126,7 +125,7 @@ const tool = getTool('text');
     stats.innerHTML = rows
       .map(
         ([k, v]) =>
-          `<tr><td style="width:52%;font-family:var(--font-body);color:var(--ink-3);font-size:12.5px;">${k}</td><td style="font-size:14px;">${v}</td></tr>`
+          `<tr><td style="width:52%;font-family:var(--font-body);color:var(--ink-3);font-size:14px;">${k}</td><td style="font-size:14px;">${v}</td></tr>`
       )
       .join('');
     mode.textContent = `约 ${c.net} 字`;

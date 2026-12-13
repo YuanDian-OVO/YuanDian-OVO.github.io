@@ -6,7 +6,7 @@ import { getTool } from '../../tools/registry.js';
 const tool = getTool('base64');
 ---
 
-<ToolPage tool={tool} howto="<p>中文和 emoji 都能正确编解码，因为走的是 UTF-8 而不是 <code>btoa</code> 的 Latin-1。</p><ul><li>编码：文本 → Base64 字符串</li><li>解码：Base64 → 文本；自动忽略换行和空格</li><li>支持粘贴 <code>data:image/png;base64,...</code> 这种带前缀的串，会自动剥掉</li></ul>">
+<ToolPage tool={tool} howto="<p>用 UTF-8 编解码，中文和 emoji 都不会乱，不走 <code>btoa</code> 的 Latin-1。</p><ul><li>编码：文本 → Base64 字符串</li><li>解码：Base64 → 文本；自动忽略换行和空格</li><li>支持粘贴 <code>data:image/png;base64,...</code> 这种带前缀的串，会自动剥掉</li></ul>">
   <div class="tt-cols">
     <section class="tt-panel">
       <div class="tt-head">

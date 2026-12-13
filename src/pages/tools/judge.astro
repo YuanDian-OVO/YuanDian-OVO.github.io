@@ -3,10 +3,10 @@ import ToolPage from '../../layouts/ToolPage.astro';
 import { getTool } from '../../tools/registry.js';
 const tool = getTool('judge');
 ---
-<ToolPage tool={tool} howto="<p>首次使用需安装 Python 3 和 G++，下载并启动本地运行器。运行器会自动打开带连接信息的本页；保持终端窗口开启即可。Windows 可在下载目录执行 <code>py -3 yuandian-runner.py</code>，macOS / Linux 使用 <code>python3 yuandian-runner.py</code>。编译器不在 PATH 时加 <code>--compiler 编译器路径</code>。</p><p>输入和答案各支持 512 MB，程序标准输出每组最多 256 MB。批量模式可多选文件或整个文件夹，将同名 .in 与 .out / .ans 自动配对；最多 100 组、合计 2 GB。编译一次后逐组执行，每组分别计时，错误后继续，停止后保留已完成结果。文件传到本机运行器，不会发送到本站服务器。默认按空白分隔的字段比较，忽略空格、换行数量；精确模式逐字节比较，包含换行差异。暂不支持浮点误差、自定义判题器或文件读写题。</p><p>耗时是本机程序运行的墙钟时间，不含编译，不等同于评测机成绩；不测峰值内存。本地运行器不是安全沙箱，程序以当前用户权限运行，只测试你信任的代码。停止测试会尝试终止进程树。</p>">
+<ToolPage tool={tool} howto="<p>首次使用需安装 Python 3 和 G++，下载并启动本地运行器。运行器会自动打开带连接信息的本页；保持终端窗口开启即可。Windows 可在下载目录执行 <code>py -3 yuandian-runner.py</code>，macOS / Linux 使用 <code>python3 yuandian-runner.py</code>。编译器不在 PATH 时加 <code>--compiler 编译器路径</code>。</p><p>输入和答案各支持 512 MB，程序标准输出每组最多 256 MB。批量模式可多选文件或整个文件夹，将同名 .in 与 .out / .ans 自动配对；最多 100 组、合计 2 GB。编译一次后逐组执行，每组分别计时，错误后继续，停止后保留已完成结果。文件传到本机运行器，不会发送到本站服务器。默认按空白分隔的字段比较，忽略空格、换行数量；精确模式逐字节比较，包含换行差异。暂不支持浮点误差、自定义判题器或文件读写题。</p><p>耗时是本机程序运行的墙钟时间，不含编译，不等同于评测机成绩；不测峰值内存。停止测试会尝试终止进程树。</p>">
   <section class="tt-panel setup">
     <div class="tt-head"><h2 class="tt-label">1. 连接本地运行器</h2><span id="connection" role="status">尚未连接</span></div>
-    <p>首次下载并启动，之后直接使用。需要 Python 3 和 G++；仅支持电脑端运行程序。</p>
+    <p>首次下载并启动，之后直接使用。仅支持电脑端运行程序。</p>
     <div class="actions"><a class="tt-btn" href="/downloads/yuandian-runner.py" download="yuandian-runner.py">下载本地运行器</a><code>py -3 yuandian-runner.py</code></div>
     <details><summary>手动连接 / 连接失败</summary><p>运行器启动后会自动打开网页。若没有打开，把终端显示的端口和连接令牌填到下方。浏览器询问本地网络访问时需允许；关闭运行器终端即停止服务。</p>
       <div class="connection-fields"><label>端口<input id="port" class="tt-input" type="number" min="1024" max="65535" value="27123" /></label><label class="token">连接令牌<input id="token" class="tt-input" type="password" autocomplete="off" spellcheck="false" placeholder="终端显示的 token" /></label><button id="connect" class="tt-btn" type="button">连接</button></div>
@@ -58,10 +58,10 @@ const tool = getTool('judge');
   #result [data-verdict="PENDING"],#result [data-verdict="SKIPPED"],#result [data-verdict="CANCELLED"]{--verdict-bg:#66717d;--verdict-ink:#fff}
   #testpoint-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:10px;margin:16px 0}
   #testpoint-grid .testpoint{display:grid;gap:5px;min-height:96px;padding:12px 8px;border:2px solid transparent;border-radius:8px;background:var(--verdict-bg);color:var(--verdict-ink);font:600 16px/1.35 var(--font-mono);cursor:pointer;text-align:center;min-width:0}
-  #testpoint-grid .testpoint span:last-child{font-size:13px;font-weight:400}
+  #testpoint-grid .testpoint span:last-child{font-size:14px;font-weight:400}
   #testpoint-grid .testpoint:hover{filter:brightness(1.08)}
   #testpoint-grid .testpoint:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-  #batch-results .verdict-legend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px;font-size:13px}
+  #batch-results .verdict-legend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px;font-size:14px}
   #batch-results .verdict-legend span,#case-list .case-head>span{background:var(--verdict-bg);color:var(--verdict-ink);border-radius:4px;padding:4px 8px}
   #case-list .case-row{padding:16px 0;border-top:1px solid var(--line);min-width:0;scroll-margin:100px}
   #case-list .case-row:focus{outline:2px solid var(--verdict-bg);outline-offset:4px}

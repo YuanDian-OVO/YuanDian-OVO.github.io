@@ -170,7 +170,7 @@ const howto = `
     background: var(--grad);
     color: #fff;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.04em;
     box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--accent) 90%, transparent);
@@ -190,7 +190,7 @@ const howto = `
   }
   .gw-goal {
     margin: 1px 0 0;
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.45;
     color: var(--ink-3);
     white-space: nowrap;
@@ -219,7 +219,7 @@ const howto = `
     padding: 0 4px;
     text-align: center;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .gw-icon {
@@ -254,7 +254,7 @@ const howto = `
     border-radius: var(--radius-pill);
     background: var(--glass-2);
     color: var(--ink-2);
-    font-size: 12.5px;
+    font-size: 14px;
     font-family: inherit;
     cursor: pointer;
     white-space: nowrap;
@@ -315,13 +315,13 @@ const howto = `
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
   }
   .gw-sw-name {
-    font-size: calc(var(--gw-font, 12.5px) * 0.95);
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.95));
     font-weight: 700;
     color: var(--ink-2);
   }
   .gw-sw-bit {
-    font-size: calc(var(--gw-font, 12.5px) * 0.76);
-    color: var(--ink-4);
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.76));
+    color: var(--ink-3);
   }
   .gw-sw[aria-pressed='true'] {
     border-color: var(--accent);
@@ -502,7 +502,7 @@ const howto = `
   .gw-slot.is-empty::after {
     content: '+';
     font-family: var(--font-mono);
-    font-size: calc(var(--gw-font, 12.5px) * 1.2);
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 1.2));
     line-height: 1;
     color: var(--ink-3);
   }
@@ -535,7 +535,7 @@ const howto = `
     box-shadow: none;
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: var(--gw-font, 12.5px);
+    font-size: max(14px, var(--gw-font, 12.5px));
     font-weight: 700;
     letter-spacing: 0.05em;
     line-height: 1.1;
@@ -560,7 +560,7 @@ const howto = `
     display: block;
     margin-top: 1px;
     font-family: var(--font-body);
-    font-size: calc(var(--gw-font, 12.5px) * 0.66);
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.66));
     font-weight: 400;
     letter-spacing: 0;
     color: var(--ink-4);
@@ -661,8 +661,8 @@ const howto = `
   }
   .gw-lamp-val {
     font-family: var(--font-mono);
-    font-size: calc(var(--gw-font, 12.5px) * 0.8);
-    color: var(--ink-4);
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.8));
+    color: var(--ink-3);
   }
   .gw-lamp.on .gw-lamp-val {
     color: var(--ok);
@@ -683,13 +683,13 @@ const howto = `
     justify-content: space-between;
     gap: 6px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--ink-4);
   }
   .gw-tt-head b {
-    font-size: 11px;
+    font-size: 14px;
     letter-spacing: 0;
     color: var(--ink-2);
   }
@@ -734,7 +734,7 @@ const howto = `
     max-height: 46px;
     overflow: hidden;
     font-family: var(--font-mono);
-    font-size: 9.5px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--err);
   }
@@ -762,7 +762,7 @@ const howto = `
   }
   .gw-drawer-label {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     color: var(--ink-4);
     white-space: nowrap;
     overflow: hidden;
@@ -787,7 +787,7 @@ const howto = `
     background: color-mix(in srgb, var(--paper) 55%, transparent);
     color: var(--ink-2);
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.04em;
     line-height: 1.1;
@@ -796,7 +796,7 @@ const howto = `
   }
   .gw-gate-btn span {
     font-family: var(--font-body);
-    font-size: 9px;
+    font-size: 14px;
     font-weight: 400;
     letter-spacing: 0;
     color: var(--ink-4);
@@ -841,7 +841,7 @@ const howto = `
   }
   .gw-rotate-sub {
     max-width: 260px;
-    font-size: 12.5px !important;
+    font-size: 14px !important;
     line-height: 1.7;
     color: var(--ink-3) !important;
   }
@@ -861,7 +861,7 @@ const howto = `
     border-radius: var(--radius-pill);
     background: var(--ink);
     color: var(--paper);
-    font-size: 13px;
+    font-size: 14px;
     box-shadow: var(--shadow-lg);
     opacity: 0;
     transform: translate(-50%, 10px);
@@ -906,17 +906,17 @@ const howto = `
       font-size: 14px;
     }
     .gw-goal {
-      font-size: 10.5px;
+      font-size: 14px;
     }
     .gw-badge {
       min-width: 28px;
       height: 22px;
-      font-size: 10.5px;
+      font-size: 14px;
     }
     .gw-btn {
       height: 26px;
       padding: 0 8px;
-      font-size: 11.5px;
+      font-size: 14px;
     }
     .gw-icon {
       width: 22px;
@@ -925,22 +925,22 @@ const howto = `
     }
     .gw-nav-num {
       min-width: 38px;
-      font-size: 10px;
+      font-size: 14px;
     }
     .gw-gate-btn {
       min-width: 52px;
       height: 34px;
       padding: 0 7px;
-      font-size: 10.5px;
+      font-size: 14px;
     }
     .gw-gate-btn span {
-      font-size: 8px;
+      font-size: 14px;
     }
     .gw-drawer {
       padding-top: 7px;
     }
     .gw-tt-head {
-      font-size: 9px;
+      font-size: 14px;
     }
     /* 这里不再写死字号：layout() 算出的 --gw-font 已经按屏幕收过一档 */
   }
@@ -963,7 +963,7 @@ const howto = `
   @media (max-width: 740px) {
     .gw-toast {
       bottom: 12px;
-      font-size: 12px;
+      font-size: 14px;
     }
     .gw-main {
       grid-template-columns: 52px minmax(0, 1fr) 38px 96px;
@@ -974,14 +974,14 @@ const howto = `
     }
     .gw-gate-btn {
       min-width: 46px;
-      font-size: 10px;
+      font-size: 14px;
     }
     .gw-drawer-label {
       display: none;
     }
     .gw-tt-fail {
       max-height: 30px;
-      font-size: 8.5px;
+      font-size: 14px;
     }
   }
 
@@ -1144,8 +1144,8 @@ const howto = `
       stage.style.setProperty('--gw-gap-x', finalGapX + 'px');
       stage.style.setProperty('--gw-gap-y', finalGapY + 'px');
       // 字号跟着元件走，格子大了字还缩着就显得空
-      stage.style.setProperty('--gw-font', Math.max(11, Math.min(22, rowH * 0.27)) + 'px');
-      stage.style.setProperty('--gw-port', Math.max(8, Math.min(18, rowH * 0.15)) + 'px');
+      stage.style.setProperty('--gw-font', Math.max(14, Math.min(22, rowH * 0.30)) + 'px');
+      stage.style.setProperty('--gw-port', Math.max(10, Math.min(18, rowH * 0.15)) + 'px');
 
       gridEl.style.gridTemplateColumns = `repeat(${L.cols}, ${colW}px)`;
       gridEl.style.gridTemplateRows = `repeat(${L.rows}, ${rowH}px)`;

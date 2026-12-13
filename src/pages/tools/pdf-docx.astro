@@ -7,7 +7,7 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
 <ul>
 <li><b>PDF → DOCX：可编辑文字。</b>逐页提取文字，按行距与字号还原段落和标题，得到能直接改的 Word 文档。它重建的是内容结构，不复制原版式——复杂排版、表格线、图片精确定位会丢失。</li>
 <li><b>PDF → DOCX：保版式图片。</b>把每一页渲染成图片，按顺序嵌进 Word。看起来和原 PDF 一模一样，但文字变成图片，不能编辑，文件也更大。想改字就选上一种。</li>
-<li><b>两种模式都免费、都在本地。</b>扫描版 PDF 没有文字层，可编辑模式提取不到内容，这时改用保版式图片。</li>
+<li><b>两种模式均免费且本地处理。</b>扫描版 PDF 没有文字层，可编辑模式提取不到内容，这时改用保版式图片。</li>
 <li><b>DOCX → PDF：直接下载。</b>在浏览器里渲染并导出 PDF，一键拿到文件。普通图文文档没问题；复杂排版、分栏、特殊字体可能与 Word 里看到的有出入。</li>
 <li><b>DOCX → PDF：打印保真。</b>调起系统打印框，选「另存为 PDF」。中文字体、分页、页眉页脚保真度最高，但要你多点一步；这是排版最讲究时的首选。</li>
 <li><b>转换快慢取决于文件大小。</b>几十页的文档要等一会儿，页面上有进度条。转完自动下载，也可以再点按钮重下一次。</li>
@@ -99,7 +99,7 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
   .pd-drop-mark { width: 54px; height: 62px; display: grid; place-items: center; border-radius: 9px; background: var(--grad-soft); color: var(--accent); font-size: 15px; font-weight: 750; letter-spacing: .03em; }
   .pd-panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass-2); }
   .pd-file { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; }
-  .pd-file-icon { display: grid; place-items: center; min-width: 46px; height: 52px; padding: 0 6px; border-radius: 8px; background: var(--grad-soft); color: var(--accent); font-size: 12px; font-weight: 750; }
+  .pd-file-icon { display: grid; place-items: center; min-width: 46px; height: 52px; padding: 0 6px; border-radius: 8px; background: var(--grad-soft); color: var(--accent); font-size: 14px; font-weight: 750; }
   .pd-file-main { min-width: 0; }
   .pd-file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ink); }
   .pd-file-meta { display: block; margin-top: 3px; font-size: 14px; color: var(--ink-3); }
@@ -108,10 +108,10 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
   .pd-mode:hover { border-color: var(--line-2); }
   .pd-mode.active { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .pd-mode-title { font-size: 15px; font-weight: 650; color: var(--ink); }
-  .pd-mode-desc { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+  .pd-mode-desc { font-size: 14px; line-height: 1.5; color: var(--ink-3); }
   .pd-print-tip { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 7%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
   .pd-print-tip strong { display: block; font-size: 14px; color: var(--ink); }
-  .pd-print-tip span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.55; color: var(--ink-3); }
+  .pd-print-tip span { display: block; margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--ink-3); }
   .pd-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
   .pd-progress { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 12px; margin-top: 16px; color: var(--ink-3); font-size: 14px; }
   .pd-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--line); }
@@ -120,7 +120,7 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
   button:disabled { opacity: .55; cursor: not-allowed; transform: none !important; }
   @media (max-width: 600px) {
     .pd-dir-btn { padding: 8px 12px; gap: 6px; }
-    .pd-dir-mark { font-size: 13px; }
+    .pd-dir-mark { font-size: 14px; }
     .pd-modes { grid-template-columns: 1fr; }
     .pd-file { grid-template-columns: auto minmax(0,1fr); }
     .pd-file .tt-btn { grid-column: 2; justify-self: end; }

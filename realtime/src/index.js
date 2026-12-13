@@ -15,6 +15,8 @@ import { judge } from '../../src/games/chuange/judge.js';
 import { parse } from '../../src/games/chuange/expr.js';
 export { TradeRoom } from './trade-room.js';
 import { QuoridorRoom } from './quoridor-room.js';
+import { GomokuRoom } from './gomoku-room.js';
+export { GomokuRoom };
 
 const CORS_MAX_AGE = '86400';
 
@@ -60,7 +62,7 @@ export default {
 
     if (url.pathname === '/health') {
       return json(
-        { ok: true, service: 'yuandian-arena', protocol: 1, games: ['chuange', 'quoridor'] },
+        { ok: true, service: 'yuandian-arena', protocol: 1, games: ['chuange', 'quoridor', 'gomoku'] },
         200,
         corsHeaders(origin, env)
       );
@@ -74,6 +76,17 @@ export default {
     if (qm) {
       const code = qm[1].toUpperCase();
       const stub = env.QROOMS.get(env.QROOMS.idFromName(`q:${code}`));
+      return stub.fetch(request);
+    }
+
+    /* ----- 五子棋：同一个 Worker 下的独立房间空间 ----- */
+    if (url.pathname === '/g/new' && request.method === 'POST') {
+      return json({ ok: true, code: newCode() }, 200, corsHeaders(origin, env));
+    }
+    const gm = url.pathname.match(/^\/g\/room\/([A-Z0-9]{2,12})$/i);
+    if (gm) {
+      const code = gm[1].toUpperCase();
+      const stub = env.GROOMS.get(env.GROOMS.idFromName(`g:${code}`));
       return stub.fetch(request);
     }
 

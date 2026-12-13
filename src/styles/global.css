@@ -1141,7 +1141,7 @@ main { flex: 1; }
 .prose li::marker { color: var(--ink-4); }
 .prose code {
   font-family: var(--font-mono);
-  font-size: .86em;
+  font-size: 14px;
   background: color-mix(in srgb, var(--ink) 6%, transparent);
   border: 1px solid var(--line);
   padding: .12em .45em;
@@ -1562,7 +1562,7 @@ html[data-density='compact'] .hall-foot {
 .rule-html em { font-style: normal; color: var(--accent); font-weight: 500; }
 .rule-html code {
   font-family: var(--font-mono);
-  font-size: .9em;
+  font-size: 14px;
   padding: 1px 5px;
   border-radius: var(--radius-sm);
   background: var(--paper-2);

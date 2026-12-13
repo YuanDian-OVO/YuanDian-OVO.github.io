@@ -8,13 +8,13 @@ const tool = getTool('audio');
 
 <ToolPage
   tool={tool}
-  howto="<p>视频从头到尾都不离开你的电脑：浏览器自己解码音轨，再编成你选的格式。没有上传，没有服务器，断网也能用。</p><ul><li>支持 MP4 / MOV / WebM / MKV 等浏览器能解封装的容器。纯音频文件（mp3 / m4a / wav / flac / ogg）也可以直接丢进来。</li><li>输出格式看浏览器能力：Opus 几乎所有现代浏览器都能编，AAC 只有 Chromium 系支持，WAV 是无损兜底。</li><li>「原样提取」不做重新编码，音质一点不损失——前提是源音轨本身就是 AAC（MP4 / M4A 里的那种）。Opus 源（WebM）取不出裸流，换 Opus 或 M4A 重新编一次。</li></ul>"
+  howto="<p>视频全程留在本地：浏览器自己解码音轨、编成你选的格式，断网也能用。</p><ul><li>支持 MP4 / MOV / WebM / MKV 等浏览器能解封装的容器。纯音频文件（mp3 / m4a / wav / flac / ogg）也可以直接丢进来。</li><li>输出格式看浏览器能力：Opus 几乎所有现代浏览器都能编，AAC 只有 Chromium 系支持，WAV 是无损兜底。</li><li>「原样提取」不做重新编码，音质一点不损失——前提是源音轨本身就是 AAC（MP4 / M4A 里的那种）。Opus 源（WebM）取不出裸流，换 Opus 或 M4A 重新编一次。</li></ul>"
 >
   <div class="dropzone" id="drop">
     <input type="file" id="file" accept="video/*,audio/*" hidden />
     <span class="drop-icon"><Icon name="upload" size={22} /></span>
     <b class="drop-title">把视频拖到这里</b>
-    <span class="drop-hint">或者 <button class="linkish" id="btn-pick" type="button">选一个文件</button> · 不会上传，只在本机读取</span>
+    <span class="drop-hint">或者 <button class="linkish" id="btn-pick" type="button">选一个文件</button></span>
   </div>
 
   <div class="au-file" id="file-card" hidden>
@@ -163,7 +163,7 @@ const tool = getTool('audio');
     color: var(--ink);
   }
   .drop-hint {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .linkish {
@@ -207,7 +207,7 @@ const tool = getTool('audio');
     flex: 1;
   }
   .au-file-name {
-    font-size: 13.5px;
+    font-size: 14px;
     color: var(--ink);
     white-space: nowrap;
     overflow: hidden;
@@ -215,7 +215,7 @@ const tool = getTool('audio');
   }
   .au-file-meta {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     color: var(--ink-4);
   }
 
@@ -268,12 +268,12 @@ const tool = getTool('audio');
       background-color 0.2s var(--ease);
   }
   .au-fmt-body b {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--ink);
   }
   .au-fmt-body small {
-    font-size: 11px;
+    font-size: 14px;
     line-height: 1.5;
     /* 用 --ink-3 而不是 --ink-4：深色底上 --ink-4 太淡，第二行说明基本看不见 */
     color: var(--ink-3);
@@ -332,7 +332,7 @@ const tool = getTool('audio');
   }
   .au-ext {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-4);
     padding-right: 12px;
   }
@@ -345,7 +345,7 @@ const tool = getTool('audio');
     gap: 12px;
   }
   .au-tips p {
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.75;
     color: var(--ink-3);
   }

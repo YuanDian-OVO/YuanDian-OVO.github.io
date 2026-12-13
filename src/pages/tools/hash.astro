@@ -6,7 +6,7 @@ import { getTool } from '../../tools/registry.js';
 const tool = getTool('hash');
 ---
 
-<ToolPage tool={tool} howto="<p>用的是浏览器原生的 <code>crypto.subtle</code>，和你用 <code>sha256sum</code> 算出来的一样。</p><ul><li>文本按 UTF-8 编码后再计算，中文和 emoji 都对</li><li>也可以选文件，直接在本地读，大文件也不会传出去</li><li>SHA-1 已经不安全了，这里留着只是为了对齐老系统的校验值</li></ul>">
+<ToolPage tool={tool} howto="<p>用的是浏览器原生的 <code>crypto.subtle</code>，结果与 <code>sha256sum</code> 一致。</p><ul><li>文本按 UTF-8 编码后再计算，中文和 emoji 都对</li><li>也可以选文件，直接在本地读，大文件也不会传出去</li><li>SHA-1 已经不安全了，这里留着只是为了对齐老系统的校验值</li></ul>">
   <div class="tt-cols">
     <section class="tt-panel">
       <div class="tt-head">
@@ -187,7 +187,7 @@ const tool = getTool('hash');
 <style>
   .hash-val {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 14px;
     word-break: break-all;
     cursor: pointer;
   }

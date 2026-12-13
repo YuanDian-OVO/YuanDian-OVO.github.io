@@ -1,0 +1,718 @@
+---
+/**
+ * 五子棋 · GOMOKU
+ *
+ * 15×15，黑先，连成五子即胜。
+ * 两种玩法：人机对战（三档难度）与联机对战（房间码，两人）。
+ * 规则/判定在 src/games/gomoku/logic.js，AI 在 ai.js，这个文件只管画棋盘和交互。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import Icon from '../../components/Icon.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('gomoku');
+
+const howto = `
+  <p><strong>目标</strong>：在 15×15 的棋盘上，横、竖或斜方向<strong>先连成五个同色棋子</strong>的人获胜。</p>
+  <ol>
+    <li>黑棋先走，双方轮流在空交叉点落子，落子后不能移动。</li>
+    <li>五个同色棋子连成一条直线（横、竖、斜都算）就赢，超过五子也算。</li>
+    <li>棋盘下满还没人连成五个，就是平局。</li>
+    <li>胜负记录在右上角，关掉页面也还在。</li>
+  </ol>
+  <p><strong>两种模式</strong>：人机对战可选简单 / 普通 / 困难，还会记战绩；联机对战用一个房间码，两人到齐自动开局，三局两胜。</p>
+`;
+---
+
+<GamePage
+  game={game}
+  lede="横、竖、斜先连成五子就赢。AI 三档难度，也能用房间码和朋友联机。"
+  howto={howto}
+>
+  <div class="gm-stage">
+    <div class="gm-tabs" role="tablist" aria-label="对战模式">
+      <button class="gm-tab is-on" data-mode="ai" role="tab" aria-selected="true" type="button">
+        <Icon name="game" size={13} /> 人机对战
+      </button>
+      <button class="gm-tab" data-mode="online" role="tab" aria-selected="false" type="button">
+        <Icon name="refresh" size={13} /> 联机对战
+      </button>
+    </div>
+
+    <!-- ============================ 人机 ============================ -->
+    <div class="gm-pane" id="paneAi">
+      <div class="gm-score">
+        <div class="gm-score-side">
+          <span class="gm-stone you"></span><span>你（黑）</span><b id="aiScoreYou">0</b>
+        </div>
+        <span class="gm-score-mid">:</span>
+        <div class="gm-score-side">
+          <b id="aiScoreAi">0</b><span>电脑（白）</span><span class="gm-stone opp"></span>
+        </div>
+      </div>
+      <div class="gm-bar">
+        <label class="gm-field">
+          <span>难度</span>
+          <select id="aiLevel" aria-label="AI 难度">
+            <option value="easy">简单</option>
+            <option value="normal" selected>普通</option>
+            <option value="hard">困难</option>
+          </select>
+        </label>
+        <label class="gm-field">
+          <span>先手</span>
+          <select id="aiFirst" aria-label="谁先手">
+            <option value="you" selected>你先（黑）</option>
+            <option value="ai">电脑先（黑）</option>
+          </select>
+        </label>
+        <button class="tt-btn" id="aiUndo" type="button" disabled>悔棋</button>
+        <button class="tt-btn" id="aiRestart" type="button">重开</button>
+      </div>
+      <p class="gm-status" id="aiStatus" aria-live="polite">你执黑先走，点交叉点落子。</p>
+      <div class="gm-board-wrap">
+        <canvas id="aiBoard" class="gm-board" width="600" height="600" aria-label="五子棋棋盘（人机对战）"></canvas>
+      </div>
+      <p class="gm-hint">点棋盘交叉点落子。悔棋会一次撤掉你和电脑各一手。</p>
+    </div>
+
+    <!-- ============================ 联机 ============================ -->
+    <div class="gm-pane" id="paneOnline" hidden>
+      <section class="tt-panel gm-join" id="joinPanel">
+        <div class="tt-head">
+          <span class="tt-label">进房间</span>
+          <span class="gm-badge" id="netBadge">未连接</span>
+        </div>
+        <div class="gm-join-body">
+          <label class="gm-field gm-field-wide" for="serverUrl">
+            <span>房间服务地址</span>
+            <input id="serverUrl" class="gm-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://arena.xxxx.workers.dev" />
+          </label>
+          <p class="gm-note">地址会存在这台机器上。部署方法见 <a href="/games/gomoku/rules/#online">联机说明</a>。</p>
+          <div class="gm-join-actions">
+            <button class="tt-btn primary" id="createBtn" type="button"><Icon name="game" size={12} /> 开一个房间</button>
+            <span class="gm-or">或</span>
+            <input id="joinCode" class="gm-input gm-code" type="text" inputmode="latin" autocomplete="off" spellcheck="false" maxlength="12" placeholder="房间码" aria-label="房间码" />
+            <button class="tt-btn" id="joinBtn" type="button">进房</button>
+          </div>
+          <p class="gm-status" id="joinStatus" role="status" aria-live="polite">填好服务地址就能开房。</p>
+        </div>
+      </section>
+
+      <section class="tt-panel gm-room" id="roomPanel" hidden>
+        <div class="gm-scoreboard">
+          <div class="gm-side" id="side1">
+            <span class="gm-side-no">01</span>
+            <span class="gm-side-name" id="name1">玩家 1</span>
+            <span class="gm-side-stone">黑</span>
+            <span class="gm-side-score" id="wins1">0</span>
+          </div>
+          <div class="gm-vs">
+            <span class="gm-code-big" id="roomCode">----</span>
+            <button class="gm-copy" id="copyCode" type="button"><Icon name="copy" size={11} /> 复制</button>
+          </div>
+          <div class="gm-side right" id="side2">
+            <span class="gm-side-no">02</span>
+            <span class="gm-side-name" id="name2">等一个人</span>
+            <span class="gm-side-stone">白</span>
+            <span class="gm-side-score" id="wins2">0</span>
+          </div>
+        </div>
+        <div class="gm-bar gm-room-bar">
+          <button class="tt-btn" id="nextBtn" type="button" disabled>下一局</button>
+          <button class="tt-btn" id="rematchBtn" type="button" disabled>再来一场</button>
+          <button class="tt-btn" id="leaveBtn" type="button">离开</button>
+        </div>
+        <p class="gm-status" id="onlineStatus" aria-live="polite">等两个人进房。</p>
+        <div class="gm-board-wrap">
+          <canvas id="onlineBoard" class="gm-board" width="600" height="600" aria-label="五子棋棋盘（联机对战）"></canvas>
+        </div>
+        <p class="gm-hint">黑先白后，点交叉点落子。每一步都经过服务端校验。</p>
+      </section>
+    </div>
+  </div>
+</GamePage>
+
+<style is:global>
+  .gm-stage { max-width: 760px; margin: 0 auto; }
+  .gm-tabs { display: flex; gap: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .gm-tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 10px 14px; border: 0; border-bottom: 2px solid transparent;
+    background: none; color: var(--ink-3); font-size: 14px; cursor: pointer;
+  }
+  .gm-tab.is-on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .gm-pane[hidden] { display: none; }
+
+  .gm-score {
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    padding: 12px; margin-bottom: 12px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  }
+  .gm-score-side { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); }
+  .gm-score-side b { font-family: var(--font-mono); font-size: 20px; color: var(--ink); }
+  .gm-score-mid { color: var(--ink-4); font-size: 18px; }
+  .gm-stone { width: 14px; height: 14px; border-radius: 50%; display: inline-block; box-shadow: inset -2px -2px 3px rgba(0,0,0,.25); }
+  .gm-stone.you { background: #22242a; }
+  .gm-stone.opp { background: #f2f0ea; border: 1px solid #b9b4a8; }
+
+  .gm-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+  .gm-field { display: flex; flex-direction: column; gap: 5px; font-size: 14px; color: var(--ink-3); }
+  .gm-field select, .gm-input {
+    padding: 7px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+    background: var(--paper); color: var(--ink); font-size: 14px;
+  }
+  .gm-field-wide { flex: 1 1 260px; }
+  .gm-field-wide .gm-input { width: 100%; }
+  .gm-status { font-size: 14px; color: var(--ink-3); min-height: 20px; margin: 8px 0 14px; }
+
+  .gm-board-wrap { display: flex; justify-content: center; }
+  .gm-board {
+    width: 100%; max-width: 600px; height: auto; aspect-ratio: 1;
+    border-radius: 10px; touch-action: manipulation; cursor: pointer;
+  }
+  .gm-hint { margin-top: 10px; font-size: 14px; color: var(--ink-4); text-align: center; }
+
+  .gm-badge {
+    font-size: 14px; padding: 3px 8px; border-radius: 99px;
+    background: var(--paper-3); color: var(--ink-3); border: 1px solid var(--line);
+  }
+  .gm-badge.is-on { color: #1c7a4a; border-color: #1c7a4a; background: rgba(28,122,74,.08); }
+  .gm-join-body { display: flex; flex-direction: column; gap: 12px; }
+  .gm-note { font-size: 14px; color: var(--ink-4); margin: 0; }
+  .gm-note a { color: var(--accent); }
+  .gm-join-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .gm-code { width: 110px; font-family: var(--font-mono); text-transform: uppercase; }
+  .gm-or { font-size: 14px; color: var(--ink-4); }
+
+  .gm-scoreboard {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+    padding: 12px; margin-bottom: 12px;
+    background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--radius-sm);
+  }
+  .gm-side { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink-2); min-width: 0; }
+  .gm-side.right { justify-content: flex-end; }
+  .gm-side.is-on .gm-side-name { color: var(--accent); }
+  .gm-side-no { font-family: var(--font-mono); font-size: 14px; color: var(--ink-4); }
+  .gm-side-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gm-side-stone { font-size: 14px; color: var(--ink-4); }
+  .gm-side-score { font-family: var(--font-mono); font-size: 18px; color: var(--ink); }
+  .gm-vs { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .gm-code-big { font-family: var(--font-mono); font-size: 18px; letter-spacing: 2px; color: var(--ink); }
+  .gm-copy { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; color: var(--accent); background: none; border: 0; cursor: pointer; }
+  .gm-room-bar { justify-content: center; }
+
+  @media (max-width: 620px) {
+    .gm-scoreboard { grid-template-columns: 1fr 1fr; }
+    .gm-vs { grid-column: 1 / -1; }
+  }
+</style>
+
+<script>
+  import { N, BLACK, WHITE, EMPTY, idx, place, findWinner, isFull, candidates } from '../../games/gomoku/logic.js';
+  import { chooseMove } from '../../games/gomoku/ai.js';
+  import { createGomokuRoom, getOrCreateToken } from '../../games/gomoku/room-client.js';
+
+  const $ = (id) => document.getElementById(id);
+  const SIZE = 600;
+  const PAD = 24;
+  const CELL = (SIZE - PAD * 2) / (N - 1); // 每格间距 ≈39.43
+  const pointX = (c) => PAD + c * CELL;
+  const pointY = (r) => PAD + r * CELL;
+
+  const STONE_DARK = '#22242a';
+  const STONE_LIGHT = '#f4f2ec';
+
+  function themeColors() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    return {
+      dark,
+      board: dark ? '#171914' : '#e8c98a',
+      line: dark ? '#4a4d55' : '#9c7c4a',
+      dot: dark ? '#6b6f78' : '#7a623b',
+      star: dark ? '#8a8e97' : '#6b522f',
+      legal: dark ? 'rgba(109,140,255,.35)' : 'rgba(63,102,245,.30)',
+      legalLine: dark ? '#6d8cff' : '#3f66f5',
+      mark: dark ? '#ffd166' : '#b23b2e',
+    };
+  }
+
+  function fitCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(SIZE * dpr);
+    if (canvas.width !== w) {
+      canvas.width = w;
+      canvas.height = w;
+    }
+    return dpr;
+  }
+
+  /**
+   * 画棋盘。opts: { you, interactive, legal, hover, winLine }
+   */
+  function drawBoard(canvas, game, opts = {}) {
+    if (!game) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = fitCanvas(canvas);
+    const C = themeColors();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    // 木纹底色
+    ctx.fillStyle = C.board;
+    ctx.fillRect(0, 0, SIZE, SIZE);
+
+    // 网格线
+    ctx.strokeStyle = C.line;
+    ctx.lineWidth = C.dark ? 1 : 1.1;
+    ctx.beginPath();
+    for (let i = 0; i < N; i++) {
+      const p = Math.round(pointX(i)) + 0.5;
+      ctx.moveTo(pointX(0), p); ctx.lineTo(pointX(N - 1), p);
+      const q = Math.round(pointY(i)) + 0.5;
+      ctx.moveTo(q, pointY(0)); ctx.lineTo(q, pointY(N - 1));
+    }
+    ctx.stroke();
+
+    // 星位
+    const stars = [[3, 3], [3, 11], [7, 7], [11, 3], [11, 11]];
+    ctx.fillStyle = C.star;
+    for (const [r, c] of stars) {
+      ctx.beginPath();
+      ctx.arc(pointX(c), pointY(r), 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 合法点提示
+    if (opts.interactive && opts.legal && game.winner === null && game.turn === opts.you) {
+      ctx.fillStyle = C.legal;
+      for (const [r, c] of opts.legal) {
+        ctx.beginPath();
+        ctx.arc(pointX(c), pointY(r), CELL * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 悬停预览
+    if (opts.interactive && opts.hover && game.winner === null && game.turn === opts.you) {
+      const { r, c } = opts.hover;
+      if (opts.legal && opts.legal.some(([rr, cc]) => rr === r && cc === c)) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        drawStone(ctx, r, c, game.turn === 0 ? STONE_DARK : STONE_LIGHT);
+        ctx.restore();
+      }
+    }
+
+    // 棋子
+    const board = game.board;
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        const p = board[idx(r, c)];
+        if (p) drawStone(ctx, r, c, p === BLACK ? STONE_DARK : STONE_LIGHT);
+      }
+    }
+
+    // 最后一手标记
+    if (game.last) {
+      ctx.strokeStyle = C.mark;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pointX(game.last.c), pointY(game.last.r), CELL * 0.13, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 五连线高亮
+    if (opts.winLine && opts.winLine.length) {
+      ctx.strokeStyle = C.mark;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      opts.winLine.forEach(([r, c], i) => {
+        if (i === 0) ctx.moveTo(pointX(c), pointY(r));
+        else ctx.lineTo(pointX(c), pointY(r));
+      });
+      ctx.stroke();
+    }
+  }
+
+  function drawStone(ctx, r, c, color) {
+    const x = pointX(c);
+    const y = pointY(r);
+    const radius = CELL * 0.44;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = 6;
+    ctx.shadowOffsetY = 2;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // 高光
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath();
+    ctx.arc(x - radius * 0.25, y - radius * 0.28, radius * 0.28, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  /** 指针 → [r,c]，按最近交叉点吸附 */
+  function pick(ev, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (SIZE / rect.width);
+    const py = (ev.clientY - rect.top) * (SIZE / rect.height);
+    const c = Math.round((px - PAD) / CELL);
+    const r = Math.round((py - PAD) / CELL);
+    if (r < 0 || r >= N || c < 0 || c >= N) return null;
+    // 离交叉点太远不算
+    if (Math.abs(px - pointX(c)) > CELL * 0.5 || Math.abs(py - pointY(r)) > CELL * 0.5) return null;
+    return [r, c];
+  }
+
+  function freshGame() {
+    return { board: new Array(N * N).fill(EMPTY), turn: 0, winner: null, last: null, winLine: null };
+  }
+
+  /* ============================== 人机 ============================== */
+  const aiCanvas = $('aiBoard');
+  const aiLevel = $('aiLevel');
+  const aiFirst = $('aiFirst');
+  const aiStatus = $('aiStatus');
+  const SCORE_KEY = 'yd-gomoku-score';
+
+  let aiGame = freshGame();
+  let aiMe = 0; // 我执黑=0，执白=1
+  let aiBusy = false;
+  let aiHover = null;
+  let history = [];
+
+  function loadScore() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SCORE_KEY) || 'null');
+      if (s && typeof s.win === 'number') return s;
+    } catch {}
+    return { win: 0, lose: 0, draw: 0 };
+  }
+  function saveScore(s) {
+    try { localStorage.setItem(SCORE_KEY, JSON.stringify(s)); } catch {}
+  }
+  function showScore() {
+    const s = loadScore();
+    $('aiScoreYou').textContent = s.win;
+    $('aiScoreAi').textContent = s.lose;
+  }
+  showScore();
+
+  function aiLegal() {
+    if (aiBusy || aiGame.winner !== null || aiGame.turn !== aiMe) return [];
+    return candidates(aiGame.board);
+  }
+
+  function aiRender() {
+    drawBoard(aiCanvas, aiGame, {
+      you: aiMe,
+      interactive: true,
+      legal: aiLegal(),
+      hover: aiHover,
+      winLine: aiGame.winLine,
+    });
+    $('aiUndo').disabled = history.length < 2 || aiBusy;
+  }
+
+  function aiMessage() {
+    // winner 用棋子值 BLACK=1 / WHITE=2；aiMe 用座位 0(黑)/1(白)
+    if (aiGame.winner === BLACK || aiGame.winner === WHITE) {
+      const myStone = aiMe === 0 ? BLACK : WHITE;
+      aiStatus.textContent = aiGame.winner === myStone ? '五子连成，你赢了！' : '电脑连成五子，这局你输了。';
+      return;
+    }
+    if (aiGame.winner === -1) { aiStatus.textContent = '棋盘下满，平局。'; return; }
+    if (aiBusy) { aiStatus.textContent = '电脑在想……'; return; }
+    aiStatus.textContent = aiGame.turn === aiMe ? '轮到你，点交叉点落子。' : '等电脑落子……';
+  }
+
+  function newAiGame() {
+    aiGame = freshGame();
+    history = [];
+    aiHover = null;
+    aiMe = aiFirst.value === 'you' ? 0 : 1;
+    aiBusy = false;
+    aiMessage();
+    aiRender();
+    if (aiMe === 1) aiThink();
+  }
+
+  function finishAi() {
+    const s = loadScore();
+    if (aiGame.winner === -1) s.draw++;
+    else if (aiGame.winner === (aiMe === 0 ? BLACK : WHITE)) s.win++;
+    else s.lose++;
+    saveScore(s);
+    showScore();
+  }
+
+  function aiAct(cell) {
+    if (!cell) return;
+    const [r, c] = cell;
+    if (aiBusy || aiGame.winner !== null || aiGame.turn !== aiMe) return;
+    const b = place(aiGame.board, r, c, aiMe === 0 ? BLACK : WHITE);
+    if (!b) return;
+    history.push(aiGame.board);
+    const result = findWinner(b);
+    aiGame = {
+      board: b,
+      turn: result ? aiGame.turn : aiGame.turn === 0 ? 1 : 0,
+      winner: result ? result.player : isFull(b) ? -1 : null,
+      last: { r, c },
+      winLine: result ? result.cells : null,
+    };
+    aiHover = null;
+    if (aiGame.winner !== null) finishAi();
+    aiMessage();
+    aiRender();
+    if (aiGame.winner === null) aiThink();
+  }
+
+  function aiThink() {
+    if (aiGame.winner !== null || aiGame.turn === aiMe) return;
+    aiBusy = true;
+    aiMessage();
+    aiRender();
+    const snapshot = aiGame;
+    setTimeout(() => {
+      const me = aiMe === 0 ? WHITE : BLACK;
+      const mv = chooseMove(snapshot.board, me, aiLevel.value);
+      if (mv && snapshot === aiGame) {
+        const b = place(aiGame.board, mv.r, mv.c, me);
+        if (b) {
+          history.push(aiGame.board);
+          const result = findWinner(b);
+          aiGame = {
+            board: b,
+            turn: result ? aiGame.turn : aiGame.turn === 0 ? 1 : 0,
+            winner: result ? result.player : isFull(b) ? -1 : null,
+            last: { r: mv.r, c: mv.c },
+            winLine: result ? result.cells : null,
+          };
+          if (aiGame.winner !== null) finishAi();
+        }
+      }
+      aiBusy = false;
+      aiMessage();
+      aiRender();
+    }, 180);
+  }
+
+  function bindBoard(canvas, getHover, setHover, act) {
+    canvas.addEventListener('pointermove', (ev) => {
+      if (canvas.dataset.locked === '1') return;
+      const p = pick(ev, canvas);
+      setHover(p);
+    });
+    canvas.addEventListener('pointerleave', () => setHover(null));
+    canvas.addEventListener('click', (ev) => {
+      const p = pick(ev, canvas);
+      if (p) act(p);
+    });
+  }
+  bindBoard(aiCanvas, () => aiHover, (h) => { aiHover = h; aiRender(); }, aiAct);
+  aiLevel.addEventListener('change', () => aiRender());
+  aiFirst.addEventListener('change', newAiGame);
+  $('aiRestart').addEventListener('click', newAiGame);
+  $('aiUndo').addEventListener('click', () => {
+    if (history.length < 2 || aiBusy) return;
+    // 撤销一对（黑+白）落子后，总回到黑方走——黑先手是这对的第一手
+    aiGame = { board: history[history.length - 2], turn: 0, winner: null, last: null, winLine: null };
+    history = history.slice(0, -2);
+    aiHover = null;
+    aiMessage();
+    aiRender();
+    if (aiGame.turn !== aiMe) aiThink();
+  });
+  newAiGame();
+
+  /* ============================== 联机 ============================== */
+  const SERVER_KEY = 'yd-gomoku-server';
+  const serverUrl = $('serverUrl');
+  serverUrl.value = localStorage.getItem(SERVER_KEY) || 'https://arena.mathgeo.dpdns.org';
+  serverUrl.addEventListener('change', () => localStorage.setItem(SERVER_KEY, serverUrl.value.trim()));
+
+  let room = null;
+  let latest = null;
+  let onlineState = null;
+  let mySeat = null;
+  let onlineHover = null;
+
+  function netBadge(text, on) {
+    const b = $('netBadge');
+    b.textContent = text;
+    b.classList.toggle('is-on', !!on);
+  }
+
+  function onlineLegal() {
+    if (!onlineState || mySeat == null || !latest) return [];
+    const me = mySeat - 1;
+    if (onlineState.winner !== null || onlineState.turn !== me || latest.paused || latest.status !== 'playing') return [];
+    return candidates(onlineState.board);
+  }
+
+  function onlineRender() {
+    drawBoard($('onlineBoard'), onlineState, {
+      you: mySeat == null ? -1 : mySeat - 1,
+      interactive: true,
+      legal: onlineLegal(),
+      hover: onlineHover,
+      winLine: onlineState?.winLine,
+    });
+  }
+
+  function updateRoomUI(s) {
+    latest = s;
+    onlineState = s.game;
+    $('roomCode').textContent = s.code || '----';
+    $('name1').textContent = s.seats?.[0]?.name || '玩家 1';
+    $('name2').textContent = s.seats?.[1]?.name || '等一个人';
+    $('side1').classList.toggle('is-on', s.seats?.[0]?.connected);
+    $('side2').classList.toggle('is-on', s.seats?.[1]?.connected);
+    $('wins1').textContent = s.wins?.[1] ?? 0;
+    $('wins2').textContent = s.wins?.[2] ?? 0;
+
+    const nextBtn = $('nextBtn');
+    const rematchBtn = $('rematchBtn');
+    nextBtn.disabled = !(s.status === 'playing' && s.game?.winner !== null && s.ready < 2);
+    rematchBtn.disabled = !(s.status === 'over');
+
+    const me = mySeat == null ? null : mySeat - 1;
+    const game = s.game;
+    const msg = $('onlineStatus');
+    if (s.paused) {
+      msg.textContent = '对手掉线了，等他回来。';
+    } else if (s.status === 'waiting') {
+      msg.textContent = `房间码 ${s.code}，把这个码发给对手。两人到齐自动开局。`;
+    } else if (s.status === 'over') {
+      msg.textContent = s.matchWinner === mySeat ? '你赢下整场！点「再来一场」重新开始。' : '这场结束了。点「再来一场」重新开。';
+    } else if (game?.winner !== null && game?.winner !== undefined) {
+      // winner 用棋子值（1=黑=座位1，2=白=座位2），me 是座位序号 0/1
+      const myStone = me === 0 ? BLACK : WHITE;
+      msg.textContent = game.winner === -1 ? '平局。点「下一局」继续。' : (game.winner === myStone ? '这局你赢了！等对手点「下一局」。' : '这局对手赢了。点「下一局」继续。');
+    } else if (s.ready > 0 && !nextBtn.disabled) {
+      msg.textContent = '已准备好，等对手点「下一局」。';
+    } else if (me == null) {
+      msg.textContent = '两人到齐自动开局。';
+    } else if (game?.turn === me) {
+      msg.textContent = '轮到你，点交叉点落子。';
+    } else {
+      msg.textContent = '等对手落子……';
+    }
+    onlineRender();
+  }
+
+  function onMessage(m) {
+    switch (m.t) {
+      case 'welcome':
+        mySeat = m.you.seat;
+        netBadge('已连接', true);
+        $('joinPanel').hidden = true;
+        $('roomPanel').hidden = false;
+        break;
+      case 'state':
+        updateRoomUI(m);
+        break;
+      case 'error':
+        $('onlineStatus').textContent = m.error || '出了点问题';
+        $('joinStatus').textContent = m.error || '出了点问题';
+        break;
+    }
+  }
+
+  function connect(code) {
+    if (room) room.close();
+    mySeat = null;
+    onlineState = null;
+    onlineHover = null;
+    const base = serverUrl.value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) {
+      $('joinStatus').textContent = '服务地址要以 http:// 或 https:// 开头。';
+      return;
+    }
+    netBadge('连接中…', false);
+    room = createGomokuRoom(base, code, getOrCreateToken());
+    room.on('message', onMessage);
+    room.on('open', () => netBadge('连接中…', false));
+    room.on('close', (e) => {
+      netBadge(e.willRetry ? '重连中' : '已断开', false);
+      if (e.willRetry) $('onlineStatus').textContent = '连接断了，正在重连……';
+    });
+    room.on('error', () => netBadge('连接失败', false));
+  }
+
+  async function createRoom() {
+    const base = serverUrl.value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) {
+      $('joinStatus').textContent = '服务地址要以 http:// 或 https:// 开头。';
+      return;
+    }
+    localStorage.setItem(SERVER_KEY, base);
+    $('joinStatus').textContent = '正在开房……';
+    try {
+      const res = await fetch(`${base}/g/new`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok || !data.code) throw new Error(data.error || '开房失败');
+      connect(data.code);
+    } catch (err) {
+      $('joinStatus').textContent = `开房失败：${err.message}。检查一下服务地址。`;
+    }
+  }
+
+  $('createBtn').addEventListener('click', createRoom);
+  $('joinBtn').addEventListener('click', () => {
+    const code = $('joinCode').value.trim().toUpperCase();
+    if (!code) { $('joinStatus').textContent = '先填房间码。'; return; }
+    localStorage.setItem(SERVER_KEY, serverUrl.value.trim().replace(/\/+$/, ''));
+    connect(code);
+  });
+  $('joinCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
+  $('copyCode').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('roomCode').textContent);
+      $('copyCode').textContent = '已复制';
+      setTimeout(() => ($('copyCode').innerHTML = '<svg width="11" height="11"></svg> 复制'), 1400);
+    } catch {
+      $('onlineStatus').textContent = `房间码：${$('roomCode').textContent}`;
+    }
+  });
+  $('nextBtn').addEventListener('click', () => room?.send({ t: 'next' }));
+  $('rematchBtn').addEventListener('click', () => room?.send({ t: 'rematch' }));
+  $('leaveBtn').addEventListener('click', () => {
+    room?.close();
+    room = null;
+    mySeat = null;
+    onlineState = null;
+    latest = null;
+    netBadge('未连接', false);
+    $('roomPanel').hidden = true;
+    $('joinPanel').hidden = false;
+  });
+
+  const onlineCanvas = $('onlineBoard');
+  bindBoard(onlineCanvas, () => onlineHover, (h) => { onlineHover = h; onlineRender(); }, (cell) => {
+    if (!cell || !room || onlineState?.winner !== null) return;
+    const legal = onlineLegal();
+    if (!legal.some(([r, c]) => r === cell[0] && c === cell[1])) return;
+    onlineHover = null;
+    room.send({ t: 'act', action: { r: cell[0], c: cell[1] } });
+  });
+
+  /* ============================== 模式切换 ============================== */
+  for (const tab of document.querySelectorAll('.gm-tab')) {
+    tab.addEventListener('click', () => {
+      for (const t of document.querySelectorAll('.gm-tab')) {
+        const on = t === tab;
+        t.classList.toggle('is-on', on);
+        t.setAttribute('aria-selected', String(on));
+      }
+      const mode = tab.dataset.mode;
+      $('paneAi').hidden = mode !== 'ai';
+      $('paneOnline').hidden = mode !== 'online';
+    });
+  }
+</script>

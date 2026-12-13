@@ -12,7 +12,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
 
 <Base
   title="工具"
-  description={`${READY.length} 个能上手的小工具。多数在浏览器本地运行；大样例测试器与自动对拍器需启动各自的本机运行器。C++ 在线编译与几何识别需联网。`}
+  description={`${READY.length} 个能上手的小工具，多数在浏览器本地运行（大样例测试器与自动对拍器需启动各自的本机运行器），C++ 在线编译与几何识别需联网。`}
   path="/tools/"
 >
   <section class="page-head">
@@ -20,7 +20,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
       <div class="crumb"><a href="/">首页</a><span>/</span>工具</div>
       <h1>全部工具</h1>
       <p class="lede">
-        {READY.length} 个工具，按需取用。无需注册；C++ 编译与几何识别需联网。
+        {READY.length} 个工具，按需取用，无需注册；部分工具需联网。
       </p>
     </div>
   </section>

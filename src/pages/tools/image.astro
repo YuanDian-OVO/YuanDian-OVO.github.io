@@ -8,7 +8,7 @@ const tool = getTool('image');
 
 <ToolPage
   tool={tool}
-  howto="<p>图片从头到尾都不离开你的电脑：浏览器自己解码，再按你选的格式重新编码。没有上传，没有服务器，断网也能用。</p><ul><li>能转 PNG / JPEG / WebP / AVIF 四种。AVIF 和 WebP 要浏览器支持编码才转得出来，不支持的那一张会置灰并写明原因。</li><li>反过来读都读得进来：PNG、JPEG、WebP、AVIF、GIF、BMP 都能当输入，连 SVG 也行（会先栅格化）。</li><li>输出格式和输入相同时，就是「只压缩」——把质量调低，看体积变化。</li><li>JPEG 没有透明通道，透明区域会填成你选的底色，默认是白色。</li><li>质量只在有损格式下有用；PNG 是无损的，调了也不会变。</li></ul>"
+  howto="<p>图片全程留在本地：浏览器自己解码并按你选的格式重新编码，断网也能用。</p><ul><li>能转 PNG / JPEG / WebP / AVIF 四种。AVIF 和 WebP 要浏览器支持编码才转得出来，不支持的那一张会置灰并写明原因。</li><li>反过来读都读得进来：PNG、JPEG、WebP、AVIF、GIF、BMP 都能当输入，连 SVG 也行（会先栅格化）。</li><li>输出格式和输入相同时，就是「只压缩」——把质量调低，看体积变化。</li><li>JPEG 没有透明通道，透明区域会填成你选的底色，默认是白色。</li><li>质量只在有损格式下有用；PNG 是无损的，调了也不会变。</li></ul>"
 >
   <div class="dropzone" id="drop">
     <input type="file" id="file" accept="image/*,.svg" hidden />
@@ -60,7 +60,6 @@ const tool = getTool('image');
           <label for="bg">透明区域填充</label>
           <div class="img-bg-row">
             <input type="color" id="bg" value="#ffffff" />
-            <span class="tt-note">JPEG 不支持透明，透明的部分会变成这个颜色。</span>
           </div>
         </div>
       </div>
@@ -116,7 +115,7 @@ const tool = getTool('image');
     color: var(--ink);
   }
   .drop-hint {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .linkish {
@@ -167,7 +166,7 @@ const tool = getTool('image');
   }
   .img-file-meta {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
 
@@ -197,7 +196,7 @@ const tool = getTool('image');
     border-radius: 6px;
   }
   .img-preview-empty {
-    font-size: 12.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   .img-preview img[hidden] + .img-preview-empty {
@@ -233,12 +232,12 @@ const tool = getTool('image');
     transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
   }
   :global(.img-fmt-body b) {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 650;
   }
   :global(.img-fmt-body small) {
     font-family: var(--font-mono);
-    font-size: 10.5px;
+    font-size: 14px;
     color: var(--ink-3);
   }
   :global(.img-fmt:hover .img-fmt-body) {
@@ -272,7 +271,7 @@ const tool = getTool('image');
   }
   .img-q {
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 400;
     color: var(--accent);
   }

@@ -3,13 +3,13 @@ import ToolPage from '../../layouts/ToolPage.astro';
 import { getTool } from '../../tools/registry.js';
 const tool = getTool('stress');
 ---
-<ToolPage tool={tool} howto="<p>安装 Python 3 和 G++，下载独立对拍运行器，在下载目录执行 <code>python yuandian-stress.py</code>（Windows 也可用 <code>py -3 yuandian-stress.py</code>，macOS / Linux 可用 <code>python3 yuandian-stress.py</code>）。保持终端开启；运行器会自动打开本页并连接，默认端口 27124。它与大样例测试器分别启动、分别连接。</p><p>三个 C++ 程序各编译一次。每轮先运行生成器，把同一份标准输入分别交给标准程序和待测程序，再比较输出；发现错误立即停止。生成器从 <code>argv[1]</code> 接收十进制 uint32 种子，请使用确定性随机数生成方式。首轮使用起始种子，后续逐轮递增并按 2³² 回绕；记录失败轮次和种子即可复现输入。默认按空白分隔字段比较，精确模式逐字节比较，不支持浮点误差或自定义比较器。</p><p>源码只发送到本机运行器，不上传本站服务器。每个源码最多 1 MiB，文件需 UTF-8 编码。时间限制对每一轮的每个程序分别生效，耗时是本机墙钟时间，不等同评测机成绩。结果中的输入、标准输出、实际输出可分别下载；新一轮测试会替换旧文件，请及时保存。</p><p>运行器不是安全沙箱：编译及运行的程序具有当前用户权限，能够读取、修改或删除本机文件、访问网络。只运行你信任的代码；停止会尝试终止子进程，关闭页面不保证停止本机任务，可在终端按 Ctrl+C 关闭运行器。</p>">
+<ToolPage tool={tool} howto="<p>安装 Python 3 和 G++，下载独立对拍运行器，在下载目录执行 <code>python yuandian-stress.py</code>（Windows 也可用 <code>py -3 yuandian-stress.py</code>，macOS / Linux 可用 <code>python3 yuandian-stress.py</code>）。保持终端开启；运行器会自动打开本页并连接，默认端口 27124。它与大样例测试器分别启动、分别连接。</p><p>三个 C++ 程序各编译一次。每轮先运行生成器，把同一份标准输入分别交给标准程序和待测程序，再比较输出；发现错误立即停止。生成器从 <code>argv[1]</code> 接收十进制 uint32 种子，请使用确定性随机数生成方式。首轮使用起始种子，后续逐轮递增并按 2³² 回绕；记录失败轮次和种子即可复现输入。默认按空白分隔字段比较，精确模式逐字节比较，不支持浮点误差或自定义比较器。</p><p>源码只发送到本机运行器，不上传本站服务器。每个源码最多 1 MiB，文件需 UTF-8 编码。时间限制对每一轮的每个程序分别生效，耗时是本机墙钟时间，不等同评测机成绩。结果中的输入、标准输出、实际输出可分别下载；新一轮测试会替换旧文件，请及时保存。</p><p>停止会尝试终止子进程，关闭页面不保证停止本机任务，可在终端按 Ctrl+C 关闭运行器。</p>">
   <div id="stress-tool">
     <section class="tt-panel setup">
       <div class="tt-head"><h2 class="tt-label">1. 连接对拍运行器</h2><span id="connection" role="status">尚未连接</span></div>
       <p>需要电脑端 Python 3 和 G++。下载并启动独立运行器，终端会自动打开本页。</p>
       <div class="actions"><a class="tt-btn" href="/downloads/yuandian-stress.py" download="yuandian-stress.py">下载对拍运行器</a><code>python yuandian-stress.py</code></div>
-      <details id="manual-connection"><summary>手动连接 / 连接失败</summary><p>填写终端显示的端口和令牌。允许浏览器访问本地网络，并保持运行器终端开启。令牌仅用于本机请求，不会放进下载链接。</p>
+      <details id="manual-connection"><summary>手动连接 / 连接失败</summary><p>填写终端显示的端口和令牌，允许浏览器访问本地网络并保持终端开启即可；令牌仅用于本机请求。</p>
         <div class="connection-fields"><label for="port">端口<input id="port" class="tt-input" type="number" min="1024" max="65535" value="27124" /></label><label class="token" for="token">连接令牌<input id="token" class="tt-input" type="password" autocomplete="off" spellcheck="false" placeholder="终端显示的 token" /></label><button id="connect" class="tt-btn" type="button">连接</button></div>
       </details>
       <p class="notice"><strong>只运行可信代码。</strong>程序以你的用户权限执行，可读写、删除本机文件或访问网络；本工具不是安全沙箱。</p>

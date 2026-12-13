@@ -23,7 +23,6 @@ const howto = `
   </ol>
   <p><strong>关于分数</strong>：普通和挑战模式全程只允许整数，中间出现 7÷2 会直接判不合法；地狱和六张模式允许分数，很多「看起来无解」的牌其实要绕一下分数，比如 <code>8 ÷ (3 − 8 ÷ 3) = 24</code>。</p>
   <p><strong>关于平方和开方</strong>：挑战及以上模式可以用 <code>√</code> 和 <code>x²</code>，写在算式里就是 <code>√9</code>、<code>(1+2)²</code>。开方只认完全平方数，<code>√5</code> 会直接告诉你开不出来——理由和分数一样，不要近似值。</p>
-  <p>判定用的是精确分数，不是浮点，所以 <code>3.0000000001</code> 这种误差不会误伤你。</p>
 `;
 
 const MODES = [
@@ -178,7 +177,7 @@ const MODES = [
   /* ================= 模式选择 ================= */
   .tf-menu-lead {
     margin: 0 0 14px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-3);
     letter-spacing: 0.04em;
   }
@@ -217,14 +216,14 @@ const MODES = [
     font-weight: 600;
   }
   .tf-mode-note {
-    font-size: 12px;
+    font-size: 14px;
     line-height: 1.5;
     color: var(--ink-3);
   }
   .tf-mode-best {
     margin-top: 6px;
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     color: var(--ink-4);
     font-variant-numeric: tabular-nums;
   }
@@ -234,7 +233,7 @@ const MODES = [
   }
   .tf-menu-tip {
     margin: 16px 0 0;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ink-4);
   }
   .tf-menu-tip kbd {
@@ -245,7 +244,7 @@ const MODES = [
     border-radius: 4px;
     background: var(--paper);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: 14px;
     text-align: center;
   }
 
@@ -286,13 +285,13 @@ const MODES = [
     border-color: var(--accent);
   }
   .tf-badge span {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     letter-spacing: 0.06em;
   }
   .tf-badge i {
     font-style: normal;
-    font-size: 10px;
+    font-size: 14px;
     letter-spacing: 0.14em;
     color: var(--ink-4);
     text-transform: uppercase;
@@ -307,7 +306,7 @@ const MODES = [
     gap: 1px;
   }
   .tf-stat span {
-    font-size: 10.5px;
+    font-size: 14px;
     letter-spacing: 0.14em;
     color: var(--ink-4);
   }
@@ -324,7 +323,7 @@ const MODES = [
     gap: 1px;
   }
   .tf-timer span {
-    font-size: 10.5px;
+    font-size: 14px;
     letter-spacing: 0.14em;
     color: var(--ink-4);
   }
@@ -344,7 +343,7 @@ const MODES = [
     background: var(--paper);
     color: var(--ink-2);
     font: inherit;
-    font-size: 12px;
+    font-size: 14px;
     cursor: pointer;
     transition: border-color 0.18s var(--ease), color 0.18s var(--ease);
   }
@@ -431,7 +430,7 @@ const MODES = [
     border-radius: 3px;
     background: rgba(13, 21, 38, 0.72);
     color: #fff;
-    font-size: 9px;
+    font-size: 14px;
     letter-spacing: 0.08em;
   }
   .tf-card.is-solved {
@@ -458,15 +457,15 @@ const MODES = [
     position: absolute;
     left: 7px;
     top: 5px;
-    font-size: clamp(10px, 1.4vw, 13px);
+    font-size: clamp(14px, 1.6vw, 16px);
     line-height: 1;
-    opacity: 0.5;
+    opacity: 0.7;
   }
 
   .tf-goal {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 14px;
     color: var(--ink-4);
     font-variant-numeric: tabular-nums;
   }
@@ -521,14 +520,14 @@ const MODES = [
   .tf-expr::placeholder {
     color: var(--ink-4);
     font-family: var(--font-body);
-    font-size: 12.5px;
+    font-size: 14px;
     letter-spacing: 0;
   }
 
   .tf-hint {
     margin: 0;
     min-height: 34px;
-    font-size: 12.5px;
+    font-size: 14px;
     line-height: 1.6;
     color: var(--ink-3);
   }
@@ -591,7 +590,7 @@ const MODES = [
     background: var(--paper-2);
     color: var(--ink);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     transition: background-color 0.14s var(--ease), border-color 0.14s var(--ease);
   }
@@ -614,7 +613,7 @@ const MODES = [
     border-radius: 3px;
     background: rgba(255, 255, 255, 0.22);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 14px;
     font-weight: 400;
   }
 
@@ -630,7 +629,7 @@ const MODES = [
     border-radius: var(--radius-sm);
     background: var(--paper-3);
     color: var(--ink);
-    font-size: 13px;
+    font-size: 14px;
     box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
     opacity: 0;
     pointer-events: none;
@@ -668,7 +667,7 @@ const MODES = [
   }
   .tf-result p {
     margin: 0 0 16px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-3);
   }
 
@@ -731,7 +730,7 @@ const MODES = [
     }
     .tf-stat span,
     .tf-timer span {
-      font-size: 9.5px;
+      font-size: 14px;
       letter-spacing: 0.08em;
     }
     .tf-stat b,
@@ -764,12 +763,12 @@ const MODES = [
     }
     .tf-btn {
       padding: 11px 10px;
-      font-size: 13px;
+      font-size: 14px;
     }
     .tf-toast {
       bottom: 12px;
       max-width: calc(100vw - 24px);
-      font-size: 12px;
+      font-size: 14px;
     }
   }
 
@@ -791,7 +790,7 @@ const MODES = [
     }
     .tf-hint {
       min-height: 0;
-      font-size: 11.5px;
+      font-size: 14px;
     }
   }
   /* 普通文字不随窄屏缩成小字；牌面数字、花色和已用标记不变。 */
