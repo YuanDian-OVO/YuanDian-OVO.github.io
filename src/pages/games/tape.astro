@@ -17,10 +17,10 @@ const game = getGame('tape');
 const howto = `
   <p><strong>目标</strong>：让<strong>正在录的这一盘</strong>走到出口。出口被门和激光封着，得靠别的磁带在合适的拍子替你开门、关光。</p>
   <ol>
-    <li>用方向键走，每走一步都在录。门关着时会被挡住原地罚站，那一步也会被如实录下。</li>
+    <li>用方向键走，每走过一格都在录。「等」键只调自己的时点，原地等不会录进磁带；门关着时硬闯会被挡住原地罚站，那一拍会如实录下。</li>
     <li>按<strong>封存</strong>，这盘磁带就存下来，你回到起点录下一盘。每关的磁带数量有限。</li>
     <li>封存的磁带<strong>不会停下</strong>：走到头就倒带回卷，往复循环。周期 = 步数 × 2，列表里会标出来。</li>
-    <li>板只在磁带经过它时被压住，门和光也只在那几拍开或灭。<strong>用「等」键调时</strong>，让最后这盘在正确的拍子穿过去。</li>
+    <li>板只在磁带经过它时被压住，门和光也只在那几拍开或灭。<strong>用「等」键调你到达的时点</strong>，让最后这盘在正确的拍子穿过去。</li>
   </ol>
   <p>踩到亮着的激光，这盘当场作废；门关着时硬闯只会被挡在原地、白白耗一拍。</p>
   <p>录像只是影子——它穿门而过，也不怕激光。门和激光只拦正在录的你。</p>
@@ -733,15 +733,14 @@ const levelData = LEVELS.map((l) => ({
 
   let cellEls = [];
 
-  function paintBoard() {
+  function paintBoard(frameOverride) {
     const board = $('#board');
     const { w, h } = level;
     board.style.gridTemplateColumns = `repeat(${w}, minmax(0, 1fr))`;
     board.replaceChildren();
     cellEls = [];
 
-    const r = simulate(level, tapes, live);
-    const frame = r.last;
+    const frame = frameOverride ?? simulate(level, tapes, live).last;
     const pressed = new Set(frame.pressed);
     const openDoors = new Set(frame.openDoors);
     const activeBeams = new Set(frame.activeBeams);
@@ -912,6 +911,28 @@ const levelData = LEVELS.map((l) => ({
     // 把刚录的这一格改写成真实落点：门关着就原地罚站，那一拍如实记成停着
     const you = r.last.bodies.find((b) => !b.ghost);
     if (you) next[next.length - 1] = [you.x, you.y];
+
+    // 磁带只记录走过的格子：连续的原地等待不录入磁带，杜绝“录一段等待 = 常压板”的漏洞。
+    // 撞门罚站仍照实记录（那一拍道具确实停在那），否则会破坏原有谜题。
+    const tail = next[next.length - 1];
+    const prev = next[next.length - 2];
+    const isDwellIntent = dx === 0 && dy === 0; // 玩家按了“等”
+    if (isDwellIntent && prev && prev[0] === tail[0] && prev[1] === tail[1]) {
+      // 这一拍不进磁带；但幽灵照常走过这一拍。临时用重复末格推进 simulate 一拍，
+      // 画面里身体/trail 仍停在原处，拍数照走。
+      const ghostAdvance = live.concat([[you.x, you.y]]);
+      const r2 = simulate(level, tapes, ghostAdvance);
+      if (r2.status === 'dead') {
+        // 等待时激光被磁带关掉/打开都可能要命：按真实结算处理
+        live = [[level.spawn.x, level.spawn.y]];
+        paintAll();
+        toast('踩到激光了，这一盘作废。其他磁带还在。', 'bad');
+        return;
+      }
+      paintBoard(r2.last);
+      paintHead();
+      return;
+    }
     live = next;
     paintBoard();
     paintHead();
