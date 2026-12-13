@@ -24,6 +24,7 @@ const howto = `
     <li>每层买满 <strong>10 台</strong>，那一层产量翻倍。第一层永远不过时。</li>
   </ol>
   <p>攒够<strong>制程</strong>门槛可以重置：每层归零，换来永久 ${'+10%'} 的产量。离线按 50% 效率补，最多补 8 小时。</p>
+  <p>制程 3 之后还能<strong>飞升</strong>：制程归零换永久纪元加成，解锁可装备的遗物。</p>
 `;
 ---
 
@@ -68,6 +69,21 @@ const howto = `
         <span>用晶片买来的奖励 · 按制程解锁</span>
       </div>
       <div class="cy-automations" id="automations"></div>
+    </section>
+
+    <section class="cy-panel cy-ascend-panel">
+      <div class="cy-panel-head">
+        <h2>飞升</h2>
+        <span id="ascendNote">制程归零，换永久纪元加成</span>
+      </div>
+      <div class="cy-ascend-row">
+        <div>
+          <b id="epochName">0 纪元 · 微米</b>
+          <p id="epochEffect">下次飞升需要制程 3</p>
+        </div>
+        <button class="cy-extra-btn" id="ascendBtn" type="button" disabled>飞升</button>
+      </div>
+      <div class="cy-relics" id="relics"></div>
     </section>
 
     <div class="cy-main">
@@ -176,6 +192,11 @@ const howto = `
   import {
     AUTOMATIONS, automationUnlocked, buyAutomation, autoThermalDecision, autoBuyPick,
   } from '../../games/carry/automation.js';
+  import {
+    RELICS, EQUIP_SLOTS, epochName, ascendRequirement, canAscend, ascensionGain,
+    ascendState, ascensionBonuses, newlyUnlockedRelics, relicById,
+    toggleEquip, equippedEffects,
+  } from '../../games/carry/ascension.js';
 
   const $ = (sel) => document.querySelector(sel);
   const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => (
@@ -197,16 +218,22 @@ const howto = `
   // 二期：挑战奖励和自动化解锁后也进同一组加成。
   let achBonus = achievementBonuses(state.achievements || []);
   let chBonus = challengeBonuses(state.completedChallenges || []);
+  let ascBonus = ascensionBonuses(state.ascensions || 0);
+  let relicEffect = equippedEffects(state.equipped || []);
   let multiplier = 1;
+  let offlineEfficiency = 1;
   let autoBuyAt = 0;
   let manualHold = false; // 玩家实际按下的状态，自动化另算
 
   function refreshMultiplier() {
     achBonus = achievementBonuses(state.achievements || []);
     chBonus = challengeBonuses(state.completedChallenges || []);
+    ascBonus = ascensionBonuses(state.ascensions || 0);
+    relicEffect = equippedEffects(state.equipped || []);
     multiplier = chipRateMultiplier(state.chips || 0) * dailyMultiplier(state.daily)
-      * (1 + achBonus.rate + chBonus.rate)
-      * (1 + achBonus.clock + chBonus.clock);
+      * (1 + achBonus.rate + chBonus.rate + ascBonus.rate + relicEffect.rate)
+      * (1 + achBonus.clock + chBonus.clock + ascBonus.clock + relicEffect.clock);
+    offlineEfficiency = 1 + ascBonus.offline + relicEffect.offline;
   }
   refreshMultiplier();
 
@@ -246,14 +273,15 @@ const howto = `
     const elapsed = Date.now() - state.savedAt;
     if (!state.savedAt || elapsed < 60 * 1000) return;
     const rate = baseRate(state.owned) * processMultiplier(state.process) * multiplier;
-    const gain = offlineGain(rate, elapsed);
+    const gain = offlineGain(rate, elapsed, offlineEfficiency);
     if (gain < 1) return;
     state.money += gain;
     state.earned += gain;
     state.lifetime += gain;
+    const pct = Math.round(50 * offlineEfficiency);
     const el = $('#offline');
     el.hidden = false;
-    el.innerHTML = `离开了 <b>${formatDuration(elapsed)}</b>，按 50% 效率补了 <b>${format(gain)}</b> 算力。`;
+    el.innerHTML = `离开了 <b>${formatDuration(elapsed)}</b>，按 ${pct}% 效率补了 <b>${format(gain)}</b> 算力。`;
   }());
 
   /* ---------- 绘制：顶部读数 ---------- */
@@ -262,7 +290,8 @@ const howto = `
   // 之前这里混用了 Date.now()（纪元毫秒，比 performance.now() 大十几个数量级），
   // 结果「宕机」永远判定为 false：温度条不变红、产出也不停。
   const isDown = () => downUntil > performance.now();
-  const heatCapNow = () => heatCap(state.coolers) + achBonus.cap + chBonus.cap;
+  const heatCapNow = () => heatCap(state.coolers) + achBonus.cap + chBonus.cap + ascBonus.cap + relicEffect.cap;
+  const coolRateNow = () => coolRate(state.coolers) + relicEffect.cool;
 
   function moneyPerSecond() {
     return totalRate({ owned: state.owned, process: state.process, holding, shutDown: isDown() })
@@ -352,7 +381,7 @@ const howto = `
   function paintCooler() {
     const cost = coolerCost(state.coolers);
     $('#coolerCount').textContent = `${state.coolers} 台`;
-    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCapNow())} · 降温 ${Math.round(coolRate(state.coolers))}/秒`;
+    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCapNow())} · 降温 ${Math.round(coolRateNow())}/秒`;
     $('#coolerCost').textContent = format(cost);
     const buy = $('#coolerBtn');
     buy.classList.toggle('is-locked', state.money < cost);
@@ -454,8 +483,36 @@ const howto = `
     }).join('');
   }
 
+  function paintAscension() {
+    const host = $('#relics');
+    const n = state.ascensions || 0;
+    const need = ascendRequirement(n);
+    const ready = canAscend(state.process, n);
+    const gain = ascensionGain(state.process, n);
+    $('#epochName').textContent = `${n} 纪元 · ${epochName(n)}`;
+    $('#epochEffect').textContent = ready
+      ? `可飞升 +${gain} 纪元 · 制程归零 · 产量 +${Math.round(ascBonus.rate * 100)}% → +${Math.round(ascensionBonuses(n + gain).rate * 100)}%`
+      : `下次飞升需要制程 ${need}（当前 ${state.process}）· 产量 +${Math.round(ascBonus.rate * 100)}% / 离线 +${Math.round(ascBonus.offline * 100)}%`;
+    $('#ascendBtn').disabled = !ready;
+    $('#ascendBtn').textContent = ready ? `飞升 +${gain}` : `还差 ${Math.max(0, need - state.process)} 级制程`;
+    if (!host) return;
+    const owned = new Set(state.relics || []);
+    const equippedList = state.equipped || [];
+    host.innerHTML = RELICS.map((r) => {
+      const has = owned.has(r.id);
+      const on = equippedList.includes(r.id);
+      const full = equippedList.length >= EQUIP_SLOTS;
+      const label = !has ? `纪元 ${r.epoch} 解锁` : on ? '卸下' : full ? '装备位已满' : '装备';
+      return `<div class="cy-relic ${has ? 'is-owned' : 'is-locked'} ${on ? 'is-equipped' : ''}" data-relic="${r.id}">
+        <b>${has ? escapeHtml(r.name) : '???'}</b>
+        <span>${escapeHtml(r.desc)}</span>
+        <em>${has ? (on ? '生效中' : '未装备') : `纪元 ${r.epoch}`}</em>
+        <button class="cy-extra-btn" type="button" data-relic-btn="${r.id}" ${!has || (!on && !canEquip(state.relics, state.equipped, r.id)) ? 'disabled' : ''}>${label}</button>
+      </div>`;
+    }).join('');
+  }
+
   function paintDaily() {
-    const claimed = state.daily?.claimed && state.daily?.day === dayKey();
     const btn = $('#dailyBtn');
     btn.disabled = claimed;
     btn.textContent = claimed ? '已领取' : '领取';
@@ -522,6 +579,7 @@ const howto = `
       paintDaily();
       paintChallenges();
       paintAutomations();
+      paintAscension();
     }
 
     if (now - saveAt > 5000) {
@@ -547,7 +605,7 @@ const howto = `
         checkAchievements();
       }
     } else {
-      heat = Math.max(0, heat - (coolRate(state.coolers) * dt) / 1000);
+      heat = Math.max(0, heat - (coolRateNow() * dt) / 1000);
     }
 
     // 产出
@@ -838,6 +896,7 @@ const howto = `
     paintDaily();
     paintChallenges();
     paintAutomations();
+    paintAscension();
     save();
   });
 
@@ -892,6 +951,7 @@ const howto = `
     paintReset();
     paintQuests();
     paintChallenges();
+    paintAscension();
     paintAchievements();
     paintHead();
     paintHeat();
@@ -914,9 +974,68 @@ const howto = `
     refreshMultiplier();
     paintAutomations();
     paintDaily();
+    paintAscension();
     paintAchievements();
     const a = AUTOMATIONS.find((x) => x.id === res.id);
     toast(`自动化 · ${a.name} 已解锁`);
+    save();
+  });
+
+  /* ---------- 交互：飞升 / 遗物 ---------- */
+
+  $('#ascendBtn').addEventListener('click', () => {
+    if (!canAscend(state.process, state.ascensions || 0)) return;
+    const result = ascendState(state.process, state.ascensions || 0);
+    state.ascensions = result.ascensions;
+    state.process = result.process;
+    // 飞升像重置一样清本轮，但永久进度（晶片/成就/挑战/遗物）全部保留。
+    for (const tier of TIERS) state.owned[tier.id] = 0;
+    state.owned[1] = 1 + (relicEffect.startRelays || 0);
+    state.coolers = 0;
+    state.money = 0;
+    state.earned = 0;
+    state.best = 0;
+    heat = 0;
+    downUntil = 0;
+    setHolding(false);
+    manualHold = false;
+    const fresh = newlyUnlockedRelics(state.relics || [], state.ascensions);
+    if (fresh.length) {
+      state.relics = [...(state.relics || []), ...fresh];
+      for (const id of fresh) toast(`遗物解锁 · ${relicById(id).name} · ${relicById(id).desc}`);
+    }
+    refreshMultiplier();
+    checkAchievements();
+    state.quests = refillQuests(state.quests, state, Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * multiplier));
+    paintTiers();
+    paintCooler();
+    paintReset();
+    paintQuests();
+    paintChallenges();
+    paintAscension();
+    paintAchievements();
+    paintHead();
+    paintHeat();
+    toast(`飞升完成 · 进入 ${epochName(state.ascensions)}纪元 · +${result.gain} 级`);
+    save();
+  });
+
+  $('#relics').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-relic-btn]');
+    if (!b || b.disabled) return;
+    const id = b.dataset.relicBtn;
+    if (!(state.relics || []).includes(id)) return;
+    const res = toggleEquip(state.equipped || [], id);
+    if (!res.ok) {
+      toast(res.error);
+      return;
+    }
+    state.equipped = res.equipped;
+    refreshMultiplier();
+    paintAscension();
+    paintHead();
+    paintHeat();
+    toast(`${res.action === 'equip' ? '装备' : '卸下'} · ${relicById(id).name}`);
     save();
   });
 
@@ -940,6 +1059,7 @@ const howto = `
   paintDaily();
   paintChallenges();
   paintAutomations();
+  paintAscension();
   paintHead();
   paintHeat();
   requestAnimationFrame(tick);
@@ -1540,6 +1660,37 @@ const howto = `
   .cy-chal .cy-extra-btn, .cy-auto .cy-extra-btn { align-self: flex-start; }
   .cy-auto { flex-direction: row; align-items: center; justify-content: space-between; }
   .cy-auto.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+  /* 三期：飞升 / 遗物 */
+  .cy-ascend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0 6px;
+  }
+  .cy-ascend-row b { font-size: 15px; font-weight: 600; }
+  .cy-ascend-row p { margin: 4px 0 0; font-size: 11.5px; color: var(--ink-3); line-height: 1.5; }
+  .cy-relics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .cy-relic {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+  }
+  .cy-relic.is-equipped { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .cy-relic.is-locked { opacity: .55; }
+  .cy-relic b { font-size: 12px; font-weight: 600; }
+  .cy-relic span { font-size: 11px; color: var(--ink-3); line-height: 1.45; }
+  .cy-relic em { font-size: 10.5px; font-style: normal; color: var(--ink-4); }
+  .cy-relic .cy-extra-btn { align-self: flex-start; }
   .cy-quests, .cy-achievements {
     display: flex;
     flex-direction: column;

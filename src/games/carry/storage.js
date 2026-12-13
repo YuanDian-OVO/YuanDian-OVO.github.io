@@ -7,10 +7,11 @@
  */
 import { TIERS, TIER_COUNT, processGain } from './economy.js';
 import { challengeById } from './challenges.js';
+import { relicById, EQUIP_SLOTS } from './ascension.js';
 
 const STORE_KEY = 'yd-carry';
 const FILE_FORMAT = 'yuandian.carry.progress';
-const FILE_VERSION = 3;
+const FILE_VERSION = 4;
 export const MAX_FILE_BYTES = 64 * 1024;
 
 /** 数值上限：超过这个就当存档坏了，避免 Infinity 把整个经济算崩 */
@@ -43,6 +44,10 @@ export function freshState() {
     completedChallenges: [],
     activeChallenge: null,
     automation: { thermal: false, manager: false },
+    // 三期内容：飞升把制程归零换永久纪元；遗物跨轮保留，最多装备 3 件。
+    ascensions: 0,
+    relics: [],
+    equipped: [],
   };
 }
 
@@ -119,6 +124,17 @@ export function normalizeState(raw) {
     : null;
   const auto = raw.automation && typeof raw.automation === 'object' ? raw.automation : {};
   s.automation = { thermal: auto.thermal === true, manager: auto.manager === true };
+
+  // 三期新增字段。v3 存档没有这些键，给默认值；未知遗物 id 一律丢弃。
+  s.ascensions = int(raw.ascensions, 0, 12, 0);
+  const relics = Array.isArray(raw.relics)
+    ? raw.relics.filter((id) => typeof id === 'string' && !!relicById(id))
+    : [];
+  s.relics = [...new Set(relics)].slice(0, 10);
+  const equipped = Array.isArray(raw.equipped)
+    ? raw.equipped.filter((id) => typeof id === 'string' && s.relics.includes(id))
+    : [];
+  s.equipped = [...new Set(equipped)].slice(0, EQUIP_SLOTS);
   return s;
 }
 
@@ -171,6 +187,8 @@ export function toPortable(state, now = new Date()) {
       chips: state.chips || 0,
       achievements: (state.achievements || []).length,
       activeChallenge: state.activeChallenge || null,
+      ascensions: state.ascensions || 0,
+      relics: (state.relics || []).length,
     },
     state: {
       owned: state.owned,
@@ -188,6 +206,9 @@ export function toPortable(state, now = new Date()) {
       completedChallenges: state.completedChallenges || [],
       activeChallenge: state.activeChallenge || null,
       automation: state.automation || { thermal: false, manager: false },
+      ascensions: state.ascensions || 0,
+      relics: state.relics || [],
+      equipped: state.equipped || [],
     },
   };
 }

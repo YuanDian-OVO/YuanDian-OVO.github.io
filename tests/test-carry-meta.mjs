@@ -1,7 +1,8 @@
 /**
- * 进位「一期 + 二期」纯逻辑测试：node tests/test-carry-meta.mjs
+ * 进位「一期 + 二期 + 三期」纯逻辑测试：node tests/test-carry-meta.mjs
  * 一期：合约推进/完成/过期、每日补给、晶片倍率、成就解锁与加成、存档迁移。
  * 二期：挑战解锁/目标/约束/奖励/进度、自动化购买与决策、v2→v3 迁移。
+ * 三期：飞升门槛/加成/遗物装备、离线效率、v3→v4 迁移。
  */
 import assert from 'node:assert/strict';
 import {
@@ -20,7 +21,12 @@ import {
   AUTOMATIONS, automationById, automationUnlocked, buyAutomation,
   autoThermalDecision, autoBuyPick,
 } from '../src/games/carry/automation.js';
-import { resetThreshold } from '../src/games/carry/economy.js';
+import { resetThreshold, offlineGain } from '../src/games/carry/economy.js';
+import {
+  ascendRequirement, canAscend, ascensionGain, ascendState, ascensionBonuses,
+  relicsForAscensions, newlyUnlockedRelics, toggleEquip, equippedEffects,
+  RELICS, EQUIP_SLOTS,
+} from '../src/games/carry/ascension.js';
 import { freshState, normalizeState } from '../src/games/carry/storage.js';
 
 const now = Date.UTC(2026, 11, 13, 5, 30, 0); // 北京时间 13:30
@@ -176,5 +182,67 @@ const v3Full = normalizeState({
 assert.deepEqual(v3Full.completedChallenges, ['no-coolers']); // 去重 + 未知丢弃
 assert.equal(v3Full.activeChallenge, 'hot-runs');
 assert.deepEqual(v3Full.automation, { thermal: true, manager: false });
+
+// --- 三期：飞升 ---
+assert.equal(ascendRequirement(0), 3);
+assert.equal(ascendRequirement(2), 7);
+assert.equal(canAscend(2, 0), false);
+assert.equal(canAscend(3, 0), true);
+assert.equal(ascensionGain(7, 0), 3);  // 门槛 3 / 5 / 7 都满足，连升三级
+assert.equal(ascensionGain(3, 2), 0);
+const asc = ascendState(8, 1);
+assert.equal(asc.gain, 2);   // 门槛 5 / 7 都满足
+assert.equal(asc.process, 0);
+assert.equal(asc.ascensions, 3);
+const ab = ascensionBonuses(4);
+assert.ok(Math.abs(ab.rate - 1) < 1e-9);
+assert.ok(Math.abs(ab.offline - 0.4) < 1e-9);
+assert.equal(ab.cap, 48);
+assert.ok(Math.abs(ab.clock - 0.2) < 1e-9);
+// 封顶
+assert.equal(ascensionBonuses(99).rate, 3);
+assert.equal(ascensionBonuses(99).offline, 0.5);
+
+// --- 三期：遗物 ---
+assert.deepEqual(relicsForAscensions(0), []);
+assert.deepEqual(relicsForAscensions(2), ['seed', 'mirror']);
+assert.deepEqual(newlyUnlockedRelics(['seed'], 3), ['mirror', 'fan']);
+const eq1 = toggleEquip([], 'seed');
+assert.deepEqual(eq1.equipped, ['seed']);
+const eq2 = toggleEquip(eq1.equipped, 'mirror');
+assert.deepEqual(eq2.equipped, ['seed', 'mirror']);
+const eqFull = toggleEquip(eq2.equipped, 'fan');
+assert.deepEqual(eqFull.equipped, ['seed', 'mirror', 'fan']);
+// 第四件会被拒绝，返回原列表
+const eqReject = toggleEquip(eqFull.equipped, 'hourglass');
+assert.equal(eqReject.ok, false);
+assert.deepEqual(eqReject.equipped, eqFull.equipped);
+assert.deepEqual(toggleEquip(eqFull.equipped, 'mirror').equipped, ['seed', 'fan']);
+const eff = equippedEffects(['seed', 'fan', 'hourglass']);
+assert.equal(eff.startRelays, 3);
+assert.equal(eff.cap, 40);
+assert.equal(eff.cool, 5);
+assert.equal(eff.clock, 0.5);
+assert.equal(RELICS.length, 6);
+assert.equal(EQUIP_SLOTS, 3);
+
+// 三线效率：离线效率可叠加，封顶 100%
+const base = offlineGain(100, 3600_000);
+assert.ok(Math.abs(base - 100 * 0.5 * 3600) < 1e-6);
+const boosted = offlineGain(100, 3600_000, 1.5);
+assert.ok(Math.abs(boosted - 100 * 0.75 * 3600) < 1e-6);
+assert.ok(Math.abs(offlineGain(100, 3600_000, 99) - 100 * 3600) < 1e-6);
+
+// --- 存档迁移（v3 → v4，三期字段） ---
+const v3FullState = normalizeState({
+  ...v2, ascensions: 2, relics: ['seed', 'mirror', 'bogus', 'seed'],
+  equipped: ['mirror', 'fan'], // fan 没持有，会被丢弃
+});
+assert.equal(v3FullState.ascensions, 2);
+assert.deepEqual(v3FullState.relics, ['seed', 'mirror']); // 去重 + 未知丢弃
+assert.deepEqual(v3FullState.equipped, ['mirror']);       // 未持有的装备被清掉
+// 老存档（连 v3 字段都没有）默认值
+assert.deepEqual(normalizeState({}).relics, []);
+assert.equal(normalizeState({}).ascensions, 0);
 
 console.log('carry meta tests: ALL PASS');

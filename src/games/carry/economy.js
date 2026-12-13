@@ -192,11 +192,12 @@ export function totalRate(s) {
 export const OFFLINE_EFFICIENCY = 0.5;
 export const OFFLINE_CAP_MS = 8 * 3600 * 1000;
 
-export function offlineGain(rate, elapsedMs) {
+export function offlineGain(rate, elapsedMs, efficiency = 1) {
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
   if (!Number.isFinite(rate) || rate <= 0) return 0;
   const ms = Math.min(elapsedMs, OFFLINE_CAP_MS);
-  return rate * OFFLINE_EFFICIENCY * (ms / 1000);
+  // efficiency 是叠加在基础 50% 之上的倍率（纪元 + 遗物），总效率封顶 100%。
+  return rate * Math.min(1, OFFLINE_EFFICIENCY * efficiency) * (ms / 1000);
 }
 
 /* ---------- 8. 数字显示 ---------- */

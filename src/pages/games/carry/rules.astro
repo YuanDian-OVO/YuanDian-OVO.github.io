@@ -4,6 +4,7 @@ import { TIERS, BATCH, RESET_BASE, OFFLINE_CAP_MS, HEAT_RATE, BASE_CAP, BASE_COO
 import { ACHIEVEMENTS } from '../../../games/carry/achievements.js';
 import { CHALLENGES, CHALLENGE_UNLOCK_PROCESS } from '../../../games/carry/challenges.js';
 import { AUTOMATIONS } from '../../../games/carry/automation.js';
+import { RELICS, FIRST_ASCEND_PROCESS, ASCEND_PROCESS_STEP, EQUIP_SLOTS, ASCEND_RATE_BONUS, ASCEND_OFFLINE_BONUS, ASCEND_CAP_BONUS, ASCEND_CLOCK_BONUS } from '../../../games/carry/ascension.js';
 
 const tierRows = TIERS.map((t) => `
   <tr>
@@ -27,6 +28,12 @@ const automationRows = AUTOMATIONS.map((a) => `
     <td>${a.cost} 枚晶片</td>
     <td>制程 ${a.unlockProcess}</td>
     <td>${a.desc}</td>
+  </tr>`).join('');
+const relicRows = RELICS.map((r) => `
+  <tr>
+    <td>${r.name}</td>
+    <td>${r.epoch} 纪元</td>
+    <td>${r.desc}</td>
   </tr>`).join('');
 
 const sections = [
@@ -136,6 +143,20 @@ const sections = [
         <thead><tr><th>自动化</th><th>花费</th><th>解锁</th><th>效果</th></tr></thead>
         <tbody>${automationRows}</tbody>
       </table>
+    `,
+  },
+  {
+    id: 'phase3',
+    title: '飞升 · 遗物',
+    html: `
+      <p>制程 ${FIRST_ASCEND_PROCESS} 之后可以<strong>飞升</strong>：把制程归零，换来一级永久的<strong>纪元</strong>。之后每级飞升的门槛是制程 ${FIRST_ASCEND_PROCESS} + ${ASCEND_PROCESS_STEP}×(当前纪元)，一次攒够可以连升多级。</p>
+      <p>每级纪元给永久加成：产量 +${Math.round(ASCEND_RATE_BONUS * 100)}%、离线效率 +${Math.round(ASCEND_OFFLINE_BONUS * 100)}%、安全窗 +${ASCEND_CAP_BONUS}、超频倍率 +${Math.round(ASCEND_CLOCK_BONUS * 100)}%。晶片、成就、挑战和遗物都跨飞升保留，只有本轮的建筑、散热器和现金归零。</p>
+      <p>飞升到指定纪元会自动解锁<strong>遗物</strong>，最多同时装备 ${EQUIP_SLOTS} 件，换装免费：</p>
+      <table>
+        <thead><tr><th>遗物</th><th>解锁纪元</th><th>装备效果</th></tr></thead>
+        <tbody>${relicRows}</tbody>
+      </table>
+      <p class="rule-tip">飞升比制程重置更狠，但奖励也更厚——它把「离线挂机」「长时间按住超频」这些此前没人管的行为都变成了长期目标。</p>
     `,
   },
 ];
