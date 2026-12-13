@@ -6,6 +6,13 @@ import { GAMES, READY_GAMES } from '../../games/registry.js';
 import DensityToggle from '../../components/DensityToggle.astro';
 
 const upcoming = GAMES.filter((g) => !g.ready);
+
+// 从注册表汇总标签，按数量从多到少排，作为筛选按钮
+const tagCount = {};
+for (const g of READY_GAMES) for (const t of g.tags) tagCount[t] = (tagCount[t] || 0) + 1;
+const tags = Object.entries(tagCount).sort(
+  (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh')
+);
 ---
 
 <Base
@@ -23,13 +30,35 @@ const upcoming = GAMES.filter((g) => !g.ready);
   <section class="section" style="padding-top: 32px;">
     <div class="wrap">
       <div class="hall-toolbar">
-        <p class="hall-count">{READY_GAMES.length} 款小游戏</p>
+        <div class="search-box">
+          <Icon name="search" size={16} />
+          <input
+            type="search"
+            id="game-search"
+            placeholder="搜索游戏…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索游戏"
+          />
+        </div>
         <DensityToggle />
       </div>
 
-      <div class="hall">
+      <div class="chips" id="game-chips">
+        <button class="chip" data-tag="all" aria-pressed="true">全部 <b>{READY_GAMES.length}</b></button>
+        {tags.map(([t, c]) => (
+          <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
+        ))}
+      </div>
+      <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
+
+      <div class="hall" id="hall">
         {READY_GAMES.map((g) => (
-          <div class="hall-card reveal">
+          <div
+            class="hall-card reveal"
+            data-tags={g.tags.join(' ')}
+            data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
+          >
             <a
               class="hall-cover"
               href={`/games/${g.slug}/`}
@@ -48,7 +77,8 @@ const upcoming = GAMES.filter((g) => !g.ready);
               <p class="hall-desc">{g.desc}</p>
               <div class="hall-foot">
                 <div class="tool-tags">
-                  <span class="tag">{g.pace}</span>
+                  {g.tags.map((t) => <span class="tag" data-tag={t}>{t}</span>)}
+                  <span class="tag tag-pace">{g.pace}</span>
                 </div>
                 <div class="hall-links">
                   {g.rules && (
@@ -71,7 +101,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
         ))}
 
         {upcoming.map((g) => (
-          <div class="hall-card is-soon">
+          <div class="hall-card is-soon" data-soon="1">
             <div class="hall-body">
               <div class="hall-top">
                 <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
@@ -257,4 +287,82 @@ const upcoming = GAMES.filter((g) => !g.ready);
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  .hall-toolbar .search-box {
+    flex: 1 1 260px;
+    max-width: 360px;
+  }
+  .hall-empty {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--ink-3);
+    font-size: 15px;
+  }
 </style>
+
+<script>
+  const chips = document.getElementById('game-chips');
+  const search = document.getElementById('game-search');
+  const countLine = document.getElementById('game-count');
+  const hall = document.getElementById('hall');
+  const cards = [...hall.querySelectorAll('.hall-card:not([data-soon])')];
+  const total = cards.length;
+  let tag = 'all';
+  let q = '';
+
+  let empty = hall.querySelector('.hall-empty');
+  if (!empty) {
+    empty = document.createElement('p');
+    empty.className = 'hall-empty';
+    empty.hidden = true;
+    empty.textContent = '没有符合条件的游戏。';
+    hall.appendChild(empty);
+  }
+
+  function apply() {
+    let shown = 0;
+    for (const card of cards) {
+      const okTag = tag === 'all' || (card.dataset.tags || '').split(' ').includes(tag);
+      const okQ = !q || (card.dataset.search || '').includes(q);
+      const ok = okTag && okQ;
+      card.hidden = !ok;
+      if (ok) shown++;
+    }
+    empty.hidden = shown > 0;
+    countLine.textContent = q || tag !== 'all'
+      ? `找到 ${shown} 款游戏`
+      : `${total} 款小游戏`;
+  }
+
+  chips.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    tag = btn.dataset.tag;
+    chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+    apply();
+  });
+
+  let timer;
+  search.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      q = search.value.trim().toLowerCase();
+      apply();
+    }, 120);
+  });
+
+  document.addEventListener('keydown', (e) => {
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      search.focus();
+    }
+    if (e.key === 'Escape' && document.activeElement === search) {
+      search.value = '';
+      q = '';
+      apply();
+      search.blur();
+    }
+  });
+
+  apply();
+</script>

@@ -66,11 +66,20 @@ const levelData = LEVELS.map((l) => ({
           <b id="beat">0</b>
         </div>
         <div class="tp-nav">
+          <button class="tp-icon" id="levelBtn" type="button" aria-label="选择关卡" title="选关 / 重玩已过关">▦</button>
           <button class="tp-icon" id="prevBtn" type="button" aria-label="上一关">←</button>
           <button class="tp-icon" id="nextBtn" type="button" aria-label="下一关">→</button>
           <button class="tp-icon" id="resetBtn" type="button" aria-label="重来这一关">↺</button>
         </div>
       </div>
+    </div>
+
+    <div class="tp-levels" id="levels" hidden>
+      <div class="tp-levels-head">
+        <b>选择关卡</b>
+        <span>点已通关的关卡可以重玩</span>
+      </div>
+      <div class="tp-levels-grid" id="levelGrid"></div>
     </div>
 
     <p class="tp-hint" id="hint">先录一盘走去站在压力板上。</p>
@@ -218,6 +227,83 @@ const levelData = LEVELS.map((l) => ({
     padding: 10px 13px;
     border-left: 2px solid var(--accent);
     background: color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+
+  /* ---------- 选关面板 ---------- */
+  .tp-levels {
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--paper-2);
+  }
+  .tp-levels[hidden] { display: none; }
+  .tp-levels-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tp-levels-head b {
+    font-size: 15px;
+    color: var(--ink);
+  }
+  .tp-levels-head span {
+    font-size: 12px;
+    color: var(--ink-4);
+  }
+  .tp-levels-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tp-level-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 9px 11px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
+    color: var(--ink-2);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .16s var(--ease), color .16s var(--ease), background .16s var(--ease);
+  }
+  .tp-level-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .tp-level-btn:disabled {
+    opacity: .4;
+    cursor: default;
+  }
+  .tp-level-btn b {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .tp-level-btn span {
+    font-size: 11px;
+    color: var(--ink-4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .tp-level-btn.is-current {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+    color: var(--accent);
+  }
+  .tp-level-btn.is-done b::after {
+    content: ' ✓';
+    color: var(--accent);
+    font-size: 12px;
+  }
+  @media (max-width: 620px) {
+    .tp-levels-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
 
   /* ---------- 主体 ---------- */
@@ -603,9 +689,10 @@ const levelData = LEVELS.map((l) => ({
     try {
       const raw = JSON.parse(localStorage.getItem(STORE) || 'null');
       if (!raw) return;
-      if (typeof raw.unlocked === 'number') unlocked = Math.max(1, Math.min(10, raw.unlocked));
+      const n = levelData.length;
+      if (typeof raw.unlocked === 'number') unlocked = Math.max(1, Math.min(n, raw.unlocked));
       if (raw.completed && typeof raw.completed === 'object') completed = raw.completed;
-      if (typeof raw.current === 'number') levelIndex = Math.max(0, Math.min(9, raw.current));
+      if (typeof raw.current === 'number') levelIndex = Math.max(0, Math.min(n - 1, raw.current));
     } catch (e) {
       /* 隐私模式，忽略 */
     }
@@ -733,6 +820,34 @@ const levelData = LEVELS.map((l) => ({
     $('#sealBtn').disabled = live.length < 2 || tapes.length + 1 >= cap;
     $('#undoBtn').disabled = live.length < 2;
     $('#delBtn').disabled = tapes.length === 0;
+    paintLevelGrid();
+  }
+
+  /** 选关面板：已通关或已解锁的都能点进去重玩 */
+  function paintLevelGrid() {
+    const grid = $('#levelGrid');
+    if (!grid) return;
+    grid.replaceChildren();
+    levelData.forEach((d, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tp-level-btn';
+      if (i === levelIndex) btn.classList.add('is-current');
+      if (completed[i]) btn.classList.add('is-done');
+      const canPlay = i < unlocked; // 已解锁的关卡都能点，通关的可以重玩
+      btn.disabled = !canPlay;
+      const no = document.createElement('b');
+      no.textContent = String(i + 1).padStart(2, '0');
+      const name = document.createElement('span');
+      name.textContent = completed[i] ? d.name : (canPlay ? d.name : '未解锁');
+      btn.append(no, name);
+      btn.title = completed[i] ? `${d.name}（已通关，可重玩）` : (canPlay ? d.name : '先过前面的关卡');
+      btn.addEventListener('click', () => {
+        loadLevel(i);
+        $('#levels').hidden = true;
+      });
+      grid.appendChild(btn);
+    });
   }
 
   function paintTapes() {
@@ -901,6 +1016,11 @@ const levelData = LEVELS.map((l) => ({
   $('#sealBtn').addEventListener('click', seal);
   $('#undoBtn').addEventListener('click', undo);
   $('#delBtn').addEventListener('click', delTape);
+  $('#levelBtn').addEventListener('click', () => {
+    const panel = $('#levels');
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) paintLevelGrid();
+  });
   $('#resetBtn').addEventListener('click', () => loadLevel(levelIndex));
   $('#prevBtn').addEventListener('click', () => {
     if (levelIndex > 0) loadLevel(levelIndex - 1);
