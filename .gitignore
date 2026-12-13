@@ -25,3 +25,8 @@ shots/
 
 # 本地临时脚本
 .tooling/
+.tmp-esbuild/
+
+# Python 运行器测试缓存
+__pycache__/
+*.pyc

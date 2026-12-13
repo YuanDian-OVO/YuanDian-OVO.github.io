@@ -298,8 +298,8 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 18 张（含 2 个未上线）', results.tools.cardCount === 18, String(results.tools.cardCount));
-  check('可用工具链接 16 个', results.tools.links.length === 16, String(results.tools.links.length));
+  check('工具卡共 19 张（含 2 个未上线）', results.tools.cardCount === 19, String(results.tools.cardCount));
+  check('可用工具链接 17 个', results.tools.links.length === 17, String(results.tools.links.length));
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 6 张', results.tools.filterCode.visible === 6, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
@@ -695,8 +695,8 @@ async function main() {
     height: Math.round(document.querySelector('.oi-card')?.getBoundingClientRect().height || 0),
   }))()`);
   check('OI 页标题', results.oi.title === 'OI · 原点', results.oi.title);
-  check('OI 页有 4 个板块', results.oi.cards === 4, String(results.oi.cards));
-  check('OI 板块暂时都是占位（点不开）', results.oi.links.every((h) => h === null), JSON.stringify(results.oi.links));
+  check('OI 页有测试器和 4 个板块', results.oi.cards === 5, String(results.oi.cards));
+  check('OI 测试器可访问，其他板块仍为占位', results.oi.links.filter((h) => h === '/tools/judge/').length === 1 && results.oi.soon === 4, JSON.stringify(results.oi.links));
   check('OI 页导航高亮', results.oi.current === 'OI', String(results.oi.current));
   check('导航里有「OI」', results.oi.nav.includes('OI'), results.oi.nav.join('/'));
   if (WANT_SHOTS) await shot('oi-1440', { height: 900 });
@@ -1068,7 +1068,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 37 个页面', results.infra.sitemapCount === 37, String(results.infra.sitemapCount));
+  check('sitemap 收录 38 个页面', results.infra.sitemapCount === 38, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

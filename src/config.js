@@ -33,6 +33,7 @@ export const NAV = [
 export const CATEGORIES = [
   { key: 'text', label: '文本' },
   { key: 'code', label: '编码' },
+  { key: 'oi', label: 'OI' },
   { key: 'image', label: '图像' },
   { key: 'calc', label: '计算' },
   { key: 'web', label: '网页' },

@@ -1,0 +1,137 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+const tool = getTool('judge');
+---
+<ToolPage tool={tool} howto="<p>首次使用需安装 Python 3 和 G++，下载并启动本地运行器。运行器会自动打开带连接信息的本页；保持终端窗口开启即可。Windows 可在下载目录执行 <code>py -3 yuandian-runner.py</code>，macOS / Linux 使用 <code>python3 yuandian-runner.py</code>。编译器不在 PATH 时加 <code>--compiler 编译器路径</code>。</p><p>输入和答案各支持 512 MB，程序标准输出最多 256 MB。文件传到本机运行器，不会发送到本站服务器。默认按空白分隔的字段比较，忽略空格、换行数量；精确模式逐字节比较，包含换行差异。暂不支持浮点误差、自定义判题器或文件读写题。</p><p>耗时是本机程序运行的墙钟时间，不含编译，不等同于评测机成绩；不测峰值内存。本地运行器不是安全沙箱，程序以当前用户权限运行，只测试你信任的代码。停止测试会尝试终止进程树。</p>">
+  <section class="tt-panel setup">
+    <div class="tt-head"><h2 class="tt-label">1. 连接本地运行器</h2><span id="connection" role="status">尚未连接</span></div>
+    <p>首次下载并启动，之后直接使用。需要 Python 3 和 G++；仅支持电脑端运行程序。</p>
+    <div class="actions"><a class="tt-btn" href="/downloads/yuandian-runner.py" download="yuandian-runner.py">下载本地运行器</a><code>py -3 yuandian-runner.py</code></div>
+    <details><summary>手动连接 / 连接失败</summary><p>运行器启动后会自动打开网页。若没有打开，把终端显示的端口和连接令牌填到下方。浏览器询问本地网络访问时需允许；关闭运行器终端即停止服务。</p>
+      <div class="connection-fields"><label>端口<input id="port" class="tt-input" type="number" min="1024" max="65535" value="27123" /></label><label class="token">连接令牌<input id="token" class="tt-input" type="password" autocomplete="off" spellcheck="false" placeholder="终端显示的 token" /></label><button id="connect" class="tt-btn" type="button">连接</button></div>
+    </details>
+    <p class="notice">只运行可信代码：程序使用你的本机权限执行，此工具不提供安全沙箱。</p>
+  </section>
+
+  <section class="tt-panel">
+    <div class="tt-head"><h2 class="tt-label">2. 放入 C++ 程序</h2><button id="example" class="tt-btn" type="button">填入求和示例</button></div>
+    <label class="source-file">选择源码文件（可选）<input id="source" class="tt-input" type="file" accept=".cpp,.cc,.cxx,.txt" /></label>
+    <label class="sr-only" for="code">C++ 源码</label><textarea id="code" class="tt-ta" spellcheck="false" autocomplete="off" wrap="off" placeholder="粘贴 C++ 程序，或选择源码文件（不超过 1 MB）"></textarea>
+  </section>
+  <section class="tt-panel">
+    <div class="tt-head"><h2 class="tt-label">3. 选择大样例</h2><span>各 ≤ 512 MB</span></div>
+    <div class="file-grid"><label>输入文件<input id="input-file" class="tt-input" type="file" /><span id="input-meta">程序从标准输入读取的内容</span></label><label>标准输出文件<input id="answer-file" class="tt-input" type="file" /><span id="answer-meta">用于比较的正确答案</span></label></div>
+    <div class="options"><label>C++ 标准<select id="standard" class="tt-select"><option value="c++17">C++17</option><option value="c++20">C++20</option><option value="c++23">C++23</option></select></label><label>输出比较<select id="compare" class="tt-select"><option value="tokens">忽略空白差异</option><option value="exact">逐字节精确比较</option></select></label><label>运行时限（秒）<input id="limit" class="tt-input" type="number" min="1" max="60" value="10" /></label></div>
+    <p class="hint">大文件直接选择，无需粘贴。空文件可以使用，但两个文件都需要选择。</p>
+    <div class="actions"><button id="run" class="tt-btn primary" type="button" disabled>编译并测试</button><button id="cancel" class="tt-btn danger" type="button" hidden>停止测试</button></div>
+  </section>
+  <p id="status" class="tt-status" role="status" aria-live="polite">先启动运行器，再选择程序与样例</p>
+  <section id="result" class="tt-panel" hidden>
+    <div class="tt-head"><h2 id="verdict" class="tt-label"></h2><button id="save-report" class="tt-btn" type="button">下载测试报告</button></div>
+    <p id="summary"></p><p id="metrics" class="hint"></p>
+    <div id="difference" hidden><h3 id="diff-position"></h3><div class="file-grid"><div><strong>标准答案片段</strong><pre id="expected"></pre></div><div><strong>实际输出片段</strong><pre id="actual"></pre></div></div></div>
+    <details id="diagnostics-wrap" hidden><summary>编译 / 运行信息</summary><pre id="diagnostics"></pre></details>
+  </section>
+</ToolPage>
+<style>
+  h2,h3,p{margin:0}h3{font-size:16px;margin-bottom:12px}.setup p{line-height:1.75}.setup,.tt-panel{padding:20px}.tt-head{padding:0 0 16px;flex-wrap:wrap;gap:12px}.tt-head span,.hint,.file-grid label>span{font-size:14px;color:var(--ink-3)}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}.actions code{font-size:14px;overflow-wrap:anywhere}.notice{margin-top:16px;font-size:14px;color:var(--ink-2)}details{margin-top:16px}summary{cursor:pointer;font-size:15px}details p{margin:12px 0}.connection-fields,.options{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-top:16px}.connection-fields label,.options label,.source-file,.file-grid label{display:grid;gap:8px;min-width:0;font-size:15px}.connection-fields label:first-child{width:110px}.connection-fields .token{flex:1;min-width:150px}.options label{flex:1;min-width:140px}.tt-input,.tt-select{font-size:16px;max-width:100%;width:100%;box-sizing:border-box}input[type=file]{overflow:hidden}.file-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}.source-file{margin-bottom:14px}#code{min-height:300px;font-size:15px;line-height:1.65;white-space:pre;box-sizing:border-box;width:100%}.hint{margin-top:14px;line-height:1.7}#summary{line-height:1.8}#difference{margin-top:20px}pre{max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 var(--font-mono);background:var(--glass-2);padding:14px;border-radius:var(--radius-sm)}#verdict[data-ok=true],#connection[data-ok=true]{color:var(--accent)}#verdict[data-ok=false]{color:var(--err)}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:640px){.file-grid{grid-template-columns:1fr}.tt-panel{padding:16px}.connection-fields>button{width:100%}.actions .tt-btn{min-height:44px}.tt-head .tt-label{font-size:16px}}
+</style>
+<script>
+  const $ = (id: string) => document.getElementById(id)!;
+  const field = <T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id: string) => $(id) as T;
+  const code = field<HTMLTextAreaElement>('code');
+  const port = field<HTMLInputElement>('port'), token = field<HTMLInputElement>('token');
+  const run = $('run') as HTMLButtonElement, cancel = $('cancel') as HTMLButtonElement;
+  const labels = {AC:'通过 · AC', WA:'答案错误 · WA', CE:'编译错误 · CE', RE:'运行错误 · RE', TLE:'超时 · TLE', OLE:'输出超限 · OLE', CANCELLED:'已停止', ERROR:'测试未完成'};
+  type Result = {verdict:keyof typeof labels;elapsedMs:number|null;outputBytes:number;message:string;diagnostics:string;difference?:{index:number;expected:string;actual:string}};
+  let connected = false, busy = false, base = '', bearer = '', pollTimer: ReturnType<typeof setTimeout> | undefined, report: object | null = null;
+  const size = (n: number) => n < 1048576 ? `${(n/1024).toFixed(1)} KB` : `${(n/1048576).toFixed(2)} MB`;
+  function status(text: string) { $('status').textContent = text; }
+  function lock(value: boolean) {
+    busy = value;
+    for (const el of document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement | HTMLTextAreaElement>('#code,#source,#input-file,#answer-file,#standard,#compare,#limit,#connect,#port,#token,#example')) el.disabled = value;
+    run.disabled = value || !connected; cancel.hidden = !value; cancel.disabled = false;
+  }
+  async function api(path: string, init: RequestInit = {}, timeout = 7000) {
+    const response = await fetch(base + path, {...init, headers: {...init.headers, Authorization:`Bearer ${bearer}`}, signal: init.signal || AbortSignal.timeout(timeout)});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || `运行器返回 ${response.status}`);
+    return data;
+  }
+  async function connect() {
+    const p = Number(port.value), key = token.value.trim();
+    connected = false; run.disabled = true;
+    if (!Number.isInteger(p) || p < 1024 || p > 65535 || !key) { status('请输入运行器终端显示的端口与连接令牌'); return; }
+    base = `http://127.0.0.1:${p}`; bearer = key;
+    $('connection').textContent = '正在连接…'; $('connection').dataset.ok = 'false';
+    try {
+      const result = await api('/status');
+      if (result.version !== 1) throw new Error('运行器版本不匹配，请重新下载');
+      connected = true; $('connection').textContent = '本地运行器已连接'; $('connection').dataset.ok = 'true';
+      status(result.busy ? '运行器正在执行其他测试，请等待完成后重试' : '已连接，选择程序和样例后即可测试');
+    } catch (e) {
+      $('connection').textContent = '连接失败'; status(`无法连接本地运行器：${e instanceof Error ? e.message : '请求失败'}。检查终端是否开启、令牌是否正确，并允许浏览器访问本地网络。`);
+    }
+    run.disabled = !connected;
+  }
+  $('connect').addEventListener('click', connect);
+  for (const input of [port, token]) input.addEventListener('input', () => {connected = false; run.disabled = true; $('connection').textContent = '连接信息已改变，请重新连接'; $('connection').dataset.ok='false';});
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.has('token')) {
+    port.value = hash.get('port') || '27123'; token.value = hash.get('token') || '';
+    history.replaceState(null, '', location.pathname + location.search);
+    void connect();
+  }
+  $('source').addEventListener('change', async () => {
+    const f = field<HTMLInputElement>('source').files?.[0]; if (!f) return;
+    if (f.size > 1048576) { status('源码超过 1 MB，请选择较小的文件'); return; }
+    lock(true); cancel.hidden = true;
+    try { code.value = new TextDecoder('utf-8', {fatal:true}).decode(await f.arrayBuffer()); status(`已载入 ${f.name}`); }
+    catch { status('源码无法按 UTF-8 读取，请转换编码后再试'); }
+    finally { lock(false); }
+  });
+  for (const [id, meta] of [['input-file','input-meta'],['answer-file','answer-meta']]) $(id).addEventListener('change', () => {
+    const f = field<HTMLInputElement>(id).files?.[0]; $(meta).textContent = f ? `${f.name} · ${size(f.size)}` : '尚未选择文件';
+  });
+  $('example').addEventListener('click', () => {code.value = [
+    '#include <iostream>', 'using namespace std;', 'int main() {',
+    '    ios::sync_with_stdio(false); cin.tie(nullptr);',
+    '    long long x, sum = 0;', '    while (cin >> x) sum += x;',
+    '    cout << sum << char(10);', '}', ''
+  ].join(String.fromCharCode(10)); status('求和示例：输入文件写 1 2 3，标准输出文件写 6，即可测试');});
+  const phases: Record<string,string> = {uploading:'正在把样例传到本机运行器…',compiling:'正在本机编译…',running:'正在运行程序…',comparing:'正在比较输出…'};
+  async function poll() {
+    if (!busy) return;
+    try { const result = await api('/status'); if (busy && phases[result.phase]) status(phases[result.phase]); } catch { /* The run request owns error reporting. */ }
+    if (busy) pollTimer = setTimeout(poll, 1000);
+  }
+  run.addEventListener('click', async () => {
+    if (busy || !connected) return;
+    const input = field<HTMLInputElement>('input-file').files?.[0], answer = field<HTMLInputElement>('answer-file').files?.[0];
+    const source = code.value, seconds = Number(field<HTMLInputElement>('limit').value);
+    if (!source.trim()) {status('请粘贴程序或选择源码文件');return;}
+    if (new TextEncoder().encode(source).byteLength > 1048576) {status('源码不能超过 1 MB');return;}
+    if (!input || !answer) {status('请选择输入文件和标准输出文件');return;}
+    if (input.size > 512*1048576 || answer.size > 512*1048576) {status('输入和标准输出各不能超过 512 MB');return;}
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) {status('运行时限请填写 1–60 的整数');return;}
+    const metadata = {code:source,standard:field<HTMLSelectElement>('standard').value,mode:field<HTMLSelectElement>('compare').value,timeLimit:seconds,inputSize:input.size,expectedSize:answer.size};
+    const json = new TextEncoder().encode(JSON.stringify(metadata)), prefix = new ArrayBuffer(4); new DataView(prefix).setUint32(0,json.byteLength);
+    const body = new Blob([prefix,json,input,answer], {type:'application/octet-stream'});
+    lock(true); report = null; $('result').hidden=true; status('正在把样例传到本机运行器…'); pollTimer = setTimeout(poll,1000);
+    try {
+      const result: Result = await api('/run',{method:'POST',body},32*60*1000);
+      if (!(result.verdict in labels)) throw new Error('运行器返回了未知结果');
+      $('result').hidden=false; $('verdict').textContent=labels[result.verdict]; $('verdict').dataset.ok=String(result.verdict==='AC');
+      $('summary').textContent=result.message; $('metrics').textContent=`本机运行耗时：${result.elapsedMs == null ? '未运行' : `${result.elapsedMs.toFixed(0)} ms`} · 标准输出：${size(result.outputBytes || 0)}（不含编译时间）`;
+      $('difference').hidden=!result.difference;
+      if (result.difference) { $('diff-position').textContent=`第一处差异：第 ${result.difference.index} ${metadata.mode==='exact'?'字节':'个字段'}`; $('expected').textContent=result.difference.expected; $('actual').textContent=result.difference.actual; }
+      $('diagnostics-wrap').hidden=!result.diagnostics; $('diagnostics').textContent=result.diagnostics || '';
+      report={...result,mode:metadata.mode,standard:metadata.standard,input:{name:input.name,bytes:input.size},expected:{name:answer.name,bytes:answer.size},testedAt:new Date().toISOString()};
+      status(`测试完成：${labels[result.verdict]}`);
+    } catch(e) { connected=false; $('connection').textContent='请重新连接'; $('connection').dataset.ok='false'; status(`测试未完成：${e instanceof Error ? e.message : '连接中断'}。若程序仍在运行，可在终端停止运行器。`); }
+    finally {clearTimeout(pollTimer);lock(false);}
+  });
+  cancel.addEventListener('click', async () => {if(!busy)return;cancel.disabled=true;try{await api('/cancel',{method:'POST'});status('已请求停止，正在等待运行器清理…');}catch{status('停止请求失败，请在运行器终端按 Ctrl+C');cancel.disabled=false;}});
+  $('save-report').addEventListener('click', () => {if(!report)return;const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='sample-test-report.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);});
+</script>

@@ -52,6 +52,16 @@ export const TOOLS = [
     ready: true,
   },
   {
+    slug: 'judge',
+    title: '大样例测试器',
+    en: 'OI SAMPLE TESTER',
+    desc: '放入 C++ 程序与样例文件，在本机运行并自动比对答案。',
+    category: 'oi',
+    icon: 'code',
+    tags: ['OI', '大样例', '程序测试', '本地运行'],
+    ready: true,
+  },
+  {
     slug: 'base64',
     title: 'Base64',
     en: 'BASE64 CODEC',

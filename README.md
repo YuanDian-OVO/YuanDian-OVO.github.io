@@ -123,6 +123,14 @@ npm run serve        # http://127.0.0.1:5180
 
 三个工具均在浏览器本地处理文件，不上传。先运行构建和 `npm run serve`，再执行 `npm run verify:files`，可检查真实导出文件的图片尺寸、元数据、PDF 页序及手机布局。该检查需要 Windows Edge，测试产物写入已忽略的 `tools/shots/file-tools/`。
 
+### OI 大样例测试器
+
+`/tools/judge/` 使用可下载的 `public/downloads/yuandian-runner.py` 在本机执行 C++，需要 Python 3 和 G++。运行 `py -3 yuandian-runner.py`（Linux/macOS 使用 `python3`），运行器会打开带每次启动随机生成的连接令牌的工具页。编译器可用 `--compiler 路径` 指定，服务仅监听 `127.0.0.1:27123`，可用 `--port` 改端口，`--no-browser` 禁止自动打开。
+
+输入和标准输出各至多 512 MB，流式传输、落盘与比较；支持忽略 ASCII 空白的字段比较和逐字节比较。程序运行设有时间与输出上限，可停止；耗时为本机墙钟时间，不代表 OJ 成绩。本机执行不是安全沙箱，仅用于可信代码。源码和样例不发送到本站或在线编译服务。浏览器可能要求允许本地网络访问；不能连接时可在网页手动填终端显示的端口和令牌。
+
+Python 单元及执行测试：`python -m unittest discover -s tests -p test_runner.py`。浏览器协议和布局测试：先构建并启动静态服务，再执行 `node tools/judge-check.mjs`。
+
 ### 自检
 
 `tools/verify.js` 会启动 headless Edge，逐页断言 DOM、跑一遍工具的核心输入输出，并把截图存到 `tools/shots/`。
