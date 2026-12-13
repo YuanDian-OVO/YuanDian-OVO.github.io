@@ -679,20 +679,20 @@ async function main() {
   check('默认拖放区提示 PDF', /PDF/.test(results.pdfdocx.dropTitle || ''), results.pdfdocx.dropTitle);
   check('默认 accept 是 PDF', /pdf/i.test(results.pdfdocx.inputAccept || ''), results.pdfdocx.inputAccept);
   check('默认两种模式', results.pdfdocx.modes.join(',') === 'editable,image', JSON.stringify(results.pdfdocx.modes));
-  results.pdfdocx.dropH2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().height)`);
+  results.pdfdocx.dropW2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().width)`);
   // 方向切到 DOCX→PDF
   await cdp.eval(`document.querySelector('[data-dir="d2p"]').click()`);
   await sleep(350);
-  results.pdfdocx.dropHd2p = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().height)`);
-  check('切换方向拖放区高度不变', results.pdfdocx.dropH2d === results.pdfdocx.dropHd2p, results.pdfdocx.dropH2d + ' vs ' + results.pdfdocx.dropHd2p);
-  // 移动端窄屏也要恒定（提示文案可能换行）
+  results.pdfdocx.dropWd2p = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().width)`);
+  check('切换方向拖放区宽度不变', results.pdfdocx.dropW2d === results.pdfdocx.dropWd2p, results.pdfdocx.dropW2d + ' vs ' + results.pdfdocx.dropWd2p);
+  // 移动端窄屏也要恒定（提示文案不同长度不应撑宽整列）
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   await sleep(200);
-  const dropM2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().height)`);
+  const dropM2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().width)`);
   await cdp.eval(`document.querySelector('[data-dir="p2d"]').click()`);
   await sleep(200);
-  const dropMp2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().height)`);
-  check('移动端切换方向拖放区高度不变', dropM2d === dropMp2d, dropM2d + ' vs ' + dropMp2d);
+  const dropMp2d = await cdp.eval(`Math.round(document.getElementById('drop').getBoundingClientRect().width)`);
+  check('移动端切换方向拖放区宽度不变', dropM2d === dropMp2d, dropM2d + ' vs ' + dropMp2d);
   await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await sleep(200);
   await cdp.eval(`document.querySelector('[data-dir="d2p"]').click()`);
