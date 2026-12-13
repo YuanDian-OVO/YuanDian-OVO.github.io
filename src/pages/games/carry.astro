@@ -442,23 +442,47 @@ const howto = `
 
   /* ---------- 绘制：合约 / 成就 / 每日补给 ---------- */
 
+  // 主循环每 90ms 调一次这些面板。整段 innerHTML 重建会把进度条节点换掉，
+  // CSS 的 width 过渡每次都从 0 重新播，数字一涨就看到「一闪一闪」。
+  // 所以只在合约换批时重建结构，其余时候就地改文字和进度条宽度。
+  let questSig = '';
+
+  function questPct(q) {
+    return q.kind === 'buyKinds'
+      ? Math.min(100, ((q.seen || []).length / q.target) * 100)
+      : Math.min(100, ((q.progress || 0) / q.target) * 100);
+  }
+
   function paintQuests() {
     const host = $('#quests');
     if (!host) return;
     const rate = moneyPerSecond();
-    host.innerHTML = (state.quests || []).map((q) => {
-      const pct = q.kind === 'buyKinds'
-        ? Math.min(100, ((q.seen || []).length / q.target) * 100)
-        : Math.min(100, ((q.progress || 0) / q.target) * 100);
-      const done = questDone(q);
-      const left = Math.max(0, Math.ceil((q.expiresAt - Date.now()) / 1000));
-      return `<div class="cy-quest ${done ? 'is-done' : ''}">
-        <div class="cy-quest-top"><b>${escapeHtml(q.title)}</b><span>${left}s</span></div>
-        <p>${escapeHtml(q.desc)}</p>
-        <div class="cy-quest-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-        <em>奖励 +1 晶片 · +${format(questCashReward(rate))} 算力</em>
-      </div>`;
-    }).join('');
+    const quests = state.quests || [];
+    const sig = quests.map((q) => q.id).join('|');
+    if (sig !== questSig) {
+      questSig = sig;
+      host.innerHTML = quests.map((q) => `
+        <div class="cy-quest" data-q="${q.id}">
+          <div class="cy-quest-top"><b>${escapeHtml(q.title)}</b><span class="cy-quest-left">0s</span></div>
+          <p>${escapeHtml(q.desc)}</p>
+          <div class="cy-quest-bar"><i style="width:0%"></i></div>
+          <em class="cy-quest-reward"></em>
+        </div>`).join('');
+    }
+    for (const q of quests) {
+      const row = host.querySelector(`[data-q="${q.id}"]`);
+      if (!row) continue;
+      const reward = `奖励 +1 晶片 · +${format(questCashReward(rate))} 算力`;
+      const left = `${Math.max(0, Math.ceil((q.expiresAt - Date.now()) / 1000))}s`;
+      const bar = `${questPct(q).toFixed(1)}%`;
+      const em = row.querySelector('.cy-quest-reward');
+      const sec = row.querySelector('.cy-quest-left');
+      const fill = row.querySelector('.cy-quest-bar i');
+      if (em.textContent !== reward) em.textContent = reward;
+      if (sec.textContent !== left) sec.textContent = left;
+      if (fill.style.width !== bar) fill.style.width = bar;
+      row.classList.toggle('is-done', questDone(q));
+    }
   }
 
   function paintAchievements() {
@@ -475,30 +499,60 @@ const howto = `
     }).join('');
   }
 
+  // 同上：挑战进度每帧都在涨，也别整段重建。
+  // 结构只在「解锁 / 完成 / 进行中」状态变化时重建，百分比就地更新。
+  let chalSig = '';
+
   function paintChallenges() {
     const host = $('#challenges');
     if (!host) return;
     const unlocked = challengesUnlocked(state.process);
     const active = state.activeChallenge;
+    const doneIds = state.completedChallenges || [];
     $('#challengeNote').textContent = unlocked
       ? (active ? `进行中：${CHALLENGES.find((c) => c.id === active)?.name || active}` : '选一个限制，重开一轮，达成目标拿永久奖励')
       : `制程 ${CHALLENGE_UNLOCK_PROCESS} 之后开放 · 带限制重开一轮，换来永久奖励`;
-    host.innerHTML = CHALLENGES.map((ch) => {
-      const done = (state.completedChallenges || []).includes(ch.id);
-      const prog = challengeProgress(ch.id, state);
+
+    const sig = `${unlocked}|${active || ''}|${doneIds.join(',')}`;
+    if (sig !== chalSig) {
+      chalSig = sig;
+      host.innerHTML = CHALLENGES.map((ch) => {
+        const done = doneIds.includes(ch.id);
+        const locked = !unlocked && !done;
+        const isActive = active === ch.id;
+        return `<div class="cy-chal ${done ? 'is-done' : ''} ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}" data-chal="${ch.id}">
+          <div class="cy-chal-top"><b><svg class="cy-ico"><use href="#cy-i-shield" /></svg>${escapeHtml(ch.name)}</b><span class="cy-chal-status"></span></div>
+          <p>${escapeHtml(ch.desc)}</p>
+          <em>${escapeHtml(ch.rule)} · 目标 ${format(challengeGoal(ch.id, state.process))} 算力 · 奖励 ${escapeHtml(ch.rewardText)}</em>
+          <div class="cy-quest-bar" hidden><i style="width:0%"></i></div>
+          <button class="cy-extra-btn" type="button" data-chal-btn="${ch.id}"></button>
+        </div>`;
+      }).join('');
+    }
+    for (const ch of CHALLENGES) {
+      const row = host.querySelector(`[data-chal="${ch.id}"]`);
+      if (!row) continue;
+      const done = doneIds.includes(ch.id);
       const locked = !unlocked && !done;
       const isActive = active === ch.id;
+      const prog = challengeProgress(ch.id, state);
+      const pct = Math.floor(prog.pct);
       const label = locked ? `制程 ${CHALLENGE_UNLOCK_PROCESS} 解锁` : isActive
-        ? `退出挑战 ${Math.floor(prog.pct)}%`
-        : done ? '已完成' : '开始挑战';
-      return `<div class="cy-chal ${done ? 'is-done' : ''} ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}" data-chal="${ch.id}">
-        <div class="cy-chal-top"><b><svg class="cy-ico"><use href="#cy-i-shield" /></svg>${escapeHtml(ch.name)}</b><span>${isActive ? `进行中 ${Math.floor(prog.pct)}%` : escapeHtml(label)}</span></div>
-        <p>${escapeHtml(ch.desc)}</p>
-        <em>${escapeHtml(ch.rule)} · 目标 ${format(challengeGoal(ch.id, state.process))} 算力 · 奖励 ${escapeHtml(ch.rewardText)}</em>
-        ${isActive ? `<div class="cy-quest-bar"><i style="width:${prog.pct.toFixed(1)}%"></i></div>` : ''}
-        <button class="cy-extra-btn" type="button" data-chal-btn="${ch.id}" ${locked || done ? 'disabled' : ''}>${label}</button>
-      </div>`;
-    }).join('');
+        ? `退出挑战 ${pct}%` : done ? '已完成' : '开始挑战';
+      const status = isActive ? `进行中 ${pct}%` : label;
+      const barWrap = row.querySelector('.cy-quest-bar');
+      const bar = barWrap.querySelector('i');
+      const btn = row.querySelector('[data-chal-btn]');
+      const statusEl = row.querySelector('.cy-chal-status');
+      if (statusEl.textContent !== status) statusEl.textContent = status;
+      if (btn.textContent !== label) btn.textContent = label;
+      btn.disabled = locked || done;
+      barWrap.hidden = !isActive;
+      if (isActive) {
+        const w = `${prog.pct.toFixed(1)}%`;
+        if (bar.style.width !== w) bar.style.width = w;
+      }
+    }
   }
 
   function paintAutomations() {
