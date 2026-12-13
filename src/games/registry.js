@@ -77,6 +77,18 @@ export const GAMES = [
     rules: '/games/twentyfour/rules/',
     ready: true,
   },
+  {
+    slug: 'connect-four',
+    title: '重力四子棋',
+    en: 'GRAVITY FOUR',
+    desc: '棋子落到底，横竖斜先连成四子。AI 三档难度可调。',
+    icon: 'grid',
+    tags: ['对战', '策略'],
+    mode: '单机 / 对战 AI',
+    pace: '一局两三分钟',
+    rules: '/games/connect-four/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

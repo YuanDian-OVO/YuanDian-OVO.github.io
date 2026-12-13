@@ -298,8 +298,8 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 19 张（含 2 个未上线）', results.tools.cardCount === 19, String(results.tools.cardCount));
-  check('可用工具链接 17 个', results.tools.links.length === 17, String(results.tools.links.length));
+  check('工具卡共 20 张（含 2 个未上线）', results.tools.cardCount === 20, String(results.tools.cardCount));
+  check('可用工具链接 18 个', results.tools.links.length === 18, String(results.tools.links.length));
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 6 张', results.tools.filterCode.visible === 6, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
@@ -672,12 +672,13 @@ async function main() {
     arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
-  check('游戏厅有 5 个可玩游戏', results.games.cards === 5, String(results.games.cards));
+  check('游戏厅有 6 个可玩游戏', results.games.cards === 6, String(results.games.cards));
   check('游戏厅第一个链接是穿格', results.games.links[0] === '/games/chuange/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
   check('游戏厅第四个链接是磁带', results.games.links[3] === '/games/tape/', String(results.games.links[3]));
   check('游戏厅第五个链接是 24 点', results.games.links[4] === '/games/twentyfour/', String(results.games.links[4]));
-  check('游戏厅五个游戏都有规则页入口', results.games.rules.length === 5 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/', JSON.stringify(results.games.rules));
+  check('游戏厅第六个链接是重力四子棋', results.games.links[5] === '/games/connect-four/', String(results.games.links[5]));
+  check('游戏厅六个游戏都有规则页入口', results.games.rules.length === 6 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/' && results.games.rules[5] === '/games/connect-four/rules/', JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
@@ -688,6 +689,7 @@ async function main() {
     title: document.title,
     h1: document.querySelector('h1')?.textContent.trim(),
     primaryEntry: document.querySelector('.oi-start')?.getAttribute('href'),
+    entries: [...document.querySelectorAll('.oi-start')].map((a) => a.getAttribute('href')),
     count: document.querySelector('.oi-count')?.textContent.trim(),
     cards: document.querySelectorAll('.oi-card').length,
     soon: document.querySelectorAll('.oi-card.is-soon').length,
@@ -698,8 +700,9 @@ async function main() {
   }))()`);
   check('OI 页标题', results.oi.title === 'OI · 原点', results.oi.title);
   check('OI 页首可直接打开测试器', results.oi.primaryEntry === '/tools/judge/', String(results.oi.primaryEntry));
-  check('OI 开放数量包含测试器', results.oi.count === '已开放 1 / 5 个分区', results.oi.count);
-  check('OI 页有测试器和 4 个板块', results.oi.cards === 5, String(results.oi.cards));
+  check('OI 页首可独立打开对拍器', results.oi.entries.includes('/tools/stress/'), JSON.stringify(results.oi.entries));
+  check('OI 开放数量包含两个工具', results.oi.count === '已开放 2 / 6 个分区', results.oi.count);
+  check('OI 页有两个工具和 4 个板块', results.oi.cards === 6, String(results.oi.cards));
   check('OI 测试器可访问，其他板块仍为占位', results.oi.links.filter((h) => h === '/tools/judge/').length === 1 && results.oi.soon === 4, JSON.stringify(results.oi.links));
   check('OI 页导航高亮', results.oi.current === 'OI', String(results.oi.current));
   check('导航里有「OI」', results.oi.nav.includes('OI'), results.oi.nav.join('/'));
@@ -960,6 +963,52 @@ async function main() {
 
   if (WANT_SHOTS) await shot('game-24-1440', { height: 900 });
 
+  /* ---------- 重力四子棋 ---------- */
+  await goto(BASE + '/games/connect-four/');
+  await sleep(700);
+  results.connectFour = await cdp.eval(`(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent.trim(),
+    cells: document.querySelectorAll('.cf-cell').length,
+    pieces: document.querySelectorAll('.cf-piece.is-p1, .cf-piece.is-p2').length,
+    levels: [...document.querySelectorAll('#level option')].map(o => o.value),
+    firsts: [...document.querySelectorAll('#first option')].map(o => o.value),
+    status: document.getElementById('status')?.textContent,
+    undoDisabled: document.getElementById('undo')?.disabled,
+  }))()`);
+  check('重力四子棋标题正确', results.connectFour.title.startsWith('重力四子棋'), results.connectFour.title);
+  check('重力四子棋棋盘 42 格', results.connectFour.cells === 42, String(results.connectFour.cells));
+  check('重力四子棋开局空盘', results.connectFour.pieces === 0 && results.connectFour.undoDisabled === true, JSON.stringify(results.connectFour));
+  check('重力四子棋三档难度', results.connectFour.levels.join('/') === 'easy/normal/hard', results.connectFour.levels.join('/'));
+  check('重力四子棋先手可选', results.connectFour.firsts.join('/') === 'you/ai', results.connectFour.firsts.join('/'));
+
+  // 切成简单难度，点中间列落子，等电脑回一手
+  await cdp.eval(`(() => {
+    const s = document.getElementById('level');
+    s.value = 'easy';
+    s.dispatchEvent(new Event('change'));
+  })()`);
+  await cdp.eval(`document.querySelectorAll('.cf-cell')[24].click()`);
+  await sleep(1200);
+  results.connectFour.play = await cdp.eval(`(() => ({
+    pieces: document.querySelectorAll('.cf-piece.is-p1, .cf-piece.is-p2').length,
+    status: document.getElementById('status')?.textContent,
+    undoDisabled: document.getElementById('undo')?.disabled,
+  }))()`);
+  check('重力四子棋落子后电脑回手', results.connectFour.play.pieces === 2, JSON.stringify(results.connectFour.play));
+  check('重力四子棋悔棋可用', results.connectFour.play.undoDisabled === false, JSON.stringify(results.connectFour.play));
+
+  // 悔棋一次撤掉两手，回到空盘
+  await cdp.eval(`document.getElementById('undo').click()`);
+  await sleep(300);
+  results.connectFour.undo = await cdp.eval(`(() => ({
+    pieces: document.querySelectorAll('.cf-piece.is-p1, .cf-piece.is-p2').length,
+    status: document.getElementById('status')?.textContent,
+  }))()`);
+  check('重力四子棋悔棋撤掉两手', results.connectFour.undo.pieces === 0, JSON.stringify(results.connectFour.undo));
+
+  if (WANT_SHOTS) await shot('game-connect-four-1440', { height: 900 });
+
   /* ---------- 笔记 ---------- */
   await goto(BASE + '/notes/');
   results.notes = await cdp.eval(`(() => ({
@@ -1072,7 +1121,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 38 个页面', results.infra.sitemapCount === 38, String(results.infra.sitemapCount));
+  check('sitemap 收录 41 个页面', results.infra.sitemapCount === 41, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

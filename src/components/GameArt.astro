@@ -97,6 +97,25 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'connect-four' && (
+    <>
+      {/* 7×6 的孔位，四个红子斜着连成一条线 */}
+      <g class={`${cls}-node`}>
+        {Array.from({ length: 6 }, (_, r) =>
+          Array.from({ length: 7 }, (_, c) => (
+            <circle cx={20 + c * 32} cy={16 + r * 24} r="7" />
+          ))
+        )}
+      </g>
+      <g>
+        <circle cx={20 + 2 * 32} cy={16 + 5 * 24} r="8" class={`${cls}-danger`} />
+        <circle cx={20 + 3 * 32} cy={16 + 4 * 24} r="8" class={`${cls}-danger`} />
+        <circle cx={20 + 4 * 32} cy={16 + 3 * 24} r="8" class={`${cls}-danger`} />
+        <circle cx={20 + 5 * 32} cy={16 + 2 * 24} r="8" class={`${cls}-danger`} />
+      </g>
+    </>
+  )}
+
   {/* 还没有专属图案的游戏：给一张中性的网格，别留空 */}
   {slug === 'tape' && (
     <>
@@ -124,7 +143,7 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
-  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && (
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

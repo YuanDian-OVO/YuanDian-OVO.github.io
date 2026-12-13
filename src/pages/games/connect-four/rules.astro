@@ -1,0 +1,114 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标',
+    html: `
+      <p>棋盘是 <strong>7 列 × 6 行</strong>。你和电脑轮流把棋子丢进某一列，棋子会一直落到这一列最下面的空位。</p>
+      <p>谁先让自己的棋子在<strong>横、竖、斜</strong>任意一个方向上连成四个，谁就赢。棋盘填满还没人连成四个，就是平局。</p>
+      <p class="rule-tip">红棋是你，黄棋是电脑。每局你先手（也可以改成电脑先）。</p>
+    `,
+  },
+  {
+    id: 'board',
+    title: '棋子怎么落',
+    html: `
+      <p>点任意一列，棋子落到这一列<strong>最低的空格</strong>，不会悬空，也不会盖住已经落下的棋子。这就是「重力」的含义。</p>
+      <p>一列最多放 6 个棋子。这一列满了，再点它不会有反应，换一列就行。</p>
+      <p>鼠标移到某一列时，会先在半空中显示一个淡色的落点预览，确认了再点。</p>
+    `,
+  },
+  {
+    id: 'win',
+    title: '怎么算连成四个',
+    html: `
+      <p>只看四种方向，中间不能有空格、也不能夹着对方的棋子：</p>
+      <ul>
+        <li><strong>横</strong>：同一行，左右连续四个。</li>
+        <li><strong>竖</strong>：同一列，上下连续四个。</li>
+        <li><strong>斜 ↗</strong>：左下到右上连续四个。</li>
+        <li><strong>斜 ↘</strong>：左上到右下连续四个。</li>
+      </ul>
+      <p>连成的那四个棋子会亮起来。超过四个也算赢——只要有一条 4 连成立就结束。</p>
+    `,
+  },
+  {
+    id: 'difficulty',
+    title: '三档 AI 难度',
+    html: `
+      <p>难度只影响电脑，不影响你。切换后<strong>从电脑的下一手开始生效</strong>，不用重开。</p>
+      <table>
+        <thead><tr><th>难度</th><th>它会做什么</th><th>适合</th></tr></thead>
+        <tbody>
+          <tr><td>简单</td><td>只看眼前一步，会漏掉你的三连，有时还故意下偏</td><td>第一次玩、想让小孩赢</td></tr>
+          <tr><td>普通</td><td>能堵你的三连、会抢中间列，能看四五步</td><td>默认</td></tr>
+          <tr><td>困难</td><td>往后算到七八步，会主动做「双三」，几乎不给你机会</td><td>想认真下一局</td></tr>
+        </tbody>
+      </table>
+      <p class="rule-tip">困难不是无敌：它有时间上限，残局算得不够深时仍可能漏杀。先手对困难也更容易赢。</p>
+    `,
+  },
+  {
+    id: 'first',
+    title: '先手与计分',
+    html: `
+      <p>四子棋先手明显占优，所以「先手」可以选：</p>
+      <ul>
+        <li><strong>你先</strong>：默认，红棋先落。</li>
+        <li><strong>电脑先</strong>：黄棋先落，等于再加半档难度。切换会立刻开新局。</li>
+      </ul>
+      <p>胜、负、平分别记在右上角，存在这台设备的浏览器里，关掉页面再回来还在。</p>
+    `,
+  },
+  {
+    id: 'undo',
+    title: '悔棋',
+    html: `
+      <p>点「悔棋」会一次撤掉<strong>电脑最后一手 + 你最后一手</strong>，回到你上一次落子前。</p>
+      <p>电脑还在思考时、或者这局已经结束时，悔棋不可用；重开随时可以。</p>
+    `,
+  },
+  {
+    id: 'tips',
+    title: '几条经验',
+    html: `
+      <ul>
+        <li><strong>先抢中间列。</strong>中间那一列能往六个方向连，是价值最高的一列。</li>
+        <li><strong>别只堵三连，要看「双三」。</strong>同时做出两个三连，对手只能堵一个，下一个回合你就赢了。</li>
+        <li><strong>把棋子叠在对方下面。</strong>你的棋子压在对方棋子上方，会挡死它往上连的路。</li>
+        <li><strong>先手别浪费。</strong>第一步下中间；之后每一步都问自己「这手有没有做出两个威胁」。</li>
+        <li><strong>困难模式别硬拼速度。</strong>它算得比你深，想赢要靠布局，不是靠快。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'how',
+    title: '怎么做的',
+    html: `
+      <p>纯前端，没有服务器，也没有联网对战。你落子后，电脑在本机跑一次带时间上限的 alpha-beta 搜索，再落子。</p>
+      <ul>
+        <li><code>src/games/connectfour/logic.js</code> — 棋盘、落子、四连判定、局面评估，纯函数。</li>
+        <li><code>src/games/connectfour/ai.js</code> — 三档难度、迭代加深、胜负手优先级。</li>
+        <li><code>src/pages/games/connect-four.astro</code> — 棋盘、落子动画、难度切换、悔棋、计分。</li>
+      </ul>
+      <p>进度只存在 <code>localStorage</code> 的 <code>yd-cf-v1</code> 里，换浏览器、开无痕各存一份，互相不通。</p>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="重力四子棋 · 规则"
+  description="7×6 棋盘，棋子落到底，横竖斜先连成四个就赢。AI 有三档难度。"
+  path="/games/connect-four/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/connect-four/', label: '重力四子棋' }]}
+  sections={sections}
+  back={{ href: '/games/connect-four/', label: '回到游戏' }}
+  aside={`
+    <p>这局棋不需要登录，也不联网。</p>
+    <p>AI 的搜索在主线程跑，但有硬时间上限，慢机器上也不会卡死。</p>
+    <p>想改难度，直接在棋盘上方切；想换先手，切完会开新局。</p>
+  `}
+/>
