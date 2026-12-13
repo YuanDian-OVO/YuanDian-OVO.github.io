@@ -17,9 +17,6 @@ const upcoming = GAMES.filter((g) => !g.ready);
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
       <h1>游戏厅</h1>
-      <p class="lede">
-        打开就能玩，无需登录。单机进度保存在当前浏览器。
-      </p>
     </div>
   </section>
 
@@ -87,21 +84,6 @@ const upcoming = GAMES.filter((g) => !g.ready);
         ))}
       </div>
 
-      {GAMES.some((g) => g.credit) && (
-        <p class="hall-credit">
-          <strong>玩法出处：</strong>
-          {GAMES.filter((g) => g.credit).map((g, i) => (
-            <>
-              {i > 0 && '、'}
-              <a href={g.credit.url} target="_blank" rel="noopener noreferrer">
-                {g.title}
-              </a>
-              {' 的核心玩法来自 ' + g.credit.who + '《' + g.credit.work + '》'}
-            </>
-          ))}
-          。代码与关卡独立编写，详见规则页。
-        </p>
-      )}
     </div>
   </section>
 </Base>
@@ -117,7 +99,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
   }
   .hall-count {
     font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 18px;
     letter-spacing: 0.04em;
     color: var(--ink-2);
   }
@@ -171,18 +153,18 @@ const upcoming = GAMES.filter((g) => !g.ready);
   }
   .hall-tag {
     font-family: var(--font-mono);
-    font-size: 14px;
+    font-size: 16px;
     letter-spacing: 0;
     text-transform: uppercase;
     color: var(--ink-2);
     background: color-mix(in srgb, var(--ink) 5%, transparent);
     border: 1px solid transparent;
     border-radius: var(--radius-pill);
-    padding: 4px 11px;
+    padding: 5px 13px;
   }
   .hall-title {
     font-family: var(--font-display);
-    font-size: 23px;
+    font-size: 28px;
     font-weight: 750;
     letter-spacing: -0.02em;
     color: var(--ink);
@@ -194,8 +176,8 @@ const upcoming = GAMES.filter((g) => !g.ready);
   }
   .hall-desc {
     margin-top: 10px;
-    font-size: 16px;
-    line-height: 1.8;
+    font-size: 19px;
+    line-height: 1.75;
     color: var(--ink-2);
     flex: 1;
   }
@@ -232,7 +214,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 14px;
+    font-size: 16px;
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -243,7 +225,7 @@ const upcoming = GAMES.filter((g) => !g.ready);
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 600;
     color: var(--accent);
     white-space: nowrap;
@@ -260,29 +242,6 @@ const upcoming = GAMES.filter((g) => !g.ready);
   }
   .hall-card.is-soon .hall-title {
     color: var(--ink-2);
-  }
-
-
-  .hall-credit {
-    margin-top: 28px;
-    padding-top: 16px;
-    border-top: 1px solid var(--line);
-    font-size: 14px;
-    line-height: 1.85;
-    color: var(--ink-2);
-    max-width: 62ch;
-  }
-  .hall-credit strong {
-    color: var(--ink-2);
-    font-weight: 600;
-  }
-  .hall-credit a {
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  .hall-credit a:hover {
-    border-bottom-color: var(--accent);
   }
 
   @media (max-width: 860px) {
