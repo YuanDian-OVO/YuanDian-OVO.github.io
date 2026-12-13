@@ -1,4 +1,4 @@
-// KenKen 出题器自检：唯一解率、答案合法、笼判定、性能
+// 算式数独出题器自检：唯一解率、答案合法、笼判定、性能
 import { makePuzzle, countSolutions, checkCage, makeLatinSquare } from '../src/games/kenken/generator.js';
 
 let pass = 0, fail = 0;

@@ -1,4 +1,4 @@
-// KenKen 专项浏览器自检（不依赖共享 verify.js，避免并发写入干扰）
+// 算式数独专项浏览器自检（不依赖共享 verify.js，避免并发写入干扰）
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -106,7 +106,7 @@ try {
     modes: [...document.querySelectorAll('.kk-mode')].map(b => b.dataset.start),
     menuShown: !document.getElementById('kkMenu').hidden,
   }))()`);
-  ok(info.title.startsWith('肯肯'), '标题正确', info.title);
+  ok(info.title.startsWith('算式数独'), '标题正确', info.title);
   ok(info.modes.join('/') === 'easy/normal/hard', '三档难度', info.modes.join('/'));
   ok(info.menuShown, '初始显示难度菜单');
 
@@ -180,7 +180,7 @@ try {
     title: document.title,
     sections: document.querySelectorAll('.rule-sec').length,
   }))()`);
-  ok(rules.title.startsWith('肯肯'), '规则页标题', rules.title);
+  ok(rules.title.startsWith('算式数独'), '规则页标题', rules.title);
 
   if (SHOTS) {
     await goto(BASE + '/games/kenken/');

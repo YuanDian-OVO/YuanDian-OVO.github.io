@@ -679,9 +679,9 @@ async function main() {
   check('游戏厅第五个链接是 24 点', results.games.links[4] === '/games/twentyfour/', String(results.games.links[4]));
   check('游戏厅第六个链接是重力四子棋', results.games.links[5] === '/games/connect-four/', String(results.games.links[5]));
   check('游戏厅第七个链接是步步为营', results.games.links[6] === '/games/quoridor/', String(results.games.links[6]));
-  check('游戏厅第八个链接是肯肯', results.games.links[7] === '/games/kenken/', String(results.games.links[7]));
+  check('游戏厅第八个链接是算式数独', results.games.links[7] === '/games/kenken/', String(results.games.links[7]));
   check('游戏厅前七个游戏都有规则页入口', results.games.rules.length >= 7 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/' && results.games.rules[5] === '/games/connect-four/rules/' && results.games.rules[6] === '/games/quoridor/rules/', JSON.stringify(results.games.rules));
-  check('肯肯有规则页入口', results.games.rules.includes('/games/kenken/rules/'), JSON.stringify(results.games.rules));
+  check('算式数独有规则页入口', results.games.rules.includes('/games/kenken/rules/'), JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
@@ -1055,15 +1055,15 @@ async function main() {
 
   if (WANT_SHOTS) await shot('game-quoridor-1440', { height: 980 });
 
-  /* ---------- 肯肯 ---------- */
+  /* ---------- 算式数独 ---------- */
   await goto(BASE + '/games/kenken/');
   await sleep(500);
   results.kenken = await cdp.eval(`(() => ({
     title: document.title,
     modes: [...document.querySelectorAll('.kk-mode')].map(b => b.dataset.start),
   }))()`);
-  check('肯肯标题正确', results.kenken.title.startsWith('肯肯'), results.kenken.title);
-  check('肯肯三档难度', results.kenken.modes.join('/') === 'easy/normal/hard', results.kenken.modes.join('/'));
+  check('算式数独标题正确', results.kenken.title.startsWith('算式数独'), results.kenken.title);
+  check('算式数独三档难度', results.kenken.modes.join('/') === 'easy/normal/hard', results.kenken.modes.join('/'));
   // 进 4×4，检查棋盘/数字键/预填单格笼
   await cdp.eval(`document.querySelector('.kk-mode[data-start="easy"]').click()`);
   await sleep(300);
@@ -1074,9 +1074,9 @@ async function main() {
     labels: document.querySelectorAll('.kk-cage-label').length,
     playShown: !document.getElementById('kkPlay').hidden,
   }))()`);
-  check('肯肯 4×4 棋盘 16 格', kkBoard.cells === 16, JSON.stringify(kkBoard));
-  check('肯肯数字键 1..4', kkBoard.nums === 4, JSON.stringify(kkBoard));
-  check('肯肯有单格笼且每笼一个标签', kkBoard.given >= 1 && kkBoard.labels >= 4, JSON.stringify(kkBoard));
+  check('算式数独 4×4 棋盘 16 格', kkBoard.cells === 16, JSON.stringify(kkBoard));
+  check('算式数独数字键 1..4', kkBoard.nums === 4, JSON.stringify(kkBoard));
+  check('算式数独有单格笼且每笼一个标签', kkBoard.given >= 1 && kkBoard.labels >= 4, JSON.stringify(kkBoard));
   // 填一格：点第一个非给定格，再点数字 1，值应出现在格子里
   await cdp.eval(`(() => {
     const cells = [...document.querySelectorAll('.kk-cell')];
@@ -1086,7 +1086,7 @@ async function main() {
   })()`);
   await sleep(150);
   const kkFilled = await cdp.eval(`document.querySelector('.kk-cell.is-selected .kk-val').textContent`);
-  check('肯肯填数生效', kkFilled === '1', String(kkFilled));
+  check('算式数独填数生效', kkFilled === '1', String(kkFilled));
   if (WANT_SHOTS) await shot('game-kenken-1440', { height: 980 });
 
   /* ---------- 笔记 ---------- */

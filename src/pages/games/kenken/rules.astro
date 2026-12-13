@@ -6,12 +6,12 @@ const sections = [
     id: 'goal',
     title: '目标',
     html: `
-      <p>肯肯（KenKen）是一种填数解谜。盘面是 n×n 的方格，你要在每一格填入数字，满足两条规则：</p>
+      <p>算式数独是一种填数解谜。盘面是 n×n 的方格，你要在每一格填入数字，满足两条规则：</p>
       <ol>
         <li><strong>每行、每列</strong>都恰好出现 1 到 n 各一次，不能重复。n 就是盘面大小（4、5 或 6）。</li>
         <li>每个<strong>虚线笼</strong>里的数字，做左上角指定的运算后，要等于左上角那个目标数。</li>
       </ol>
-      <p class="rule-tip">它和数独是亲戚：数独只管行列不重复，肯肯再加一层「笼内运算」的约束。</p>
+      <p class="rule-tip">它和数独是亲戚：数独只管行列不重复，算式数独再加一层「笼内运算」的约束。</p>
     `,
   },
   {
@@ -100,10 +100,10 @@ const sections = [
 ---
 
 <RulePage
-  title="肯肯 · 规则"
+  title="算式数独 · 规则"
   description="n×n 填数，行列不重复，每个笼按左上角运算凑出目标。三档盘面，逐局唯一解。"
   path="/games/kenken/rules/"
-  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/kenken/', label: '肯肯' }]}
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/kenken/', label: '算式数独' }]}
   sections={sections}
   back={{ href: '/games/kenken/', label: '回到游戏' }}
   aside={`

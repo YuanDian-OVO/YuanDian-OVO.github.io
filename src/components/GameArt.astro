@@ -180,7 +180,7 @@ const { slug, cls = 'hall' } = Astro.props;
 
   {slug === 'kenken' && (
     <>
-      {/* 4×4 肯肯：几个虚线笼框住格子，每格一个运算符标签 */}
+      {/* 4×4 算式数独：几个虚线笼框住格子，每格一个运算符标签 */}
       <g class={`${cls}-grid`}>
         {Array.from({ length: 5 }, (_, i) => (
           <line x1={40 + i * 40} y1="16" x2={40 + i * 40} y2="144" />

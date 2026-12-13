@@ -103,8 +103,8 @@ export const GAMES = [
   },
   {
     slug: 'kenken',
-    title: '肯肯',
-    en: 'KENKEN',
+    title: '算式数独',
+    en: 'MATH SUDOKU',
     desc: 'n×n 填数，行列不重复，每个笼按左上角运算凑出目标。',
     icon: 'grid',
     tags: ['数学', '解谜'],
