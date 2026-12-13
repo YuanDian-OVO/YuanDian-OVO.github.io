@@ -95,7 +95,7 @@ async function main() {
     check('渲染标题(h2)', /<h2>/.test(html));
     check('渲染粗体', /<strong>/.test(html));
     check('渲染链接', /<a\s/.test(html));
-    check('渲染代码块', /<pre><code/.test(html));
+    check('渲染代码块', /<pre[^>]*><code/.test(html));
     check('渲染表格', /<table>/.test(html));
     check('渲染引用', /<blockquote>/.test(html));
     check('渲染无序列表', /<ul>/.test(html));

@@ -5,51 +5,96 @@ import { getTool } from '../../tools/registry.js';
 
 const tool = getTool('markdown');
 
-const SAMPLE = `# 标题一
+const SAMPLE = `# 洛谷风格 Markdown
 
-写 Markdown，右边实时预览。支持**粗体**、*斜体*、\`行内代码\` 和 [链接](https://example.com)。
+左边写，右边实时预览。支持 **粗体**、*斜体*、\`行内代码\` 和 [链接](https://example.com)。
 
-## 列表
+## 四种提示框（不同颜色）
+
+:::info[提示]
+info —— 蓝色框。适合放说明与补充信息。
+:::
+
+:::success[通过]
+success —— 绿色框。适合放结论或已解决的事项。
+:::
+
+:::warning[注意]
+warning —— 黄色框。适合放容易踩坑的地方。
+:::
+
+:::error[错误]
+error —— 红色框。适合放反例或致命错误。
+:::
+
+:::tip[可折叠框]
+点这个标题可以折叠 / 展开我。
+:::
+
+## 引用、列表与分割线
+
+> 引用文字用紫色左边框，和普通正文区分开。
+
+无序列表项：
 
 - 第一项
 - 第二项
-  - 嵌套一项
-- 第三项
+  - 嵌套项
 
-1. 步骤一
-2. 步骤二
+有序列表项：
 
-## 引用与代码
+1. 先做这一步
+2. 再做那一步
 
-> 引用一段文字，前面会有渐变竖线。
+---
 
-\`\`\`js
-function hello(name) {
-  console.log('你好，' + name);
+## 数学公式
+
+行内公式 $E = mc^2$，行间公式：
+
+$$
+\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}
+$$
+
+## 代码高亮与行号
+
+\`\`\`cpp lines=2,4-5
+#include <bits/stdc++.h>
+int main() {
+  int a = 10; // 这是注释
+  std::cout << a << std::endl;
+  return 0;
 }
 \`\`\`
+
+## 居中排版
+
+:::align{center}
+这段文字会居中显示。
+:::
 
 ## 表格
 
 | 功能 | 支持 |
 | --- | --- |
-| 标题 | ✅ |
-| 表格 | ✅ |
-
+| 数学公式 | ✅ |
+| 语法高亮 | ✅ |
+| 提示框配色 | ✅ |
+`;
 ---
 
-就这些，剩下的交给你。`;
----
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script is:inline src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
 
 <ToolPage
   tool={tool}
-  howto="<p>左边输入，右边即时预览，全部在本地完成，内容不会上传。</p><ul><li>支持标题、粗斜体、删除线、行内代码、代码块、链接、引用、有序/无序列表、表格和水平线。</li><li>代码块不会执行也不会上传，只作纯文本显示。</li><li>链接仅允许 http/https/mailto，其他协议会被自动禁用。</li></ul>"
+  howto="<p>左边输入，右边即时预览，全部在本地完成，内容不会上传。支持洛谷风格的扩展语法。</p><ul><li>提示框：<code>:::info/success/warning/error[标题]</code> … <code>:::</code>，四种颜色；加 <code>{open}</code> 默认展开，点标题可折叠。</li><li>数学公式：行内 <code>$E=mc^2$</code>、行间 <code>$$…$$</code>，由 KaTeX 排版（首次需联网加载引擎，加载失败时显示原文）。</li><li>代码块：首行语言后加 <code>lines=2,4-5</code> 可高亮指定行，并自动显示行号与语法着色。</li><li>排版容器：<code>:::align{center}</code> / <code>:::align{right}</code> 控制对齐。</li><li>链接仅允许 http/https/mailto，代码块不会执行也不会上传。</li></ul>"
 >
   <div class="md-tool">
     <div class="tt-cols">
       <section class="tt-panel">
         <div class="tt-head">
-          <span class="tt-label">Markdown</span>
+          <span class="tt-label">Markdown（洛谷语法）</span>
           <div class="tt-head-actions">
             <button class="tt-btn" id="btn-sample" type="button">
               <Icon name="info" size={13} /> 示例
@@ -94,28 +139,182 @@ function hello(name) {
 </ToolPage>
 
 <style>
-  /* 预览区复用全站 .prose，但去掉文章的宽度/顶部留白，改成面板内自适应 */
   :global(.md-preview.prose) {
     max-width: none;
     margin-top: 0;
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1.85;
   }
-  :global(.md-preview.prose) > * + * { margin-top: 1em; }
+  :global(.md-preview.prose) > * + * { margin-top: .95em; }
   :global(.md-preview.prose) :first-child { margin-top: 0; }
-  :global(.md-preview.prose) h2 { margin-top: 1.6em; font-size: 22px; }
-  :global(.md-preview.prose) h3 { margin-top: 1.4em; }
-  :global(.md-preview.prose) pre { overflow-x: auto; }
+  :global(.md-preview.prose) h2 {
+    margin-top: 1.5em;
+    font-size: 27px;
+    color: var(--accent);
+    border-bottom-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  :global(.md-preview.prose) h3 {
+    margin-top: 1.3em;
+    font-size: 21px;
+    color: var(--accent-3);
+  }
+
+  /* 元素分类配色：行内代码、列表符、引用、表头各用一种强调色 */
+  :global(.md-preview.prose) code {
+    font-size: 15px;
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--accent-2);
+  }
+  :global(.md-preview.prose) li::marker { color: var(--accent); }
+  :global(.md-preview.prose) a { color: var(--accent); }
+  :global(.md-preview.prose) blockquote {
+    border-left-color: var(--accent-3);
+    border-image: none;
+    color: var(--ink-2);
+    font-style: italic;
+    background: color-mix(in srgb, var(--accent-3) 6%, transparent);
+    padding: .5em 0 .5em 1.2em;
+    border-radius: 0 10px 10px 0;
+  }
+  :global(.md-preview.prose) hr {
+    border: 0;
+    height: 2px;
+    background: var(--grad-line);
+    opacity: .5;
+  }
+  :global(.md-preview.prose) thead th {
+    color: var(--accent-2);
+    background: var(--accent-soft);
+    padding-left: 10px;
+    padding-right: 10px;
+    border-radius: 6px 6px 0 0;
+  }
+  :global(.md-preview.prose) tbody td { padding-left: 10px; padding-right: 10px; }
+  :global(.md-preview.prose) table,
+  :global(.md-preview.prose) pre { font-size: 15.5px; }
+
+  /* 代码块：行号 + 语法高亮着色 */
+  :global(.md-preview.prose) pre.md-code {
+    padding: 14px 0;
+    line-height: 1.7;
+    border-left: 3px solid var(--accent-3);
+  }
+  :global(.md-preview.prose) pre.md-code code { display: block; background: none; border: 0; padding: 0; font-size: 15.5px; }
+  :global(.md-preview.prose) pre.md-code code span { color: inherit; }
+  :global(.md-preview.prose) .code-line { display: block; padding: 0 16px; }
+  :global(.md-preview.prose) .code-line.hl {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  :global(.md-preview.prose) .ln {
+    display: inline-block;
+    width: 2.2em;
+    margin-right: 1em;
+    text-align: right;
+    color: var(--ink-4);
+    user-select: none;
+    opacity: .7;
+  }
+  :global(.md-preview.prose) .lc { white-space: pre; }
+  :global(.md-preview.prose) .tok-kw { color: var(--accent-3) !important; font-weight: 600; }
+  :global(.md-preview.prose) .tok-str { color: var(--ok) !important; }
+  :global(.md-preview.prose) .tok-com { color: var(--ink-4) !important; font-style: italic; }
+  :global(.md-preview.prose) .tok-num { color: var(--warn) !important; }
+  :global(.md-preview.prose) .tok-pre { color: var(--err) !important; }
+
+  /* 数学公式：紫色强调，加载失败回退原文 */
+  :global(.md-preview.prose) .md-math-inline { color: var(--accent-3); }
+  :global(.md-preview.prose) .md-math-block {
+    text-align: center;
+    color: var(--accent-3);
+    overflow-x: auto;
+    padding: .4em 0;
+  }
+  :global(.md-preview.prose) .math-fallback {
+    font-family: var(--font-mono);
+    background: var(--paper-2);
+    padding: .1em .5em;
+    border-radius: 6px;
+  }
+
+  /* 洛谷 Callout 四种颜色 + 折叠 */
+  :global(.md-preview.prose) .md-callout {
+    border-radius: 12px;
+    border: 1px solid;
+    border-left-width: 4px;
+    overflow: hidden;
+    margin-block: 1em;
+  }
+  :global(.md-preview.prose) .callout-title {
+    padding: .5em .9em;
+    font-weight: 700;
+    font-size: 16px;
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: .45em;
+  }
+  :global(.md-preview.prose) .callout-title::before { content: '▾'; font-size: .85em; transition: transform .2s; }
+  :global(.md-preview.prose) .md-callout.collapsed .callout-title::before { transform: rotate(-90deg); }
+  :global(.md-preview.prose) .callout-body { padding: .1em .9em .7em; }
+  :global(.md-preview.prose) .md-callout.collapsed .callout-body { display: none; }
+  :global(.md-preview.prose) .callout-body > * + * { margin-top: .6em; }
+  :global(.md-preview.prose) .callout-body :first-child { margin-top: 0; }
+
+  :global(.md-preview.prose) .callout-info {
+    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    border-left-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+  :global(.md-preview.prose) .callout-info .callout-title { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  :global(.md-preview.prose) .callout-success {
+    border-color: color-mix(in srgb, var(--ok) 35%, transparent);
+    border-left-color: var(--ok);
+    background: color-mix(in srgb, var(--ok) 7%, transparent);
+  }
+  :global(.md-preview.prose) .callout-success .callout-title { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+  :global(.md-preview.prose) .callout-warning {
+    border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+    border-left-color: var(--warn);
+    background: color-mix(in srgb, var(--warn) 8%, transparent);
+  }
+  :global(.md-preview.prose) .callout-warning .callout-title { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+  :global(.md-preview.prose) .callout-error {
+    border-color: color-mix(in srgb, var(--err) 35%, transparent);
+    border-left-color: var(--err);
+    background: color-mix(in srgb, var(--err) 7%, transparent);
+  }
+  :global(.md-preview.prose) .callout-error .callout-title { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+  :global(.md-preview.prose) .callout-note {
+    border-color: color-mix(in srgb, var(--accent-3) 35%, transparent);
+    border-left-color: var(--accent-3);
+    background: color-mix(in srgb, var(--accent-3) 7%, transparent);
+  }
+  :global(.md-preview.prose) .callout-note .callout-title { color: var(--accent-3); background: color-mix(in srgb, var(--accent-3) 10%, transparent); }
+
+  /* 排版容器 */
+  :global(.md-preview.prose) .align-center { text-align: center; }
+  :global(.md-preview.prose) .align-right { text-align: right; }
+  :global(.md-preview.prose) .md-epigraph {
+    font-family: var(--font-serif);
+    font-style: italic;
+    color: var(--ink-3);
+    padding-left: 1em;
+    border-left: 2px solid var(--grad-line);
+  }
+
   .preview-scroll {
     min-height: 340px;
-    max-height: 560px;
+    max-height: 620px;
     overflow-y: auto;
     padding: 20px 22px;
   }
-  .tt-ta { font-family: var(--font-mono); font-size: 14px; line-height: 1.7; resize: vertical; }
-  .md-empty { color: var(--ink-4); font-size: 14px; }
+  .tt-ta { font-family: var(--font-mono); font-size: 16px; line-height: 1.75; resize: vertical; }
+  .md-empty { color: var(--ink-4); font-size: 16px; }
   @media (max-width: 900px) {
-    .preview-scroll { max-height: 420px; min-height: 220px; }
+    .preview-scroll { max-height: 460px; min-height: 240px; }
   }
 </style>
 
@@ -146,7 +345,7 @@ function hello(name) {
 
   let htmlOut = '';
 
-  /** 行内解析：代码占位 -> 图片/链接 -> 粗体/删除线/斜体 */
+  /** 行内解析：公式/代码占位 -> 图片/链接 -> 粗体/删除线/斜体 */
   function inline(raw) {
     const stash = [];
     const keep = (s) => {
@@ -155,7 +354,9 @@ function hello(name) {
     };
 
     let s = esc(raw);
-    // 行内代码（转义后反引号仍是原字符）
+    // 行内公式 $...$（须先于其他标记，避免内部符号被误处理）
+    s = s.replace(/\$([^$\n]+)\$/g, (_, tex) => keep('<span class="md-math-inline">' + tex + '</span>'));
+    // 行内代码
     s = s.replace(/`([^`]+)`/g, (_, c) => keep('<code>' + c + '</code>'));
     // 图片 ![alt](url)
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) =>
@@ -165,13 +366,76 @@ function hello(name) {
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) =>
       keep('<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>')
     );
+    // URL 自动识别（裸链接）
+    s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,
+      (_, pre, url) => pre + '<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + url + '</a>');
     // 粗体、删除线、斜体
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
     s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
     s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+    s = s.replace(/(^|[^_])_([^_]+)_/g, '$1<em>$2</em>');
 
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
   }
+
+  /** 解析 lines=  spec（如 2,4-7）为行号集合 */
+  function parseLinesSpec(spec) {
+    const set = new Set();
+    if (!spec) return set;
+    spec.split(',').forEach((part) => {
+      const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+      if (!m) return;
+      const a = +m[1];
+      const b = m[2] ? +m[2] : a;
+      for (let n = a; n <= b; n++) set.add(n);
+    });
+    return set;
+  }
+
+  const KEYWORDS = /^(?:int|long|short|char|float|double|void|bool|auto|const|static|unsigned|signed|struct|class|union|enum|namespace|using|typedef|template|typename|public|private|protected|virtual|inline|extern|volatile|if|else|for|while|do|switch|case|default|break|continue|return|goto|new|delete|try|catch|throw|true|false|nullptr|NULL|sizeof|string|vector|map|set|pair|queue|stack|deque|list|cin|cout|endl|std|scanf|printf|main|function|var|let|const|def|self|None|True|False|print|import|from|class|lambda)$/;
+
+  /** 轻量语法高亮：先抽取注释/字符串/数字/关键字，再回填 span */
+  function highlightLine(line) {
+    let s = esc(line);
+    const stash = [];
+    const keep = (cls, txt) => {
+      stash.push('<span class="tok-' + cls + '">' + txt + '</span>');
+      return '\u0000' + (stash.length - 1) + '\u0000';
+    };
+    s = s.replace(/\/\/[^\n]*/g, (m) => keep('com', m));
+    s = s.replace(/\/\*.*?\*\//g, (m) => keep('com', m));
+    s = s.replace(/"(?:[^"\\]|\\.)*"/g, (m) => keep('str', m));
+    s = s.replace(/'(?:[^'\\]|\\.)*'/g, (m) => keep('str', m));
+    s = s.replace(/(^|\s)(#\w+)/g, (_, p, m) => p + keep('pre', m));
+    s = s.replace(/\b\d+(?:\.\d+)?\b/g, (m) => keep('num', m));
+    s = s.replace(/\b[A-Za-z_]\w*\b/g, (m) => (KEYWORDS.test(m) ? keep('kw', m) : m));
+    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+  }
+
+  /** 解析容器指令 :::type[label]{attrs}，返回 null 或 {type,label,attrs,body,next} */
+  function parseContainer(lines, start) {
+    const open = lines[start].match(/^(:{3,})\s*(\w+)(?:\[([^\]]*)\])?(?:\{([^}]*)\})?\s*$/);
+    if (!open) return null;
+    const colons = open[1].length;
+    let j = start + 1;
+    const body = [];
+    while (j < lines.length) {
+      const close = lines[j].match(/^(:{3,})\s*$/);
+      if (close && close[1].length === colons) break;
+      body.push(lines[j]);
+      j++;
+    }
+    return {
+      type: open[2].toLowerCase(),
+      label: open[3] || '',
+      attrs: open[4] || '',
+      body,
+      next: j < lines.length ? j + 1 : j
+    };
+  }
+
+  const CALLOUTS = { info: '提示', success: '成功', warning: '注意', error: '错误', tip: '小提示', note: '备注' };
 
   function render(md) {
     const lines = md.replace(/\r\n?/g, '\n').split('\n');
@@ -196,6 +460,54 @@ function hello(name) {
         continue;
       }
 
+      // 容器指令 :::info / :::align{center} / :::epigraph
+      if (/^:{3,}\s*\w+/.test(line)) {
+        const c = parseContainer(lines, i);
+        if (c) {
+          flushParagraph();
+          const bodyHtml = render(c.body.join('\n'));
+          if (c.type === 'align') {
+            const dir = /right/.test(c.attrs) ? 'right' : /center/.test(c.attrs) ? 'center' : 'left';
+            out.push('<div class="align-' + dir + '">' + bodyHtml + '</div>');
+          } else if (c.type === 'epigraph') {
+            out.push('<div class="md-epigraph">' + bodyHtml + '</div>');
+          } else {
+            const kind = CALLOUTS[c.type] ? c.type : 'note';
+            const label = c.label || CALLOUTS[kind] || '提示';
+            const collapsed = /open/.test(c.attrs) ? '' : ' collapsed';
+            out.push('<div class="md-callout callout-' + kind + collapsed + '">'
+              + '<div class="callout-title">' + esc(label) + '</div>'
+              + '<div class="callout-body">' + bodyHtml + '</div></div>');
+          }
+          i = c.next;
+          continue;
+        }
+      }
+
+      // 行间数学公式 $$
+      if (/^\s*\$\$/.test(line)) {
+        flushParagraph();
+        const tex = [];
+        const first = line.trim().replace(/^\$\$\s*/, '');
+        if (first.includes('$$')) {
+          tex.push(first.replace(/\$\$\s*$/, ''));
+          i++;
+        } else {
+          tex.push(first);
+          i++;
+          while (i < lines.length && !lines[i].includes('$$')) {
+            tex.push(lines[i]);
+            i++;
+          }
+          if (i < lines.length) {
+            tex.push(lines[i].replace(/[\s\S]*?\$\$\s*$/, ''));
+            i++;
+          }
+        }
+        out.push('<div class="md-math-block">' + esc(tex.join('\n')) + '</div>');
+        continue;
+      }
+
       // 代码块 ```
       const fence = line.match(/^\s*```(.*)$/);
       if (fence) {
@@ -207,9 +519,20 @@ function hello(name) {
           i++;
         }
         if (i < lines.length) i++; // 跳过收尾 ```
-        const lang = fence[1].trim();
-        const cls = lang ? ' class="language-' + esc(lang.replace(/[^\w-]/g, '')) + '"' : '';
-        out.push('<pre><code' + cls + '>' + esc(code.join('\n')) + '</code></pre>');
+        let info = fence[1].trim();
+        const lm = info.match(/lines=([\d,\-]+)/i);
+        const hlSet = parseLinesSpec(lm ? lm[1] : '');
+        info = info.replace(/lines=[\d,\-]+/i, '').trim();
+        const lang = info.replace(/[^\w+-]/g, '');
+        let codeHtml = '';
+        code.forEach((ln, idx) => {
+          const n = idx + 1;
+          codeHtml += '<span class="code-line' + (hlSet.has(n) ? ' hl' : '') + '">'
+            + '<span class="ln">' + n + '</span>'
+            + '<span class="lc">' + highlightLine(ln) + '</span></span>';
+        });
+        const cls = lang ? ' class="language-' + esc(lang) + '"' : '';
+        out.push('<pre class="md-code"><code' + cls + '>' + codeHtml + '</code></pre>');
         continue;
       }
 
@@ -284,15 +607,16 @@ function hello(name) {
           }
           i++;
         }
-        let list = '<' + (ordered ? 'ol' : 'ul') + '>';
+        const tag = ordered ? 'ol' : 'ul';
+        let list = '<' + tag + '>';
         for (const it of items) {
           list += '<li>' + it.text;
           if (it.children.length) {
-            list += '<' + (ordered ? 'ol' : 'ul') + '>' + it.children.map((c) => '<li>' + c + '</li>').join('') + '</' + (ordered ? 'ol' : 'ul') + '>';
+            list += '<' + tag + '>' + it.children.map((c) => '<li>' + c + '</li>').join('') + '</' + tag + '>';
           }
           list += '</li>';
         }
-        out.push(list + '</' + (ordered ? 'ol' : 'ul') + '>');
+        out.push(list + '</' + tag + '>');
         continue;
       }
 
@@ -302,6 +626,24 @@ function hello(name) {
     }
     flushParagraph();
     return out.join('\n');
+  }
+
+  /** 用 KaTeX 渲染公式；引擎不可用时回退原文 */
+  function renderMath() {
+    const inlineEls = preview.querySelectorAll('.md-math-inline');
+    const blockEls = preview.querySelectorAll('.md-math-block');
+    if (!window.katex || typeof window.katex.renderToString !== 'function') {
+      [...inlineEls, ...blockEls].forEach((el) => el.classList.add('math-fallback'));
+      return;
+    }
+    inlineEls.forEach((el) => {
+      try { el.innerHTML = window.katex.renderToString(el.textContent, { throwOnError: false }); }
+      catch { el.classList.add('math-fallback'); }
+    });
+    blockEls.forEach((el) => {
+      try { el.innerHTML = window.katex.renderToString(el.textContent, { throwOnError: false, displayMode: true }); }
+      catch { el.classList.add('math-fallback'); }
+    });
   }
 
   function setStatus(kind, text) {
@@ -321,6 +663,7 @@ function hello(name) {
     }
     htmlOut = render(text);
     preview.innerHTML = htmlOut;
+    renderMath();
     setStatus('ok', '已实时渲染');
   }
 
@@ -333,6 +676,12 @@ function hello(name) {
       setStatus('err', '复制失败，请手动选择');
     }
   }
+
+  // 点提示框标题折叠 / 展开（事件委托）
+  preview.addEventListener('click', (e) => {
+    const title = e.target.closest('.callout-title');
+    if (title && title.parentElement) title.parentElement.classList.toggle('collapsed');
+  });
 
   source.addEventListener('input', update);
   $('btn-sample').addEventListener('click', () => {
@@ -349,4 +698,5 @@ function hello(name) {
   $('btn-copy-html').addEventListener('click', () => copy(htmlOut, 'HTML'));
 
   update();
+  window.__mdReady = true;
 </script>
