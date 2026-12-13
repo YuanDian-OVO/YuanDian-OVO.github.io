@@ -228,7 +228,7 @@ const howto = `
   import {
     RELICS, EQUIP_SLOTS, epochName, ascendRequirement, canAscend, ascensionGain,
     ascendState, ascensionBonuses, newlyUnlockedRelics, relicById,
-    toggleEquip, equippedEffects,
+    toggleEquip, equippedEffects, canEquip,
   } from '../../games/carry/ascension.js';
 
   const $ = (sel) => document.querySelector(sel);
@@ -257,6 +257,8 @@ const howto = `
   let offlineEfficiency = 1;
   let autoBuyAt = 0;
   let manualHold = false; // 玩家实际按下的状态，自动化另算
+  let autoSig = '';       // 自动化面板结构签名，避免每帧重建按钮导致过渡重播
+  let relicSig = '';      // 遗物面板结构签名，同上
 
   function refreshMultiplier() {
     achBonus = achievementBonuses(state.achievements || []);
@@ -331,12 +333,19 @@ const howto = `
       * multiplier;
   }
 
+  // 顶部读数每帧都被调到。textContent 即使写同样的值也会替换文本节点，
+  // 多帧无谓替换会加重整页抖动；只在真的变了时才写。
+  function setText(sel, value) {
+    const el = $(sel);
+    if (el && el.textContent !== value) el.textContent = value;
+  }
+
   function paintHead() {
     const rate = moneyPerSecond();
-    $('#money').textContent = format(state.money);
-    $('#rate').textContent = formatRate(rate);
-    $('#processName').textContent = processName(state.process);
-    $('#processMult').textContent = `+${Math.round((processMultiplier(state.process) - 1) * 100)}%`;
+    setText('#money', format(state.money));
+    setText('#rate', formatRate(rate));
+    setText('#processName', processName(state.process));
+    setText('#processMult', `+${Math.round((processMultiplier(state.process) - 1) * 100)}%`);
     $('#boost').hidden = !(holding && !isDown());
   }
 
@@ -413,9 +422,9 @@ const howto = `
 
   function paintCooler() {
     const cost = coolerCost(state.coolers);
-    $('#coolerCount').textContent = `${state.coolers} 台`;
-    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCapNow())} · 降温 ${Math.round(coolRateNow())}/秒`;
-    $('#coolerCost').textContent = format(cost);
+    setText('#coolerCount', `${state.coolers} 台`);
+    setText('#coolerEffect', `安全窗 ${Math.round(heatCapNow())} · 降温 ${Math.round(coolRateNow())}/秒`);
+    setText('#coolerCost', format(cost));
     const buy = $('#coolerBtn');
     buy.classList.toggle('is-locked', state.money < cost);
     buy.disabled = state.money < cost;
@@ -555,9 +564,20 @@ const howto = `
     }
   }
 
+  // 自动化面板每 90ms 被主循环调到。整段 innerHTML 重建会把按钮换掉，
+  // 按钮上的 border-color/background-color 过渡每次都从初始态重播 → 一闪一闪。
+  // 结构和文字只在「已解锁 / 解锁条件 / 买得起」变化时重建，其余帧什么都不动。
   function paintAutomations() {
     const host = $('#automations');
     if (!host) return;
+    const sig = AUTOMATIONS.map((a) => {
+      const owned = !!state.automation?.[a.id];
+      const unlocked = automationUnlocked(a.id, state.process);
+      const affordable = (state.chips || 0) >= a.cost;
+      return `${a.id}:${owned ? 1 : 0}${unlocked ? 1 : 0}${affordable ? 1 : 0}`;
+    }).join('|');
+    if (sig === autoSig) return;
+    autoSig = sig;
     host.innerHTML = AUTOMATIONS.map((a) => {
       const owned = !!state.automation?.[a.id];
       const unlocked = automationUnlocked(a.id, state.process);
@@ -585,18 +605,29 @@ const howto = `
     if (!host) return;
     const owned = new Set(state.relics || []);
     const equippedList = state.equipped || [];
-    host.innerHTML = RELICS.map((r) => {
+    // 遗物面板也是每 90ms 被调。整段 innerHTML 重建同样会重播按钮过渡 → 闪烁。
+    // 结构只在「持有 / 装备 / 装备位满」变化时重建，避免无谓替换节点。
+    const sig = RELICS.map((r) => {
       const has = owned.has(r.id);
       const on = equippedList.includes(r.id);
       const full = equippedList.length >= EQUIP_SLOTS;
-      const label = !has ? `纪元 ${r.epoch} 解锁` : on ? '卸下' : full ? '装备位已满' : '装备';
-      return `<div class="cy-relic ${has ? 'is-owned' : 'is-locked'} ${on ? 'is-equipped' : ''}" data-relic="${r.id}">
-        <b><svg class="cy-ico cy-relic-ico"><use href="#cy-i-chip" /></svg>${has ? escapeHtml(r.name) : '???'}</b>
-        <span>${escapeHtml(r.desc)}</span>
-        <em>${has ? (on ? '生效中' : '未装备') : `纪元 ${r.epoch}`}</em>
-        <button class="cy-extra-btn" type="button" data-relic-btn="${r.id}" ${!has || (!on && !canEquip(state.relics, state.equipped, r.id)) ? 'disabled' : ''}>${label}</button>
-      </div>`;
-    }).join('');
+      return `${r.id}:${has ? 1 : 0}${on ? 1 : 0}${full ? 1 : 0}`;
+    }).join('|');
+    if (sig !== relicSig) {
+      relicSig = sig;
+      host.innerHTML = RELICS.map((r) => {
+        const has = owned.has(r.id);
+        const on = equippedList.includes(r.id);
+        const full = equippedList.length >= EQUIP_SLOTS;
+        const label = !has ? `纪元 ${r.epoch} 解锁` : on ? '卸下' : full ? '装备位已满' : '装备';
+        return `<div class="cy-relic ${has ? 'is-owned' : 'is-locked'} ${on ? 'is-equipped' : ''}" data-relic="${r.id}">
+          <b><svg class="cy-ico cy-relic-ico"><use href="#cy-i-chip" /></svg>${has ? escapeHtml(r.name) : '???'}</b>
+          <span>${escapeHtml(r.desc)}</span>
+          <em>${has ? (on ? '生效中' : '未装备') : `纪元 ${r.epoch}`}</em>
+          <button class="cy-extra-btn" type="button" data-relic-btn="${r.id}" ${!has || (!on && !canEquip(state.relics, state.equipped, r.id)) ? 'disabled' : ''}>${label}</button>
+        </div>`;
+      }).join('');
+    }
   }
 
   function paintDaily() {
@@ -604,10 +635,10 @@ const howto = `
     const btn = $('#dailyBtn');
     btn.disabled = claimed;
     btn.textContent = claimed ? '已领取' : '领取';
-    $('#dailyNote').textContent = claimed
+    setText('#dailyNote', claimed
       ? `今日已领 · 当日产量 +10% · 晶片 ${state.chips || 0} 枚（每枚 +2%，永久）`
-      : `每天领一次：+1 晶片 + 当日产量 +10%。晶片 ${state.chips || 0} 枚。`;
-    $('#chipText').textContent = `${state.chips || 0} 枚晶片 · +${Math.round((chipRateMultiplier(state.chips || 0) - 1) * 100)}%`;
+      : `每天领一次：+1 晶片 + 当日产量 +10%。晶片 ${state.chips || 0} 枚。`);
+    setText('#chipText', `${state.chips || 0} 枚晶片 · +${Math.round((chipRateMultiplier(state.chips || 0) - 1) * 100)}%`);
   }
 
   /* ---------- 主循环 ---------- */
