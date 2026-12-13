@@ -1,0 +1,983 @@
+---
+/**
+ * 步步为营 · QUORIDOR
+ *
+ * 两种玩法：人机对战（三档难度）与联机对战（房间码，两人）。
+ * 棋盘绘制在本文件，规则/AI 判定分别在 logic.js 与 ai.js。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import Icon from '../../components/Icon.astro';
+import { getGame } from '../../games/registry.js';
+
+const game = getGame('quoridor');
+
+const howto = `
+  <p><strong>目标</strong>：把你的棋子走到<strong>对面的底线</strong>。你从下往上，对手从上往下。</p>
+  <ol>
+    <li>每回合<strong>二选一</strong>：走一步，或放一面墙。走子可以前后左右，也可以跳过挡在面前的对手；对手身后有墙时，还能斜着跳到它两边。</li>
+    <li>墙放在格子之间的缝隙里，横着或竖着都占两格长。每人 10 面墙，用完就只能走子。</li>
+    <li>墙不能重叠或交叉，也<strong>不能把对手完全封死</strong>——必须给对方留一条到终点的路。</li>
+    <li>谁先把棋子送到对面底线，谁赢。</li>
+  </ol>
+  <p><strong>两种模式</strong>：人机对战可选简单 / 普通 / 困难；联机对战用一个房间码，两人到齐自动开局，三局两胜。</p>
+`;
+---
+
+<GamePage
+  game={game}
+  lede="走一步，或者放一面墙。先走到对面底线的人获胜。"
+  howto={howto}
+>
+  <div class="qd-stage">
+    <div class="qd-tabs" role="tablist" aria-label="对战模式">
+      <button class="qd-tab is-on" data-mode="ai" role="tab" aria-selected="true" type="button">
+        <Icon name="game" size={13} /> 人机对战
+      </button>
+      <button class="qd-tab" data-mode="online" role="tab" aria-selected="false" type="button">
+        <Icon name="refresh" size={13} /> 联机对战
+      </button>
+    </div>
+
+    <!-- ============================ 人机 ============================ -->
+    <div class="qd-pane" id="paneAi">
+      <div class="qd-score">
+        <div class="qd-score-side">
+          <span class="qd-pawn-dot you"></span><span>你</span><b id="aiScoreYou">0</b>
+        </div>
+        <span class="qd-score-mid">:</span>
+        <div class="qd-score-side">
+          <b id="aiScoreAi">0</b><span>电脑</span><span class="qd-pawn-dot opp"></span>
+        </div>
+      </div>
+
+      <div class="qd-bar">
+        <label class="qd-field">
+          <span>难度</span>
+          <select id="aiLevel" aria-label="AI 难度">
+            <option value="easy">简单</option>
+            <option value="normal" selected>普通</option>
+            <option value="hard">困难</option>
+          </select>
+        </label>
+        <button class="tt-btn" id="aiRestart" type="button">重开</button>
+      </div>
+
+      <p class="qd-status" id="aiStatus" aria-live="polite">你先走。点相邻格子走子，点格子缝隙放墙。</p>
+
+      <div class="qd-board-wrap">
+        <canvas id="aiBoard" class="qd-board" width="600" height="600" aria-label="步步为营棋盘（人机对战）"></canvas>
+      </div>
+
+      <div class="qd-legend">
+        <span><i class="qd-legend-pawn you"></i>你（走向顶行）</span>
+        <span><i class="qd-legend-pawn opp"></i>电脑（走向底行）</span>
+        <span><i class="qd-legend-wall"></i>墙</span>
+      </div>
+      <p class="qd-hint">走子：点你旁边亮起来的格子。放墙：把鼠标移到两条格子之间的缝隙上，点一下放下。墙不能封死对手。</p>
+    </div>
+
+    <!-- ============================ 联机 ============================ -->
+    <div class="qd-pane" id="paneOnline" hidden>
+      <section class="tt-panel qd-join" id="joinPanel">
+        <div class="tt-head">
+          <span class="tt-label">进房间</span>
+          <span class="qd-badge" id="netBadge">未连接</span>
+        </div>
+        <div class="qd-join-body">
+          <label class="qd-field qd-field-wide" for="serverUrl">
+            <span>房间服务地址</span>
+            <input id="serverUrl" class="qd-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://arena.xxxx.workers.dev" />
+          </label>
+          <p class="qd-note">地址会存在这台机器上。部署方法见 <a href="/games/quoridor/rules/#online">联机说明</a>。</p>
+          <div class="qd-join-actions">
+            <button class="tt-btn primary" id="createBtn" type="button"><Icon name="game" size={12} /> 开一个房间</button>
+            <span class="qd-or">或</span>
+            <input id="joinCode" class="qd-input qd-code" type="text" inputmode="latin" autocomplete="off" spellcheck="false" maxlength="12" placeholder="房间码" aria-label="房间码" />
+            <button class="tt-btn" id="joinBtn" type="button">进房</button>
+          </div>
+          <p class="qd-status" id="joinStatus" role="status" aria-live="polite">填好服务地址就能开房。</p>
+        </div>
+      </section>
+
+      <section class="tt-panel qd-room" id="roomPanel" hidden>
+        <div class="qd-scoreboard">
+          <div class="qd-side" id="side1">
+            <span class="qd-side-no">01</span>
+            <span class="qd-side-name" id="name1">玩家 1</span>
+            <span class="qd-side-walls" id="walls1">墙 10</span>
+            <span class="qd-side-score" id="wins1">0</span>
+          </div>
+          <div class="qd-vs">
+            <span class="qd-code-big" id="roomCode">----</span>
+            <button class="qd-copy" id="copyCode" type="button"><Icon name="copy" size={11} /> 复制</button>
+          </div>
+          <div class="qd-side right" id="side2">
+            <span class="qd-side-no">02</span>
+            <span class="qd-side-name" id="name2">等一个人</span>
+            <span class="qd-side-walls" id="walls2">墙 10</span>
+            <span class="qd-side-score" id="wins2">0</span>
+          </div>
+        </div>
+
+        <div class="qd-bar qd-room-bar">
+          <button class="tt-btn" id="nextBtn" type="button" disabled>下一局</button>
+          <button class="tt-btn" id="rematchBtn" type="button" disabled>再来一场</button>
+          <button class="tt-btn" id="leaveBtn" type="button">离开</button>
+        </div>
+
+        <p class="qd-status" id="onlineStatus" aria-live="polite">等两个人进房。</p>
+
+        <div class="qd-board-wrap">
+          <canvas id="onlineBoard" class="qd-board" width="600" height="600" aria-label="步步为营棋盘（联机对战）"></canvas>
+        </div>
+
+        <div class="qd-legend">
+          <span><i class="qd-legend-pawn you"></i>玩家 1</span>
+          <span><i class="qd-legend-pawn opp"></i>玩家 2</span>
+          <span><i class="qd-legend-wall"></i>墙</span>
+        </div>
+        <p class="qd-hint">轮到你时点相邻格子走子，或点格子缝隙放墙。每一步都经过服务端校验。</p>
+      </section>
+    </div>
+  </div>
+</GamePage>
+
+<script>
+  import {
+    N,
+    WALL_GRID,
+    createState,
+    legalMoves,
+    applyChecked,
+    sameAction,
+  } from '../../games/quoridor/logic.js';
+  import { chooseMove } from '../../games/quoridor/ai.js';
+  import {
+    createQuoridorRoom,
+    getOrCreateToken,
+  } from '../../games/quoridor/room-client.js';
+
+  /* ------------------------------ 画布几何 ------------------------------ */
+  const SIZE = 600;
+  const CELL = 56;
+  const GAP = 10;
+  const PAD = 8; // 9*56 + 8*10 + 8*2 = 600
+  const RR = 6;
+  const TWO = CELL * 2 + GAP;
+
+  const cellLeft = (c) => PAD + c * (CELL + GAP);
+  const cellTop = (r) => PAD + r * (CELL + GAP);
+  const cellCX = (c) => cellLeft(c) + CELL / 2;
+  const cellCY = (r) => cellTop(r) + CELL / 2;
+  const gutterX = (c) => cellLeft(c) + CELL;
+  const gutterY = (r) => cellTop(r) + CELL;
+
+  const P1_COLOR = '#c9833c';
+  const P2_COLOR = '#4f78d8';
+
+  function themeColors() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    return {
+      dark,
+      board: dark ? '#13151a' : '#e8e5dc',
+      cell: dark ? '#1c1f26' : '#f8f6f1',
+      cellAlt: dark ? '#191c22' : '#f3f0e9',
+      grid: dark ? '#2c3039' : '#d7d3c8',
+      mark: dark ? '#7a8290' : '#b0aa9e',
+      wall: dark ? '#d9dde5' : '#3a352d',
+      legal: dark ? 'rgba(201,131,60,.20)' : 'rgba(125,95,39,.13)',
+      legalLine: dark ? '#c9833c' : '#7d5f27',
+      bad: '#d64b45',
+    };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function wallRect(w) {
+    return w.o === 'h'
+      ? { x: cellLeft(w.c), y: gutterY(w.r), w: TWO, h: GAP }
+      : { x: gutterX(w.c), y: cellTop(w.r), w: GAP, h: TWO };
+  }
+
+  function drawWall(ctx, w, color, alpha = 1) {
+    const rect = wallRect(w);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    roundRect(ctx, rect.x, rect.y - 1, rect.w, rect.h + 2, 3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPawn(ctx, r, c, color, me) {
+    const x = cellCX(c);
+    const y = cellCY(r);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.35)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, CELL * 0.33, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.beginPath();
+    ctx.arc(x - CELL * 0.08, y - CELL * 0.09, CELL * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    if (me) {
+      ctx.strokeStyle = 'rgba(255,255,255,.9)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, CELL * 0.4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  function fitCanvas(canvas) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.round(SIZE * dpr);
+    if (canvas.width !== w) {
+      canvas.width = w;
+      canvas.height = w;
+    }
+    return dpr;
+  }
+
+  /**
+   * 画棋盘。opts: { legal, hover, hoverOk, you, interactive }
+   */
+  function drawBoard(canvas, state, opts = {}) {
+    if (!state) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = fitCanvas(canvas);
+    const C = themeColors();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, SIZE, SIZE);
+
+    ctx.fillStyle = C.board;
+    roundRect(ctx, 0, 0, SIZE, SIZE, 14);
+    ctx.fill();
+
+    for (let r = 0; r < N; r++) {
+      for (let c = 0; c < N; c++) {
+        ctx.fillStyle = (r + c) % 2 ? C.cellAlt : C.cell;
+        roundRect(ctx, cellLeft(c), cellTop(r), CELL, CELL, RR);
+        ctx.fill();
+        ctx.strokeStyle = C.grid;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    // 起点/终点列的小标记
+    ctx.fillStyle = C.mark;
+    ctx.font = '11px ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('目标', cellCX(4), cellTop(0) - 1);
+    ctx.fillText('起点', cellCX(4), cellTop(8) + CELL + 10);
+
+    if (opts.interactive && opts.legal && state.winner === null && state.turn === opts.you) {
+      for (const m of opts.legal) {
+        if (m.t !== 'm') continue;
+        ctx.fillStyle = C.legal;
+        ctx.beginPath();
+        ctx.arc(cellCX(m.c), cellCY(m.r), CELL * 0.28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = C.legalLine;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    for (const w of state.walls) drawWall(ctx, w, C.wall);
+
+    const h = opts.hover;
+    if (opts.interactive && h) {
+      if (h.kind === 'w') {
+        drawWall(ctx, { r: h.r, c: h.c, o: h.o }, opts.hoverOk ? C.legalLine : C.bad, 0.55);
+      } else {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+        ctx.fillStyle = opts.hoverOk ? (opts.you === 0 ? P1_COLOR : P2_COLOR) : C.bad;
+        ctx.beginPath();
+        ctx.arc(cellCX(h.c), cellCY(h.r), CELL * 0.33, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    for (let i = 0; i < 2; i++) {
+      drawPawn(ctx, state.players[i].r, state.players[i].c, i === 0 ? P1_COLOR : P2_COLOR, i === opts.you);
+    }
+  }
+
+  /** 把指针位置翻译成动作；缝隙优先，其次格子 */
+  function pick(ev, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    const px = (ev.clientX - rect.left) * (SIZE / rect.width);
+    const py = (ev.clientY - rect.top) * (SIZE / rect.height);
+    const lx = px - PAD;
+    const ly = py - PAD;
+    const span = N * CELL + WALL_GRID * GAP;
+    if (lx < -4 || ly < -4 || lx > span + 4 || ly > span + 4) return null;
+
+    const cc = Math.max(0, Math.min(N - 1, Math.floor(lx / (CELL + GAP))));
+    const cr = Math.max(0, Math.min(N - 1, Math.floor(ly / (CELL + GAP))));
+    const ox = lx - cc * (CELL + GAP);
+    const oy = ly - cr * (CELL + GAP);
+    const TOL = 9;
+
+    if (oy > CELL - TOL && oy <= CELL + GAP + 2 && cc <= WALL_GRID - 1) {
+      return { kind: 'w', t: 'w', r: cr, c: cc, o: 'h' };
+    }
+    if (ox > CELL - TOL && ox <= CELL + GAP + 2 && cr <= WALL_GRID - 1) {
+      return { kind: 'w', t: 'w', r: cr, c: cc, o: 'v' };
+    }
+    if (cc < N && cr < N) return { kind: 'm', t: 'm', r: cr, c: cc };
+    return null;
+  }
+
+  function actionOk(state, me, a) {
+    return legalMoves(state, me).some((m) => sameAction(m, a));
+  }
+
+  /* ============================== 人机 ============================== */
+  const $ = (id) => document.getElementById(id);
+  const aiCanvas = $('aiBoard');
+  const aiLevel = $('aiLevel');
+  const aiStatus = $('aiStatus');
+
+  const SCORE_KEY = 'yd-quoridor-score';
+  function loadScore() {
+    try {
+      return JSON.parse(localStorage.getItem(SCORE_KEY)) || { you: 0, ai: 0 };
+    } catch {
+      return { you: 0, ai: 0 };
+    }
+  }
+  function saveScore(s) {
+    try {
+      localStorage.setItem(SCORE_KEY, JSON.stringify(s));
+    } catch {}
+  }
+  function showScore() {
+    const s = loadScore();
+    $('aiScoreYou').textContent = s.you;
+    $('aiScoreAi').textContent = s.ai;
+  }
+
+  let aiState = null;
+  let aiBusy = false;
+  let aiHover = null;
+
+  function aiLegal() {
+    return aiState && aiState.winner === null && aiState.turn === 0 && !aiBusy
+      ? legalMoves(aiState, 0)
+      : [];
+  }
+
+  function aiRender() {
+    const legal = aiLegal();
+    const hoverOk = aiHover ? legal.some((m) => sameAction(m, aiHover)) : false;
+    drawBoard(aiCanvas, aiState, {
+      you: 0,
+      legal,
+      hover: aiHover,
+      hoverOk,
+      interactive: true,
+    });
+    if (!aiState) return;
+    if (aiState.winner === 0) {
+      aiStatus.textContent = '你到顶了，赢下这一局！点「重开」再来。';
+    } else if (aiState.winner === 1) {
+      aiStatus.textContent = '电脑先到顶。点「重开」再来，试试换个难度。';
+    } else if (aiBusy) {
+      aiStatus.textContent = '电脑正在想……';
+    } else if (aiState.turn === 0) {
+      const dist = Math.min(...legal.filter((m) => m.t === 'm').map((m) => m.r));
+      aiStatus.textContent = Number.isFinite(dist)
+        ? `轮到你。你还有 ${aiState.players[0].walls} 面墙；离顶行还差 ${dist} 步。`
+        : `轮到你。你还有 ${aiState.players[0].walls} 面墙。`;
+    } else {
+      aiStatus.textContent = '电脑的回合。';
+    }
+  }
+
+  function newAiGame() {
+    aiState = createState();
+    aiState.mode = 'ai';
+    aiState.level = aiLevel.value;
+    aiBusy = false;
+    aiHover = null;
+    aiRender();
+  }
+
+  function aiAct(a) {
+    if (!aiState || aiBusy || aiState.winner !== null || aiState.turn !== 0) return;
+    if (!actionOk(aiState, 0, a)) {
+      aiStatus.textContent = '这一步不合法：墙不能重叠交叉，也不能封死对手。';
+      return;
+    }
+    const next = applyChecked(aiState, 0, a);
+    if (!next) return;
+    aiState = next;
+    aiHover = null;
+    if (aiState.winner === 0) {
+      const s = loadScore();
+      s.you++;
+      saveScore(s);
+      showScore();
+      aiRender();
+      return;
+    }
+    aiBusy = true;
+    aiRender();
+
+    setTimeout(() => {
+      const mv = chooseMove(aiState, 1, aiState.level);
+      if (mv) {
+        const n2 = applyChecked(aiState, 1, mv);
+        if (n2) aiState = n2;
+      }
+      aiBusy = false;
+      if (aiState.winner === 1) {
+        const s = loadScore();
+        s.ai++;
+        saveScore(s);
+        showScore();
+      }
+      aiRender();
+    }, 360);
+  }
+
+  bindBoard(aiCanvas, () => aiHover, (h) => (aiHover = h), aiRender, aiAct);
+  aiLevel.addEventListener('change', newAiGame);
+  $('aiRestart').addEventListener('click', newAiGame);
+
+  /* ============================== 联机 ============================== */
+  const SERVER_KEY = 'yd-quoridor-server';
+  const serverUrl = $('serverUrl');
+  serverUrl.value =
+    localStorage.getItem(SERVER_KEY) || 'https://arena.mathgeo.dpdns.org';
+  serverUrl.addEventListener('change', () => {
+    localStorage.setItem(SERVER_KEY, serverUrl.value.trim());
+  });
+
+  let room = null;
+  let onlineState = null;
+  let mySeat = null;
+  let roomCode = '';
+  let onlineHover = null;
+  let latest = null;
+
+  function netBadge(text, on) {
+    const b = $('netBadge');
+    b.textContent = text;
+    b.classList.toggle('is-on', !!on);
+  }
+
+  function onlineLegal() {
+    if (!onlineState || mySeat == null) return [];
+    const me = mySeat - 1;
+    if (onlineState.winner !== null || onlineState.turn !== me || onlineState.paused || latest.status !== 'playing') return [];
+    return legalMoves(onlineState, me);
+  }
+
+  function onlineRender() {
+    const legal = onlineLegal();
+    const ok = onlineHover ? legal.some((m) => sameAction(m, onlineHover)) : false;
+    drawBoard($('onlineBoard'), onlineState, {
+      you: mySeat == null ? -1 : mySeat - 1,
+      legal,
+      hover: onlineHover,
+      hoverOk: ok,
+      interactive: true,
+    });
+  }
+
+  function updateRoomUI(s) {
+    latest = s;
+    $('roomCode').textContent = s.code || '----';
+    $('name1').textContent = s.seats?.[0]?.name || '玩家 1';
+    $('name2').textContent = s.seats?.[1]?.name || '等一个人';
+    $('side1').classList.toggle('is-on', s.seats?.[0]?.connected);
+    $('side2').classList.toggle('is-on', s.seats?.[1]?.connected);
+    $('wins1').textContent = s.wins?.[1] ?? 0;
+    $('wins2').textContent = s.wins?.[2] ?? 0;
+
+    if (s.game) {
+      $('walls1').textContent = `墙 ${s.game.players[0].walls}`;
+      $('walls2').textContent = `墙 ${s.game.players[1].walls}`;
+    }
+
+    const me = mySeat == null ? null : mySeat - 1;
+    const game = s.game;
+    const nextBtn = $('nextBtn');
+    const rematchBtn = $('rematchBtn');
+    nextBtn.disabled = !(s.status === 'playing' && game?.winner !== null && s.ready < 2);
+    rematchBtn.disabled = !(s.status === 'over');
+
+    const msg = $('onlineStatus');
+    if (s.paused) {
+      msg.textContent = '对手掉线了，等他回来。';
+    } else if (s.status === 'waiting') {
+      msg.textContent = `房间码 ${s.code}，把这个码发给对手。两人到齐自动开局。`;
+    } else if (s.status === 'over') {
+      msg.textContent = s.matchWinner === mySeat ? '你赢下整场！点「再来一场」重新开始。' : '这场结束了。点「再来一场」重新开。';
+    } else if (game?.winner !== null && game?.winner !== undefined) {
+      msg.textContent = game.winner === me ? '这局你赢了！等对手也点「下一局」。' : '这局对手赢了。点「下一局」继续。';
+    } else if (s.ready > 0 && !nextBtn.disabled) {
+      msg.textContent = '已准备好，等对手点「下一局」。';
+    } else if (me == null) {
+      msg.textContent = '两人到齐自动开局。';
+    } else if (game?.turn === me) {
+      msg.textContent = '轮到你。点相邻格子走子，或点缝隙放墙。';
+    } else {
+      msg.textContent = '等对手走棋……';
+    }
+  }
+
+  function onMessage(m) {
+    switch (m.t) {
+      case 'welcome':
+        mySeat = m.you.seat;
+        roomCode = m.code;
+        netBadge('已连接', true);
+        $('joinPanel').hidden = true;
+        $('roomPanel').hidden = false;
+        break;
+      case 'state':
+        onlineState = m.game;
+        updateRoomUI(m);
+        onlineRender();
+        break;
+      case 'error':
+        $('onlineStatus').textContent = m.error || '出了点问题';
+        $('joinStatus').textContent = m.error || '出了点问题';
+        break;
+    }
+  }
+
+  function connect(code) {
+    if (room) room.close();
+    mySeat = null;
+    onlineState = null;
+    onlineHover = null;
+    const base = serverUrl.value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) {
+      $('joinStatus').textContent = '服务地址要以 http:// 或 https:// 开头。';
+      return;
+    }
+    netBadge('连接中…', false);
+    room = createQuoridorRoom(base, code, getOrCreateToken());
+    room.on('message', onMessage);
+    room.on('open', () => netBadge('连接中…', false));
+    room.on('close', (e) => {
+      netBadge(e.willRetry ? '重连中' : '已断开', false);
+      if (e.willRetry) $('onlineStatus').textContent = '连接断了，正在重连……';
+    });
+    room.on('error', () => netBadge('连接失败', false));
+  }
+
+  async function createRoom() {
+    const base = serverUrl.value.trim().replace(/\/+$/, '');
+    if (!/^https?:\/\//.test(base)) {
+      $('joinStatus').textContent = '服务地址要以 http:// 或 https:// 开头。';
+      return;
+    }
+    localStorage.setItem(SERVER_KEY, base);
+    $('joinStatus').textContent = '正在开房……';
+    try {
+      const res = await fetch(`${base}/q/new`, { method: 'POST' });
+      const data = await res.json();
+      if (!data.ok || !data.code) throw new Error(data.error || '开房失败');
+      connect(data.code);
+    } catch (err) {
+      $('joinStatus').textContent = `开房失败：${err.message}。检查一下服务地址。`;
+    }
+  }
+
+  $('createBtn').addEventListener('click', createRoom);
+  $('joinBtn').addEventListener('click', () => {
+    const code = $('joinCode').value.trim().toUpperCase();
+    if (!code) {
+      $('joinStatus').textContent = '先填房间码。';
+      return;
+    }
+    localStorage.setItem(SERVER_KEY, serverUrl.value.trim().replace(/\/+$/, ''));
+    connect(code);
+  });
+  $('joinCode').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('joinBtn').click();
+  });
+  $('copyCode').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(roomCode);
+      $('copyCode').textContent = '已复制';
+      setTimeout(() => ($('copyCode').innerHTML = '<svg width="11" height="11"></svg> 复制'), 1400);
+    } catch {
+      $('onlineStatus').textContent = `房间码：${roomCode}`;
+    }
+  });
+  $('nextBtn').addEventListener('click', () => room?.send({ t: 'next' }));
+  $('rematchBtn').addEventListener('click', () => room?.send({ t: 'rematch' }));
+  $('leaveBtn').addEventListener('click', () => {
+    room?.close();
+    room = null;
+    mySeat = null;
+    onlineState = null;
+    netBadge('未连接', false);
+    $('roomPanel').hidden = true;
+    $('joinPanel').hidden = false;
+    $('joinStatus').textContent = '已离开房间。';
+  });
+
+  function onlineAct(a) {
+    if (!room || !onlineState || mySeat == null) return;
+    const me = mySeat - 1;
+    if (!actionOk(onlineState, me, a)) {
+      $('onlineStatus').textContent = '这一步不合法：墙不能重叠交叉，也不能封死对手。';
+      return;
+    }
+    room.send({ t: 'act', action: { t: a.t, r: a.r, c: a.c, ...(a.o ? { o: a.o } : {}) } });
+  }
+
+  bindBoard($('onlineBoard'), () => onlineHover, (h) => (onlineHover = h), onlineRender, onlineAct);
+
+  /* ------------------------------ 共用指针 ------------------------------ */
+  function bindBoard(canvas, getHover, setHover, render, act) {
+    canvas.addEventListener('pointermove', (ev) => {
+      const h = pick(ev, canvas);
+      const old = getHover();
+      if (!h && !old) return;
+      setHover(h);
+      render();
+    });
+    canvas.addEventListener('pointerleave', () => {
+      if (!getHover()) return;
+      setHover(null);
+      render();
+    });
+    canvas.addEventListener('click', (ev) => {
+      const h = pick(ev, canvas);
+      if (h) act(h);
+    });
+  }
+
+  /* ------------------------------ 模式切换 ------------------------------ */
+  for (const tab of document.querySelectorAll('.qd-tab')) {
+    tab.addEventListener('click', () => {
+      const mode = tab.dataset.mode;
+      for (const t of document.querySelectorAll('.qd-tab')) {
+        const on = t === tab;
+        t.classList.toggle('is-on', on);
+        t.setAttribute('aria-selected', String(on));
+      }
+      $('paneAi').hidden = mode !== 'ai';
+      $('paneOnline').hidden = mode !== 'online';
+      if (mode === 'ai') aiRender();
+      else onlineRender();
+    });
+  }
+
+  // 切换深浅色时重画棋盘，保证配色跟着主题走
+  new MutationObserver(() => {
+    aiRender();
+    onlineRender();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  showScore();
+  newAiGame();
+</script>
+
+<style is:global>
+  .qd-stage {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .qd-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .qd-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--glass);
+    color: var(--ink-2);
+    font-size: 15px;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .qd-tab:hover {
+    border-color: var(--accent);
+  }
+  .qd-tab.is-on {
+    background: var(--grad);
+    border-color: transparent;
+    color: #fff;
+  }
+  .qd-pane {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .qd-score,
+  .qd-scoreboard {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    font-family: var(--font-mono);
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .qd-score-side,
+  .qd-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .qd-score b,
+  .qd-side-score {
+    font-family: var(--font-display);
+    font-size: 24px;
+    line-height: 1;
+    color: var(--ink);
+  }
+  .qd-pawn-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .qd-pawn-dot.you,
+  .qd-legend-pawn.you {
+    background: #c9833c;
+  }
+  .qd-pawn-dot.opp,
+  .qd-legend-pawn.opp {
+    background: #4f78d8;
+  }
+  .qd-score-mid {
+    color: var(--ink-3);
+  }
+  .qd-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .qd-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+  }
+  .qd-field select,
+  .qd-input {
+    padding: 7px 10px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    background: var(--glass);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+  }
+  .qd-field-wide {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .qd-field-wide .qd-input {
+    width: 100%;
+  }
+  .qd-status {
+    margin: 0;
+    text-align: center;
+    min-height: 22px;
+    color: var(--ink-2);
+    font-size: 15px;
+  }
+  .qd-board-wrap {
+    display: flex;
+    justify-content: center;
+  }
+  .qd-board {
+    width: 100%;
+    max-width: 600px;
+    aspect-ratio: 1;
+    touch-action: none;
+    cursor: pointer;
+    display: block;
+  }
+  .qd-legend {
+    display: flex;
+    gap: 18px;
+    justify-content: center;
+    flex-wrap: wrap;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .qd-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .qd-legend-pawn {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .qd-legend-wall {
+    width: 18px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink-2);
+    display: inline-block;
+  }
+  .qd-hint,
+  .qd-note {
+    margin: 0;
+    text-align: center;
+    color: var(--ink-3);
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .qd-note a {
+    color: var(--accent);
+  }
+  .qd-badge {
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 99px;
+    border: 1px solid var(--line);
+    color: var(--ink-3);
+  }
+  .qd-badge.is-on {
+    color: #2e7d4f;
+    border-color: #2e7d4f;
+  }
+  .qd-join-body {
+    padding: 16px 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .qd-join-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .qd-code {
+    width: 150px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .qd-or {
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .qd-room {
+    padding-bottom: 18px;
+  }
+  .qd-scoreboard {
+    padding: 18px 14px 14px;
+    border-bottom: 1px solid var(--line);
+    justify-content: space-between;
+  }
+  .qd-side {
+    flex-direction: column;
+    gap: 3px;
+    opacity: 0.55;
+    min-width: 90px;
+  }
+  .qd-side.is-on {
+    opacity: 1;
+  }
+  .qd-side.right {
+    text-align: right;
+  }
+  .qd-side-no {
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 1px;
+  }
+  .qd-side-name {
+    font-size: 14px;
+  }
+  .qd-side-walls {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+  .qd-vs {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .qd-code-big {
+    font-family: var(--font-display);
+    font-size: 22px;
+    letter-spacing: 3px;
+    color: var(--ink);
+  }
+  .qd-copy {
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .qd-room-bar {
+    padding: 14px 0 0;
+  }
+  .qd-room .qd-board-wrap {
+    padding: 4px 14px 0;
+  }
+  .qd-room .qd-status {
+    padding: 0 14px;
+  }
+  .qd-room .qd-legend,
+  .qd-room .qd-hint {
+    padding: 0 14px;
+  }
+  @media (max-width: 520px) {
+    .qd-scoreboard {
+      gap: 6px;
+    }
+    .qd-side {
+      min-width: 72px;
+    }
+    .qd-code-big {
+      font-size: 18px;
+    }
+    .qd-legend {
+      gap: 10px;
+      font-size: 12px;
+    }
+  }
+</style>

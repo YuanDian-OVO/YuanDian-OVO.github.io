@@ -32,6 +32,14 @@ ROOM_TTL_MS = "7200000"
 name = "ROOMS"
 class_name = "Room"
 
+[[durable_objects.bindings]]
+name = "QROOMS"
+class_name = "QuoridorRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["QuoridorRoom"]

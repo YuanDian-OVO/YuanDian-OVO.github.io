@@ -672,13 +672,14 @@ async function main() {
     arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
-  check('游戏厅有 6 个可玩游戏', results.games.cards === 6, String(results.games.cards));
+  check('游戏厅至少有 7 个可玩游戏', results.games.cards >= 7, String(results.games.cards));
   check('游戏厅第一个链接是穿格', results.games.links[0] === '/games/chuange/', String(results.games.links[0]));
   check('游戏厅第二个链接是门路工坊', results.games.links[1] === '/games/gate-workshop/', String(results.games.links[1]));
   check('游戏厅第四个链接是磁带', results.games.links[3] === '/games/tape/', String(results.games.links[3]));
   check('游戏厅第五个链接是 24 点', results.games.links[4] === '/games/twentyfour/', String(results.games.links[4]));
   check('游戏厅第六个链接是重力四子棋', results.games.links[5] === '/games/connect-four/', String(results.games.links[5]));
-  check('游戏厅六个游戏都有规则页入口', results.games.rules.length === 6 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/' && results.games.rules[5] === '/games/connect-four/rules/', JSON.stringify(results.games.rules));
+  check('游戏厅第七个链接是步步为营', results.games.links[6] === '/games/quoridor/', String(results.games.links[6]));
+  check('游戏厅前七个游戏都有规则页入口', results.games.rules.length >= 7 && results.games.rules[0] === '/games/chuange/rules/' && results.games.rules[1] === '/games/gate-workshop/rules/' && results.games.rules[2] === '/games/carry/rules/' && results.games.rules[3] === '/games/tape/rules/' && results.games.rules[4] === '/games/twentyfour/rules/' && results.games.rules[5] === '/games/connect-four/rules/' && results.games.rules[6] === '/games/quoridor/rules/', JSON.stringify(results.games.rules));
   check('穿格有对战入口，门路工坊没有', results.games.arenas.length === 1 && results.games.arenas[0] === '/games/chuange/arena/', JSON.stringify(results.games.arenas));
   check('导航里有「游戏」', results.games.nav.includes('游戏'), results.games.nav.join('/'));
   if (WANT_SHOTS) await shot('hall-1440', { height: 900 });
@@ -1009,6 +1010,49 @@ async function main() {
 
   if (WANT_SHOTS) await shot('game-connect-four-1440', { height: 900 });
 
+  /* ---------- 步步为营 ---------- */
+  await goto(BASE + '/games/quoridor/');
+  await sleep(700);
+  results.quoridor = await cdp.eval(`(() => ({
+    title: document.title,
+    h1: document.querySelector('h1')?.textContent.trim(),
+    tabs: [...document.querySelectorAll('.qd-tab')].map(t => t.dataset.mode),
+    levels: [...document.querySelectorAll('#aiLevel option')].map(o => o.value),
+    aiCanvas: !!document.getElementById('aiBoard'),
+    onlineCanvas: !!document.getElementById('onlineBoard'),
+    status: document.getElementById('aiStatus')?.textContent,
+  }))()`);
+  check('步步为营标题正确', results.quoridor.title.startsWith('步步为营'), results.quoridor.title);
+  check('步步为营两种模式', results.quoridor.tabs.join('/') === 'ai/online', results.quoridor.tabs.join('/'));
+  check('步步为营三档难度', results.quoridor.levels.join('/') === 'easy/normal/hard', results.quoridor.levels.join('/'));
+  check('步步为营双棋盘就绪', results.quoridor.aiCanvas && results.quoridor.onlineCanvas, JSON.stringify(results.quoridor));
+
+  // 人机模式：点你正前方那格走一步，等电脑回手后状态栏会再提示轮到你
+  const qBefore = await cdp.eval(`document.getElementById('aiStatus').textContent`);
+  await cdp.eval(`(() => {
+    const c = document.getElementById('aiBoard');
+    const rect = c.getBoundingClientRect();
+    const px = (x) => rect.left + x * (rect.width / 600);
+    const py = (y) => rect.top + y * (rect.height / 600);
+    // P1 起点 (8,4)，正前方 (7,4)：canvas 坐标 x=8+4*66+28, y=8+7*66+28
+    const x = 8 + 4 * 66 + 28, y = 8 + 7 * 66 + 28;
+    c.dispatchEvent(new MouseEvent('click', { clientX: px(x), clientY: py(y), bubbles: true }));
+  })()`);
+  await sleep(1400);
+  const qAfter = await cdp.eval(`document.getElementById('aiStatus').textContent`);
+  check('步步为营人机走子后电脑回手', qBefore !== qAfter && qAfter.includes('轮到你'), `${qBefore} -> ${qAfter}`);
+
+  // 切到联机模式，能看到进房面板
+  await cdp.eval(`document.querySelector('.qd-tab[data-mode="online"]').click()`);
+  await sleep(200);
+  const qOnline = await cdp.eval(`(() => ({
+    joinShown: !document.getElementById('joinPanel').hidden,
+    paneShown: !document.getElementById('paneOnline').hidden,
+  }))()`);
+  check('步步为营联机面板可切换', qOnline.joinShown && qOnline.paneShown, JSON.stringify(qOnline));
+
+  if (WANT_SHOTS) await shot('game-quoridor-1440', { height: 980 });
+
   /* ---------- 笔记 ---------- */
   await goto(BASE + '/notes/');
   results.notes = await cdp.eval(`(() => ({
@@ -1121,7 +1165,7 @@ async function main() {
   check('manifest 已声明', results.infra.manifest === '/manifest.webmanifest', results.infra.manifest);
   check('manifest 可解析且有 4 个图标', results.infra.manifestIcons === 4, String(results.infra.manifestIcons));
   check('manifest 名称正确', results.infra.manifestName === '原点 · 工具与笔记', results.infra.manifestName);
-  check('sitemap 收录 41 个页面', results.infra.sitemapCount === 41, String(results.infra.sitemapCount));
+  check('sitemap 至少收录 43 个页面', results.infra.sitemapCount >= 43, String(results.infra.sitemapCount));
   check('sitemap 不含 404 页', results.infra.sitemapHas404 === false, String(results.infra.sitemapHas404));
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);

@@ -89,6 +89,18 @@ export const GAMES = [
     rules: '/games/connect-four/rules/',
     ready: true,
   },
+  {
+    slug: 'quoridor',
+    title: '步步为营',
+    en: 'QUORIDOR',
+    desc: '走一步或放一面墙，先走到对面底线。可人机、可联机。',
+    icon: 'grid',
+    tags: ['策略', '对战'],
+    mode: '人机 / 联机',
+    pace: '一局五分钟',
+    rules: '/games/quoridor/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

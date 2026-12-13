@@ -13,6 +13,7 @@
 import { makeLevel, randomSpec } from '../../src/games/chuange/levels.js';
 import { judge } from '../../src/games/chuange/judge.js';
 import { parse } from '../../src/games/chuange/expr.js';
+import { QuoridorRoom } from './quoridor-room.js';
 
 const CORS_MAX_AGE = '86400';
 
@@ -24,7 +25,7 @@ function corsHeaders(origin, env) {
   const ok = allow.includes(origin);
   return {
     'Access-Control-Allow-Origin': ok ? origin : allow[0] || '*',
-    'Access-Control-Allow-Methods': 'GET,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
     'Access-Control-Allow-Headers': 'content-type',
     'Access-Control-Max-Age': CORS_MAX_AGE,
     Vary: 'Origin',
@@ -58,10 +59,21 @@ export default {
 
     if (url.pathname === '/health') {
       return json(
-        { ok: true, service: 'yuandian-arena', protocol: 1 },
+        { ok: true, service: 'yuandian-arena', protocol: 1, games: ['chuange', 'quoridor'] },
         200,
         corsHeaders(origin, env)
       );
+    }
+
+    /* ----- 步步为营：同一个 Worker 下的独立房间空间 ----- */
+    if (url.pathname === '/q/new' && request.method === 'POST') {
+      return json({ ok: true, code: newCode() }, 200, corsHeaders(origin, env));
+    }
+    const qm = url.pathname.match(/^\/q\/room\/([A-Z0-9]{2,12})$/i);
+    if (qm) {
+      const code = qm[1].toUpperCase();
+      const stub = env.QROOMS.get(env.QROOMS.idFromName(`q:${code}`));
+      return stub.fetch(request);
     }
 
     // 新建房间：返回一个码，房间实例在第一次有人连进去时才创建
@@ -84,6 +96,8 @@ export default {
 /* ------------------------------------------------------------------ */
 
 const MAX_EXPR = 120;
+
+export { QuoridorRoom };
 
 export class Room {
   constructor(ctx, env) {
