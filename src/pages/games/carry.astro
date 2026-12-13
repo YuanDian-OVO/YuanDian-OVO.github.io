@@ -55,7 +55,13 @@ const howto = `
 
     <p class="cy-offline" id="offline" hidden></p>
 
-    <section class="cy-panel cy-challenge-panel">
+    <div class="cy-meta-tabs" id="metaTabs" role="tablist" aria-label="元进度面板">
+      <button class="cy-meta-tab is-active" type="button" role="tab" aria-selected="true" data-tab="challenge">挑战</button>
+      <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="automation">自动化</button>
+      <button class="cy-meta-tab" type="button" role="tab" aria-selected="false" data-tab="ascension">飞升 · 遗物</button>
+    </div>
+
+    <section class="cy-panel cy-meta-panel is-active" id="panel-challenge" data-panel="challenge" role="tabpanel">
       <div class="cy-panel-head">
         <h2>挑战</h2>
         <span id="challengeNote">制程 1 之后开放 · 带限制重开一轮，换来永久奖励</span>
@@ -63,7 +69,7 @@ const howto = `
       <div class="cy-challenges" id="challenges"></div>
     </section>
 
-    <section class="cy-panel cy-auto-panel">
+    <section class="cy-panel cy-meta-panel" id="panel-automation" data-panel="automation" role="tabpanel" hidden>
       <div class="cy-panel-head">
         <h2>自动化</h2>
         <span>用晶片买来的奖励 · 按制程解锁</span>
@@ -71,7 +77,7 @@ const howto = `
       <div class="cy-automations" id="automations"></div>
     </section>
 
-    <section class="cy-panel cy-ascend-panel">
+    <section class="cy-panel cy-meta-panel" id="panel-ascension" data-panel="ascension" role="tabpanel" hidden>
       <div class="cy-panel-head">
         <h2>飞升</h2>
         <span id="ascendNote">制程归零，换永久纪元加成</span>
@@ -513,6 +519,7 @@ const howto = `
   }
 
   function paintDaily() {
+    const claimed = state.daily?.claimed && state.daily?.day === dayKey();
     const btn = $('#dailyBtn');
     btn.disabled = claimed;
     btn.textContent = claimed ? '已领取' : '领取';
@@ -898,6 +905,24 @@ const howto = `
     paintAutomations();
     paintAscension();
     save();
+  });
+
+  /* ---------- 交互：元进度分栏 ---------- */
+
+  $('#metaTabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]');
+    if (!tab) return;
+    const name = tab.dataset.tab;
+    $('#metaTabs').querySelectorAll('[data-tab]').forEach((b) => {
+      const on = b === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('[data-panel]').forEach((p) => {
+      const on = p.dataset.panel === name;
+      p.classList.toggle('is-active', on);
+      p.hidden = !on;
+    });
   });
 
   /* ---------- 交互：每日补给 ---------- */
@@ -1628,6 +1653,29 @@ const howto = `
     color: var(--ink-3);
     font-variant-numeric: tabular-nums;
   }
+  /* 元进度分栏 */
+  .cy-meta-tabs {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+  }
+  .cy-meta-tab {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--ink-3);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .cy-meta-tab.is-active {
+    color: #fff;
+    background: var(--grad);
+    border-color: transparent;
+  }
+  .cy-meta-panel[hidden] { display: none; }
   /* 二期：挑战 / 自动化 */
   .cy-challenges, .cy-automations {
     display: grid;
