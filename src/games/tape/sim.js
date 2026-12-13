@@ -1,20 +1,22 @@
 /**
- * 磁带 TAPE · 规则引擎
+ * 磁带 TAPE · 规则引擎（循环磁带版）
  *
  * 纯函数，不碰 DOM，node 里直接跑（tools/tape-check.mjs 用它逐关验证可解）。
  *
- * 一句话：你录一段自己的走位，它就成了另一个你。录完之后它开始重放，
- * 重放的那个你替你踩着压力板、替你开着门。你要一盘一盘往外叠，
- * 让最后一盘走到出口。
+ * 一句话：你录一段自己的走位，它就成了另一个你。封存后它从第一拍开始
+ * 往复重放——走到尽头自动倒带，回到起点再正放，如此循环。它替你踩着
+ * 压力板、替你开着门，但只在某些拍上踩得到。你要算准节拍，让最后一盘
+ * 在正确的那一拍穿过门和激光，走到出口。
  *
- * 五条硬规则：
+ * 六条硬规则：
  *   1. 时间是共用的。走一拍，所有时间线一起往前走一拍。
- *   2. 磁带存的是走过的格子，不是按键。走完最后一格就停在那儿不动，
- *      所以它会一直压着脚下那块板。
+ *   2. 磁带存的是走过的格子，不是按键；走完最后一格就倒带回卷，
+ *      往复循环，永远不会停下。周期 = 步数 × 2。
  *   3. 录像不是实体。它穿门而过，也不怕激光——门和激光只拦正在录的你。
  *      这条定死了，好处是每一盘的轨迹只由它自己的录音决定。
  *   4. 门关着就过不去，激光亮着就站不住。你的每一拍都得按这两条走。
  *   5. 压力板只要有人站着就算压住。两个人踩同一块也只算一块。
+ *   6. 每关磁带数量有上限。磁带是周期信号，不是无限站桩。
  */
 
 export const DIR = {
@@ -70,6 +72,7 @@ export function buildLevel(def) {
     doorAt,
     beams,
     beamAt,
+    maxTapes: def.maxTapes || 5,
   };
 }
 
@@ -92,32 +95,49 @@ export function settle(level, bodies) {
   return { pressed, openDoors, activeBeams };
 }
 
-/** 磁带在第 t 拍站在哪：走完自己的格子就停在最后一格 */
-export function cellAt(cells, t) {
+/**
+ * 磁带在第 t 拍站在哪：走完自己的格子就倒带，往复循环。
+ *   cells = [[x0,y0], [x1,y1], ..., [xn,yn]]，步长 n = cells.length - 1
+ *   t = 0..n      正放：cells[t]
+ *   t = n+1..2n-1 倒放：cells[2n - t]
+ *   t = 2n        回到 cells[0]，开始下一个周期
+ * 周期 = 2n（n=0 时恒定在起点）。
+ */
+export function loopCellAt(cells, t) {
   if (!cells || !cells.length) return null;
-  return cells[Math.min(t, cells.length - 1)];
+  const n = cells.length - 1;
+  if (n <= 0) return cells[0];
+  const p = ((t % (2 * n)) + 2 * n) % (2 * n);
+  return cells[p <= n ? p : 2 * n - p];
 }
+
+/** 兼容旧调用：不循环、夹在最后一格（仅给工具脚本用；引擎内部用 loopCellAt） */
+export const cellAt = (cells, t) =>
+  !cells || !cells.length ? null : cells[Math.min(t, cells.length - 1)];
+
+/** 磁带周期（拍数） */
+export const loopPeriod = (cells) => (cells && cells.length > 1 ? 2 * (cells.length - 1) : 1);
 
 /**
  * 跑一整局。
  *
  * tapes     已录好的磁带，每条是格子序列 [[x,y], ...]，第一个必须是出生点
- * liveCells 正在录的这盘，同样是格子序列（已经走过的那段）
+ * liveCells 正在录的这盘，同样是格子序列（已经走过的那段，格子 = 实际位置）
  *
- * 返回 { frames, status }：
+ * 返回 { frames, status, last }：
  *  - frames[t] 是第 t 拍结束时的画面，frames[0] 是什么都还没动的时候
  *  - status ∈ 'running' | 'win' | 'dead'
+ *  - 磁带按 loopCellAt 无限循环，frames 只算到 live 的长度（录制不会无限进行）
  */
 export function simulate(level, tapes, liveCells) {
   const ghostTapes = (tapes || []).map((cells) => cells || []);
   const live = liveCells && liveCells.length ? liveCells : [[level.spawn.x, level.spawn.y]];
 
-  const start = (cells) => cellAt(cells, 0) || [level.spawn.x, level.spawn.y];
   const bodies = ghostTapes.map((cells, i) => {
-    const c = start(cells);
+    const c = loopCellAt(cells, 0) || [level.spawn.x, level.spawn.y];
     return { i, ghost: true, cells, x: c[0], y: c[1], alive: true };
   });
-  const sc = start(live);
+  const sc = loopCellAt(live, 0) || [level.spawn.x, level.spawn.y];
   const liveBody = { i: ghostTapes.length, ghost: false, cells: live, x: sc[0], y: sc[1], alive: true };
   bodies.push(liveBody);
 
@@ -135,14 +155,14 @@ export function simulate(level, tapes, liveCells) {
   let state = settle(level, bodies);
   snap(state);
 
-  const ghostBeats = ghostTapes.reduce((m, c) => Math.max(m, c.length - 1), 0);
-  const beats = Math.max(ghostBeats, live.length - 1);
+  // 幽灵无限循环，画面只需要算到活人录制的最后一拍
+  const beats = Math.max(1, live.length - 1);
 
   for (let t = 0; t < beats; t++) {
-    // 1. 幽灵按自己的录像挪一格
+    // 1. 幽灵按磁带循环挪一格（走到头倒带）
     for (const b of bodies) {
       if (!b.ghost) continue;
-      const next = cellAt(b.cells, t + 1);
+      const next = loopCellAt(b.cells, t + 1);
       if (!next) continue;
       b.x = next[0];
       b.y = next[1];
@@ -150,7 +170,7 @@ export function simulate(level, tapes, liveCells) {
 
     // 2. 活人挪一格：门关着就原地罚站（那一拍他还在原地，板还压着）
     if (liveBody.alive) {
-      const next = cellAt(liveBody.cells, t + 1);
+      const next = loopCellAt(live, t + 1);
       if (next && (next[0] !== liveBody.x || next[1] !== liveBody.y)) {
         const k = key(next[0], next[1]);
         const door = level.doorAt.get(k);
@@ -183,8 +203,7 @@ export function simulate(level, tapes, liveCells) {
   return { frames, status, last: frames[frames.length - 1] };
 }
 
-/** 按键串 → 格子序列（撞墙/撞门就原地留一格，保证每拍一格）
- *  openDoors 可选：(t, x, y) => Set，用来判断这一拍门开没开 */
+/** 按键串 → 格子序列（撞墙/撞门就原地留一格，保证每拍一格） */
 export function keysToCells(level, keys, openDoors = null) {
   const cells = [[level.spawn.x, level.spawn.y]];
   let x = level.spawn.x;

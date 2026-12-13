@@ -2,9 +2,9 @@
 /**
  * 磁带 TAPE
  *
- * 一个不看反应、只看编排的解谜游戏。你每走一步都在录，走完按「封存」
- * 把这盘磁带存下来；封存之后它变成另一个你，从第一拍重新走一遍，
- * 替你踩着压力板、替你开着门。你要一盘一盘往外叠，让最后这盘走到出口。
+ * 一个数拍子的解谜游戏。你录一段走位，封存后它变成往复循环的磁带：
+ * 走到尽头自动倒带，再正放，如此不停。它替你踩板、开门，但只在特定
+ * 的几拍踩得到。你要算准节拍，让最后一盘在门开的那几拍穿过去。
  *
  * 规则全在 src/games/tape/sim.js 里，这个文件只负责画面和按键。
  */
@@ -13,18 +13,17 @@ import { getGame } from '../../games/registry.js';
 import { LEVELS, LEVEL_COUNT } from '../../games/tape/levels.js';
 
 const game = getGame('tape');
-const MAX_TAPES = 6;
 
 const howto = `
-  <p><strong>目标</strong>：让<strong>正在录的这一盘</strong>走到出口。出口通常是关着的，得靠别的磁带替你开门。</p>
+  <p><strong>目标</strong>：让<strong>正在录的这一盘</strong>走到出口。出口被门和激光封着，得靠别的磁带在合适的拍子替你开门、关光。</p>
   <ol>
-    <li>用方向键走。每走一步都在录，屏幕下方那条磁带会越来越长。</li>
-    <li>走到压力板上，按<strong>封存</strong>。这盘磁带就存下来了，变成另一个你。</li>
-    <li>封存之后你会回到起点，开始录新的一盘。上一盘会<strong>从第一拍重新走一遍</strong>，一路替你踩着板。</li>
-    <li>叠够几盘，最后一盘就能穿过被打开的门，走到出口。</li>
+    <li>用方向键走，每走一步都在录。门关着时会被挡住原地罚站，那一步也会被如实录下。</li>
+    <li>按<strong>封存</strong>，这盘磁带就存下来，你回到起点录下一盘。每关的磁带数量有限。</li>
+    <li>封存的磁带<strong>不会停下</strong>：走到头就倒带回卷，往复循环。周期 = 步数 × 2，列表里会标出来。</li>
+    <li>板只在磁带经过它时被压住，门和光也只在那几拍开或灭。<strong>用「等」键调时</strong>，让最后这盘在正确的拍子穿过去。</li>
   </ol>
-  <p><strong>两件会要命的事</strong>：踩到亮着的激光，这盘磁带当场作废；门关着的时候过不去，会被挡在原地。</p>
-  <p>磁带走完自己的格子就停在最后一格不动，所以停在板上的人会一直压着它——这就是「派一个人去站着」的做法。</p>
+  <p><strong>两件会要命的事</strong>：踩到亮着的激光，这盘当场作废；门关着时硬闯只会被挡在原地、白白耗一拍。</p>
+  <p>录像只是影子——它穿门而过，也不怕激光。门和激光只拦正在录的你。</p>
 `;
 
 const levelData = LEVELS.map((l) => ({
@@ -34,6 +33,7 @@ const levelData = LEVELS.map((l) => ({
   h: l.h,
   spawn: l.spawn,
   exit: l.exit,
+  maxTapes: l.maxTapes || 5,
   hint: l.hint,
   walls: l.walls || [],
   plates: l.plates || [],
@@ -44,7 +44,7 @@ const levelData = LEVELS.map((l) => ({
 
 <GamePage
   game={game}
-  lede="录下自己的走位，让它变成另一个你。几个你一起站在同一个房间里，替彼此开门。"
+  lede="录下自己的走位，让它变成一个往复循环的影子。几个你踩着不同的节拍，替彼此开门。"
   howto={howto}
 >
   <div class="tp-stage" id="stage">
@@ -96,6 +96,7 @@ const levelData = LEVELS.map((l) => ({
             <em id="sealLen">0 步</em>
           </button>
           <button class="tp-btn" id="undoBtn" type="button">退一步</button>
+          <button class="tp-btn" id="delBtn" type="button" title="删掉最后封存的一盘（Delete）">删最后一盘</button>
         </div>
 
         <div class="tp-tapes">
@@ -582,11 +583,10 @@ const levelData = LEVELS.map((l) => ({
 </style>
 
 <script>
-  import { buildLevel, simulate, key, DIR } from '../../games/tape/sim.js';
+  import { buildLevel, simulate, loopPeriod, key, DIR } from '../../games/tape/sim.js';
   import { LEVELS as levelData } from '../../games/tape/levels.js';
 
   const $ = (s) => document.querySelector(s);
-  const MAX_TAPES = 6;
 
   // ---------- 状态 ----------
   let levelIndex = 0;
@@ -719,17 +719,20 @@ const levelData = LEVELS.map((l) => ({
 
   function paintHead() {
     const d = levelData[levelIndex];
+    const cap = d.maxTapes;
     $('#badge').textContent = String(levelIndex + 1).padStart(2, '0');
     $('#levelName').textContent = d.name;
     $('#levelSub').textContent = `共 ${levelData.length} 关`;
-    $('#tapeCount').textContent = `${tapes.length + 1} / ${MAX_TAPES}`;
+    $('#tapeCount').textContent = `${tapes.length + 1} / ${cap}`;
     $('#beat').textContent = String(Math.max(0, live.length - 1));
     $('#hint').textContent = d.hint;
     $('#sealLen').textContent = `${Math.max(0, live.length - 1)} 步`;
     $('#prevBtn').disabled = levelIndex === 0;
     $('#nextBtn').disabled = levelIndex >= levelData.length - 1;
-    $('#sealBtn').disabled = live.length < 2 || tapes.length >= MAX_TAPES - 1;
+    // 已封存 tapes.length 盘 + 正在录的 1 盘 = 总数，达到上限就不能再封存
+    $('#sealBtn').disabled = live.length < 2 || tapes.length + 1 >= cap;
     $('#undoBtn').disabled = live.length < 2;
+    $('#delBtn').disabled = tapes.length === 0;
   }
 
   function paintTapes() {
@@ -743,8 +746,8 @@ const levelData = LEVELS.map((l) => ({
       no.textContent = String(i + 1);
       const meta = document.createElement('span');
       meta.className = 'tp-tape-meta';
-      const end = cells[cells.length - 1];
-      meta.textContent = `${cells.length - 1} 步 · 停在 (${end[0]}, ${end[1]})`;
+      const steps = Math.max(0, cells.length - 1);
+      meta.textContent = `${steps} 步 · 周期 ${loopPeriod(cells)} 拍`;
       li.append(no, meta);
       list.appendChild(li);
     });
@@ -765,10 +768,18 @@ const levelData = LEVELS.map((l) => ({
   // ---------- 操作 ----------
   let locked = false;
 
+  /** 当前这一盘实际站在哪（可能被门挡住，与录制意图不同） */
+  function liveBodyPos(cells) {
+    const f = simulate(level, tapes, cells).last;
+    const b = f.bodies.find((x) => !x.ghost);
+    return b ? [b.x, b.y] : [level.spawn.x, level.spawn.y];
+  }
+
   function move(ch) {
     if (locked) return;
     const [dx, dy] = DIR[ch] || [0, 0];
-    const [cx, cy] = live[live.length - 1];
+    // 关键：从「实际位置」出发，不是录制序列末尾的意图，否则会穿门
+    const [cx, cy] = liveBodyPos(live);
     const nx = cx + dx;
     const ny = cy + dy;
 
@@ -778,13 +789,14 @@ const levelData = LEVELS.map((l) => ({
     if (r.status === 'dead') {
       // 踩到激光，这一盘作废
       live = [[level.spawn.x, level.spawn.y]];
-      paintHead();
-      paintTapes();
-      paintBoard();
+      paintAll();
       toast('踩到激光了，这一盘作废。其他磁带还在。', 'bad');
       return;
     }
 
+    // 把刚录的这一格改写成真实落点：门关着就原地罚站，那一拍如实记成停着
+    const you = r.last.bodies.find((b) => !b.ghost);
+    if (you) next[next.length - 1] = [you.x, you.y];
     live = next;
     paintBoard();
     paintHead();
@@ -814,7 +826,7 @@ const levelData = LEVELS.map((l) => ({
   function seal() {
     if (locked) return;
     if (live.length < 2) return;
-    if (tapes.length >= MAX_TAPES - 1) {
+    if (tapes.length + 1 >= levelData[levelIndex].maxTapes) {
       toast('磁带用完了，按 ↺ 重来这一关。', 'bad');
       return;
     }
@@ -830,6 +842,14 @@ const levelData = LEVELS.map((l) => ({
     live = live.slice(0, -1);
     paintBoard();
     paintHead();
+  }
+
+  function delTape() {
+    if (locked) return;
+    if (!tapes.length) return;
+    tapes = tapes.slice(0, -1);
+    paintAll();
+    toast(`删掉第 ${tapes.length + 1} 盘。`, '');
   }
 
   // ---------- 绑定 ----------
@@ -867,6 +887,10 @@ const levelData = LEVELS.map((l) => ({
       e.preventDefault();
       seal();
     }
+    if (e.key === 'Delete' || e.key === 'Backspace' && e.shiftKey) {
+      e.preventDefault();
+      delTape();
+    }
   });
 
   $('#pad').addEventListener('click', (e) => {
@@ -876,6 +900,7 @@ const levelData = LEVELS.map((l) => ({
 
   $('#sealBtn').addEventListener('click', seal);
   $('#undoBtn').addEventListener('click', undo);
+  $('#delBtn').addEventListener('click', delTape);
   $('#resetBtn').addEventListener('click', () => loadLevel(levelIndex));
   $('#prevBtn').addEventListener('click', () => {
     if (levelIndex > 0) loadLevel(levelIndex - 1);
