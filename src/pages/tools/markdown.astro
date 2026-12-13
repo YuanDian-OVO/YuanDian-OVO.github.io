@@ -351,16 +351,29 @@ int main() {
   .md-preview.prose table.cute-table th,
   .md-preview.prose table.cute-table td { text-align: center; }
 
+  /* 编辑区与预览区各自固定高度、独立滚轮浏览，页面本身不随之变长 */
+  .md-tool .tt-cols { align-items: stretch; }
+  .md-tool .tt-panel { height: 640px; max-height: 640px; }
+  .md-tool .tt-head,
+  .md-tool .tt-row { flex: 0 0 auto; }
+  .md-tool .tt-ta.tall {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    resize: none;
+    overflow-y: auto;
+  }
   .preview-scroll {
-    min-height: 340px;
-    max-height: 620px;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
     overflow-y: auto;
     padding: 20px 22px;
   }
-  .tt-ta { font-family: var(--font-mono); font-size: 16px; line-height: 1.75; resize: vertical; }
+  .tt-ta { font-family: var(--font-mono); font-size: 16px; line-height: 1.75; }
   .md-empty { color: var(--ink-4); font-size: 16px; }
   @media (max-width: 900px) {
-    .preview-scroll { max-height: 460px; min-height: 240px; }
+    .md-tool .tt-panel { height: 480px; max-height: 480px; }
   }
 </style>
 
@@ -396,7 +409,8 @@ int main() {
     const stash = [];
     const keep = (s) => {
       stash.push(s);
-      return '\u0000' + (stash.length - 1) + '\u0000';
+      // 占位符内只用 \u0001 计数，避免索引数字被后续数字高亮正则误伤
+      return '\u0000' + '\u0001'.repeat(stash.length) + '\u0000';
     };
 
     let s = esc(raw);
@@ -425,7 +439,7 @@ int main() {
     s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
     s = s.replace(/(^|[^_])_([^_]+)_/g, '$1<em>$2</em>');
 
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+    return s.replace(/\u0000(\u0001+)\u0000/g, (_, ticks) => stash[ticks.length - 1]);
   }
 
   /** 解析高亮行号 spec：2,4-7 / 6-9 */
@@ -450,7 +464,8 @@ int main() {
     const stash = [];
     const keep = (cls, txt) => {
       stash.push('<span class="tok-' + cls + '">' + txt + '</span>');
-      return '\u0000' + (stash.length - 1) + '\u0000';
+      // 占位符内只用 \u0001 计数，避免索引数字被后续数字高亮正则误伤
+      return '\u0000' + '\u0001'.repeat(stash.length) + '\u0000';
     };
     s = s.replace(/\/\/[^\n]*/g, (m) => keep('com', m));
     s = s.replace(/\/\*.*?\*\//g, (m) => keep('com', m));
@@ -459,7 +474,7 @@ int main() {
     s = s.replace(/(^|\s)(#\w+)/g, (_, p, m) => p + keep('pre', m));
     s = s.replace(/\b\d+(?:\.\d+)?\b/g, (m) => keep('num', m));
     s = s.replace(/\b[A-Za-z_]\w*\b/g, (m) => (KEYWORDS.test(m) ? keep('kw', m) : m));
-    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+    return s.replace(/\u0000(\u0001+)\u0000/g, (_, ticks) => stash[ticks.length - 1]);
   }
 
   /** 解析容器 :::type[label]{attrs}；用栈支持嵌套（外层冒号更多） */
