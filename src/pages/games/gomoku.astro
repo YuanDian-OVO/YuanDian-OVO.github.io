@@ -226,14 +226,13 @@ const howto = `
     const dark = document.documentElement.dataset.theme === 'dark';
     return {
       dark,
-      board: dark ? '#171914' : '#e8c98a',
-      line: dark ? '#4a4d55' : '#9c7c4a',
-      dot: dark ? '#6b6f78' : '#7a623b',
-      star: dark ? '#8a8e97' : '#6b522f',
-      legal: dark ? 'rgba(109,140,255,.35)' : 'rgba(63,102,245,.30)',
-      legalLine: dark ? '#6d8cff' : '#3f66f5',
+      // 棋盘用暖木色并提亮网格线，让盘面在深浅主题下都清晰可见
+      board: dark ? '#2f2a22' : '#e8c98a',
+      line: dark ? '#9a8d76' : '#9c7c4a',
+      dot: dark ? '#b7ab94' : '#7a623b',
+      star: dark ? '#cbbfa6' : '#6b522f',
       mark: dark ? '#ffd166' : '#b23b2e',
-      // 深色下棋盘是 #171914，纯黑子会糊成一片。
+      // 深色下棋盘是暖深木色，纯黑子会糊成一片。
       // 把黑子提亮到中灰并加一圈浅色描边，和棋盘拉开对比；
       // 白子本来就很亮，只在浅色盘上补一圈淡描边即可。
       stoneBlack: dark ? '#414855' : '#22242a',
@@ -287,16 +286,6 @@ const howto = `
       ctx.beginPath();
       ctx.arc(pointX(c), pointY(r), 3, 0, Math.PI * 2);
       ctx.fill();
-    }
-
-    // 合法点提示
-    if (opts.interactive && opts.legal && game.winner === null && game.turn === opts.you) {
-      ctx.fillStyle = C.legal;
-      for (const [r, c] of opts.legal) {
-        ctx.beginPath();
-        ctx.arc(pointX(c), pointY(r), CELL * 0.22, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
     // 悬停预览
