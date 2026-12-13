@@ -1,0 +1,53 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  { id: 'start', title: '约朋友，进市场', html: `
+    <p>暗箱交易是一场 <strong>2–4 人的真人联机交易游戏</strong>。无需注册；输入昵称后开房，把邀请链接或 6 位房间码发给朋友。收到邀请的人仍需输入昵称、点「加入房间」，不会自动占座。</p>
+    <p>房主在至少两位玩家、且所有已入座玩家在线时点击「开始交易」。大厅里可以离开，房主也可以移除尚未开局的座位。开局后不能加入新玩家。</p>
+    <p class="rule-tip">请和朋友各用自己的设备，或使用独立浏览器会话。没有电脑对手，也没有围观席。</p>` },
+  { id: 'goods', title: '你知道的，与别人知道的', html: `
+    <p>每人初始拥有 <strong>12 枚金币、4 件密封货品</strong>，以及一个只有自己知道的目标品类。货品有宝石、古钟、画作三类，每件都可能是真品或赝品。</p>
+    <table><thead><tr><th>信息</th><th>谁能看到</th></tr></thead><tbody><tr><td>金币、货品数量、在线状态</td><td>所有人</td></tr><tr><td>持有货品的品类与真假、私人目标</td><td>只有持有人</td></tr><tr><td>挂牌说辞、参考价、每一份报价</td><td>所有人</td></tr></tbody></table>
+    <p>交易台上的箱子不会公开真实品类或真假。卖家和买家都可以对自己提供的货品编造说辞。判断对方的话，正是这场游戏的核心。</p>` },
+  { id: 'turn', title: '三轮交易，每次 90 秒', html: `
+    <p>一局共 <strong>3 轮</strong>，每位玩家每轮轮流当一次卖家。两人一局 6 个卖家回合，四人一局 12 个。每个回合从开始起最多 <strong>90 秒</strong>，超时自动结束，轮到下一位。</p>
+    <ol><li><strong>卖家挂牌：</strong>从自己持有的货品中选一件，写不超过 100 字的说辞，可选填 0–30 金币的参考价。参考价只是广告，不是成交条件。</li><li><strong>其他人报价：</strong>提供 0–99 的整数金币，可搭配一件自己持有的货品。金币和货品不能同时为空；报价说辞同样可以虚构。</li><li><strong>卖家决定：</strong>接受任意一份有效报价，或不成交、结束本回合。不必选最高价，也没有自动成交。</li></ol>
+    <p>买家可以修改或撤回自己的报价。卖家可以修改挂牌，但<strong>修改后所有旧报价立即失效</strong>，其他人需要重新出价。</p>` },
+  { id: 'deal', title: '点击成交，就要兑现', html: `
+    <p>卖家接受报价时，双方货品与金币<strong>立即、一次性完成交换</strong>：挂牌货品归买家，报价中的金币归卖家，如有搭配货品则归卖家。成交后本回合立即结束。</p>
+    <p>服务端会重新检查货品归属、金币是否足够，以及挂牌和报价是否仍然有效。不能借钱、透支或用别人的货品报价。失效报价不能成交。</p>
+    <p>新持有人会看到刚收到货品的真相；其他人仍然只能看到公开说辞和成交记录。请留意自己的密室，别在下一笔交易里忘了这件货的底细。</p>
+    <p class="rule-tip"><strong>当前成交强制执行，聊天承诺不强制执行。</strong>「下轮还你」「先帮我抬价」只是玩家之间的话，游戏不会自动替你追讨。</p>` },
+  { id: 'score', title: '揭箱之后，怎么算分', html: `
+    <p>第三轮结束后，所有人的私人目标、货品真假与得分一起公开。<strong>总分 = 剩余金币 + 全部货品基础分 + 私人目标加分</strong>，最高分获胜，同分可以并列获胜。</p>
+    <table><thead><tr><th>每件货品</th><th>基础分</th><th>符合私人目标时，另加</th></tr></thead><tbody><tr><td>真品</td><td>6 分</td><td>5 分</td></tr><tr><td>赝品</td><td>1 分</td><td>2 分</td></tr></tbody></table>
+    <p>例如你的目标是宝石：一件真宝石计 11 分，一件假宝石计 3 分；其他品类按真品 6 分、赝品 1 分计算。每枚金币计 1 分，所以买得越贵不一定赚得越多。</p>
+    <p>所有人在线时，房主可以点击「再开一局」：保留原座位，重新分配货品和目标，金币重置。</p>` },
+  { id: 'reconnect', title: '断线、刷新与重新入场', html: `
+    <p>网络断开时页面会自动尝试重连，重连期间不能提交交易。刷新页面后可用这个标签页保留的凭据自动回到自己的座位；当前回合的时间仍继续流逝，离线卖家超时后会自动跳过。</p>
+    <p>凭据只保存在当前浏览器会话的 <code>sessionStorage</code>，不会放进邀请链接。不要把浏览器里的凭据分享给别人。换浏览器或丢失凭据后，开局中不能临时认领原座位。</p>
+    <p>大厅点击离开会释放座位；开局后点击离开只是断开连接，座位会保留，使用同一标签页仍可回来。若同一座位在另一窗口恢复，旧连接会停止重试。</p>
+    <p>默认房间服务为 <code>https://arena.mathgeo.dpdns.org</code>。高级设置支持自定义 HTTPS 服务，或本机回环地址的 HTTP 服务。与朋友使用同一服务地址，房间码才指向同一间房。</p>` },
+];
+---
+
+<RulePage
+  title="暗箱交易 · 规则"
+  lede="货品有真假，说辞无保证。三轮之后，看看谁把故事卖成了金币。"
+  description="2–4 位真人的短局联机交易游戏：挂牌、虚张声势、报价交换，三轮后公开真假与私人目标，按金币和藏品计分。"
+  path="/games/dark-market/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/dark-market/', label: '暗箱交易' }]}
+  sections={sections}
+  back={{ href: '/games/dark-market/', label: '回到交易所' }}
+  aside="<p>公开聊天与交易记录会发送到房间服务并提供给同房玩家。私人目标和货品真相只在自己的密室显示，直到终局揭晓。</p>"
+/>
+
+<style is:global>
+  .rule-toc a[href^="#"], .rule-foot .tt-btn { min-height:44px; }
+  .rule-html table { width:100%; border-collapse:collapse; margin:18px 0; font-size:16px; }
+  .rule-html th,.rule-html td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  .rule-html th { font-weight:650; }
+  .rule-html code { overflow-wrap:anywhere; }
+  @media(max-width:480px) { .rule-html th,.rule-html td { padding:9px 5px; } }
+</style>

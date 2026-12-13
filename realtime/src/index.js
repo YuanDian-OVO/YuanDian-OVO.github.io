@@ -13,6 +13,7 @@
 import { makeLevel, randomSpec } from '../../src/games/chuange/levels.js';
 import { judge } from '../../src/games/chuange/judge.js';
 import { parse } from '../../src/games/chuange/expr.js';
+export { TradeRoom } from './trade-room.js';
 import { QuoridorRoom } from './quoridor-room.js';
 
 const CORS_MAX_AGE = '86400';
@@ -74,6 +75,31 @@ export default {
       const code = qm[1].toUpperCase();
       const stub = env.QROOMS.get(env.QROOMS.idFromName(`q:${code}`));
       return stub.fetch(request);
+    }
+
+    // 暗箱交易使用独立房间表与协议，不影响原穿格房间。
+    if (url.pathname.startsWith('/trade/')) {
+      const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const tradeHeaders = { ...corsHeaders(origin, env), 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS', 'Cache-Control': 'no-store' };
+      if (url.pathname === '/trade/health' && request.method === 'GET') {
+        return json({ ok: true, service: 'yuandian-trade', protocol: 1 }, 200, tradeHeaders);
+      }
+      if (!allowed.includes(origin)) return json({ ok: false, error: '来源不受允许' }, 403, tradeHeaders);
+      if (url.pathname === '/trade/new' && request.method === 'POST') {
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const code = newCode(6);
+          const stub = env.TRADE_ROOMS.get(env.TRADE_ROOMS.idFromName(code));
+          const created = await stub.fetch(new Request(`https://trade.internal/trade/room/${code}/create`, { method: 'POST', headers: { Origin: origin } }));
+          if (created.status !== 409) return new Response(created.body, { status: created.status, headers: { ...tradeHeaders, 'Content-Type': 'application/json; charset=utf-8' } });
+        }
+        return json({ ok: false, error: '暂时无法创建房间，请重试' }, 503, tradeHeaders);
+      }
+      const tradeRoom = url.pathname.match(/^\/trade\/room\/([23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6})$/i);
+      if (tradeRoom && request.method === 'GET') {
+        const stub = env.TRADE_ROOMS.get(env.TRADE_ROOMS.idFromName(tradeRoom[1].toUpperCase()));
+        return stub.fetch(request);
+      }
+      return json({ ok: false, error: 'not found' }, 404, tradeHeaders);
     }
 
     // 新建房间：返回一个码，房间实例在第一次有人连进去时才创建

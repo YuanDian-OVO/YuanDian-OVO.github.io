@@ -116,6 +116,20 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'dark-market' && (
+    <>
+      <g fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M40 59 L75 40 L110 59 V105 L75 124 L40 105 Z" opacity=".7" />
+        <path d="M40 59 L75 78 L110 59 M75 78 V124" opacity=".5" />
+        <path d="M130 51 L165 32 L200 51 V97 L165 116 L130 97 Z" opacity=".7" />
+        <path d="M130 51 L165 70 L200 51 M165 70 V116" opacity=".5" />
+        <path d="M88 25 H137 L129 17 M151 139 H102 L110 147" stroke-linecap="round" stroke-linejoin="round" />
+      </g>
+      <circle cx="121" cy="89" r="18" fill="var(--paper)" stroke="currentColor" stroke-width="2" />
+      <text x="121" y="95" text-anchor="middle" fill="currentColor" font-size="19" font-weight="600">?</text>
+    </>
+  )}
+
   {/* 还没有专属图案的游戏：给一张中性的网格，别留空 */}
   {slug === 'tape' && (
     <>
@@ -190,7 +204,7 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
-  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'quoridor' && slug !== 'kenken' && (
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

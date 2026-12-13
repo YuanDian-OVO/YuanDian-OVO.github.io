@@ -43,3 +43,11 @@ new_sqlite_classes = ["Room"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["QuoridorRoom"]
+
+[[durable_objects.bindings]]
+name = "TRADE_ROOMS"
+class_name = "TradeRoom"
+
+[[migrations]]
+tag = "v2-trade"
+new_sqlite_classes = ["TradeRoom"]

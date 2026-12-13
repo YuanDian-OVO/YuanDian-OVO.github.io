@@ -115,6 +115,19 @@ export const GAMES = [
   },
 ];
 
+GAMES.push({
+  slug: 'dark-market',
+  title: '暗箱交易',
+  en: 'DARK MARKET',
+  desc: '藏好收藏目标，用真假货物和口头承诺，和朋友做一局交易。',
+  icon: 'game',
+  tags: ['联机', '谈判', '心理博弈'],
+  mode: '2–4 人在线',
+  pace: '一局 5–15 分钟',
+  rules: '/games/dark-market/rules/',
+  ready: true,
+});
+
 export const READY_GAMES = GAMES.filter((g) => g.ready);
 export const GAME_COUNT = READY_GAMES.length;
 
