@@ -298,8 +298,9 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 20 张（含 2 个未上线）', results.tools.cardCount === 20, String(results.tools.cardCount));
-  check('可用工具链接 18 个', results.tools.links.length === 18, String(results.tools.links.length));
+  check('工具卡共 21 张（含 2 个未上线）', results.tools.cardCount === 21, String(results.tools.cardCount));
+  check('可用工具链接 19 个', results.tools.links.length === 19, String(results.tools.links.length));
+
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 6 张', results.tools.filterCode.visible === 6, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
@@ -660,6 +661,57 @@ async function main() {
   check('几何用法页面包屑写「用法」', results.geoGuide.here === '用法', String(results.geoGuide.here));
   check('几何用法页能返回工具', results.geoGuide.back === '/tools/geometry/', String(results.geoGuide.back));
   if (WANT_SHOTS) await shot('tool-geometry-guide-1440', { height: 1000 });
+
+  /* ---------- PDF / Word 互转 ---------- */
+  await goto(BASE + '/tools/pdf-docx/');
+  await sleep(1200);
+  results.pdfdocx = await cdp.eval(`(() => ({
+    dirs: document.querySelectorAll('.pd-dir-btn').length,
+    dirActive: document.querySelector('.pd-dir-btn.active')?.dataset.dir,
+    dropTitle: document.getElementById('drop-title')?.textContent,
+    inputAccept: document.getElementById('files')?.accept,
+    modes: [...document.querySelectorAll('.pd-mode')].map(b => b.dataset.mode),
+    pdfWorker: typeof window.pdfjsLib !== 'undefined',
+    workerOk: false,
+  }))()`);
+  check('PDF 工具两个方向按钮', results.pdfdocx.dirs === 2, String(results.pdfdocx.dirs));
+  check('默认方向是 PDF→DOCX', results.pdfdocx.dirActive === 'p2d', String(results.pdfdocx.dirActive));
+  check('默认拖放区提示 PDF', /PDF/.test(results.pdfdocx.dropTitle || ''), results.pdfdocx.dropTitle);
+  check('默认 accept 是 PDF', /pdf/i.test(results.pdfdocx.inputAccept || ''), results.pdfdocx.inputAccept);
+  check('默认两种模式', results.pdfdocx.modes.join(',') === 'editable,image', JSON.stringify(results.pdfdocx.modes));
+  // 方向切到 DOCX→PDF
+  await cdp.eval(`document.querySelector('[data-dir="d2p"]').click()`);
+  await sleep(350);
+  results.pdfdocx.d2p = await cdp.eval(`(() => ({
+    dirActive: document.querySelector('.pd-dir-btn.active')?.dataset.dir,
+    dropTitle: document.getElementById('drop-title')?.textContent,
+    inputAccept: document.getElementById('files')?.accept,
+    modes: [...document.querySelectorAll('.pd-mode')].map(b => b.dataset.mode),
+    printShown: !document.getElementById('print')?.hidden,
+    label: document.getElementById('convert-label')?.textContent,
+  }))()`);
+  check('切到 DOCX→PDF 后方向正确', results.pdfdocx.d2p.dirActive === 'd2p', String(results.pdfdocx.d2p.dirActive));
+  check('DOCX→PDF 接受 docx', /docx/i.test(results.pdfdocx.d2p.inputAccept || ''), results.pdfdocx.d2p.inputAccept);
+  check('DOCX→PDF 显示打印保真按钮', results.pdfdocx.d2p.printShown === true, String(results.pdfdocx.d2p.printShown));
+  check('DOCX→PDF 主按钮文案更新', /PDF/.test(results.pdfdocx.d2p.label || ''), results.pdfdocx.d2p.label);
+
+  // 用 CDP 塞一个文件看选文件链路。pickFile 只校验扩展名，内容随便给。
+  await cdp.eval(`(() => {
+    const file = new File([new Uint8Array([80,75,3,4])], 'sample.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const dt = new DataTransfer(); dt.items.add(file);
+    const inp = document.getElementById('files'); inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  })()`);
+  await sleep(350);
+  results.pdfdocx.picked = await cdp.eval(`(() => ({
+    panelShown: !document.getElementById('panel')?.hidden,
+    name: document.getElementById('file-name')?.textContent,
+    status: document.getElementById('status-text')?.textContent,
+  }))()`);
+  check('选文件后出现文件面板', results.pdfdocx.picked.panelShown === true, JSON.stringify(results.pdfdocx.picked));
+  check('文件名回填', results.pdfdocx.picked.name === 'sample.docx', results.pdfdocx.picked.name);
+  // 注意：转换依赖浏览器实际排版，headless 下只验按钮可点、不验下载字节（会受画布/DOM 影响）。
+  if (WANT_SHOTS) await shot('tool-pdf-docx-1440', { height: 1150 });
 
   /* ---------- 游戏 ---------- */
   await goto(BASE + '/games/');

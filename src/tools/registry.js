@@ -195,6 +195,17 @@ export const TOOLS = [
     ready: true,
   },
   {
+    slug: 'pdf-docx',
+    title: 'PDF 与 DOCX 互转',
+    en: 'PDF ⇄ DOCX',
+    desc: 'PDF 转可编辑 Word 或保版式文档，DOCX 转 PDF 直接下载或打印，全程本地处理。',
+    category: 'text',
+    icon: 'swap',
+    tags: ['PDF', 'DOCX', 'Word', '互转', '本地'],
+    featured: true,
+    ready: true,
+  },
+  {
     slug: 'image-privacy',
     title: '图片隐私清理',
     en: 'IMAGE PRIVACY',

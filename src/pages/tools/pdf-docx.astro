@@ -1,0 +1,446 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('pdf-docx');
+const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DOCX → PDF」，下面对应的选项会跟着换。文件全程在浏览器里处理，不上传、不登录、不埋点。</p>
+<ul>
+<li><b>PDF → DOCX：可编辑文字。</b>逐页提取文字，按行距与字号还原段落和标题，得到能直接改的 Word 文档。它重建的是内容结构，不复制原版式——复杂排版、表格线、图片精确定位会丢失。</li>
+<li><b>PDF → DOCX：保版式图片。</b>把每一页渲染成图片，按顺序嵌进 Word。看起来和原 PDF 一模一样，但文字变成图片，不能编辑，文件也更大。想改字就选上一种。</li>
+<li><b>两种模式都免费、都在本地。</b>扫描版 PDF 没有文字层，可编辑模式提取不到内容，这时改用保版式图片。</li>
+<li><b>DOCX → PDF：直接下载。</b>在浏览器里渲染并导出 PDF，一键拿到文件。普通图文文档没问题；复杂排版、分栏、特殊字体可能与 Word 里看到的有出入。</li>
+<li><b>DOCX → PDF：打印保真。</b>调起系统打印框，选「另存为 PDF」。中文字体、分页、页眉页脚保真度最高，但要你多点一步；这是排版最讲究时的首选。</li>
+<li><b>转换快慢取决于文件大小。</b>几十页的文档要等一会儿，页面上有进度条。转完自动下载，也可以再点按钮重下一次。</li>
+</ul>`;
+---
+
+<ToolPage tool={tool} howto={howto}>
+  <div class="pd-wrap">
+    <!-- 方向切换 -->
+    <div class="pd-dir" role="tablist" aria-label="转换方向">
+      <button type="button" class="pd-dir-btn active" id="dir-p2d" role="tab" aria-selected="true" data-dir="p2d">
+        <span class="pd-dir-mark">PDF</span><span class="pd-dir-arrow">→</span><span class="pd-dir-mark">DOCX</span>
+      </button>
+      <button type="button" class="pd-dir-btn" id="dir-d2p" role="tab" aria-selected="false" data-dir="d2p">
+        <span class="pd-dir-mark">DOCX</span><span class="pd-dir-arrow">→</span><span class="pd-dir-mark">PDF</span>
+      </button>
+    </div>
+
+    <!-- 拖放区 -->
+    <section class="pd-drop" id="drop" aria-label="选择文件">
+      <input id="files" type="file" accept="application/pdf,.pdf" hidden />
+      <div class="pd-drop-mark" aria-hidden="true" id="drop-mark">PDF</div>
+      <strong id="drop-title">拖放 PDF 文件到这里</strong>
+      <span id="drop-hint">一次一个文件 · 文件完全在本地处理，不会上传</span>
+      <button class="tt-btn primary" id="browse" type="button">选择 PDF</button>
+    </section>
+
+    <!-- 已选文件 + 模式 -->
+    <section class="pd-panel" id="panel" hidden>
+      <div class="pd-file" id="file-row">
+        <span class="pd-file-icon" id="file-icon">PDF</span>
+        <div class="pd-file-main">
+          <span class="pd-file-name" id="file-name"></span>
+          <span class="pd-file-meta" id="file-meta"></span>
+        </div>
+        <button class="tt-btn" id="change" type="button">换一个</button>
+      </div>
+
+      <div class="pd-modes" id="modes">
+        <button type="button" class="pd-mode active" data-mode="editable" id="mode-editable">
+          <span class="pd-mode-title" id="mode-title-1">可编辑文字</span>
+          <span class="pd-mode-desc" id="mode-desc-1">重建段落与标题，能直接改字</span>
+        </button>
+        <button type="button" class="pd-mode" data-mode="image" id="mode-image">
+          <span class="pd-mode-title" id="mode-title-2">保版式图片</span>
+          <span class="pd-mode-desc" id="mode-desc-2">每页当图片，和原 PDF 长得一样</span>
+        </button>
+      </div>
+
+      <div class="pd-print-tip" id="print-tip" hidden>
+        <strong>排版最讲究？用「打印保真」。</strong>
+        <span>调起系统打印框后选「另存为 PDF」，中文字体和分页最贴近 Word 里看到的样子。</span>
+      </div>
+
+      <div class="pd-actions">
+        <button class="tt-btn primary" id="convert" type="button">
+          <span id="convert-label">转成 Word</span>
+        </button>
+        <button class="tt-btn" id="print" type="button" hidden>打印保真（另存为 PDF）</button>
+        <button class="tt-btn" id="download" type="button" hidden>重新下载</button>
+      </div>
+
+      <div class="pd-progress" id="progress" hidden>
+        <div class="pd-progress-track"><span id="progress-bar"></span></div>
+        <span id="progress-text" role="status" aria-live="polite">准备中…</span>
+      </div>
+    </section>
+
+    <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">等待选择文件</span></p>
+  </div>
+</ToolPage>
+
+<style>
+  .pd-wrap { display: grid; gap: 18px; max-width: 860px; margin: 0 auto; }
+  .pd-dir { display: inline-flex; align-self: center; padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--glass-2); }
+  .pd-dir-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-3); cursor: pointer; transition: background .18s var(--ease), color .18s var(--ease); }
+  .pd-dir-btn:hover { color: var(--ink); }
+  .pd-dir-btn.active { color: #fff; background: var(--grad); box-shadow: 0 6px 16px -8px rgba(79,123,255,.9); }
+  .pd-dir-mark { font-size: 14px; font-weight: 750; letter-spacing: .04em; }
+  .pd-dir-arrow { font-size: 15px; opacity: .7; }
+  .pd-drop { min-height: 230px; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); border-radius: var(--radius); background: var(--glass-2); transition: border-color .2s var(--ease), background .2s var(--ease); }
+  .pd-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .pd-drop strong { font-size: 16px; color: var(--ink); }
+  .pd-drop > span { font-size: 14px; color: var(--ink-3); }
+  .pd-drop-mark { width: 54px; height: 62px; display: grid; place-items: center; border-radius: 9px; background: var(--grad-soft); color: var(--accent); font-size: 15px; font-weight: 750; letter-spacing: .03em; }
+  .pd-panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass-2); }
+  .pd-file { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; }
+  .pd-file-icon { display: grid; place-items: center; min-width: 46px; height: 52px; padding: 0 6px; border-radius: 8px; background: var(--grad-soft); color: var(--accent); font-size: 12px; font-weight: 750; }
+  .pd-file-main { min-width: 0; }
+  .pd-file-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .pd-file-meta { display: block; margin-top: 3px; font-size: 14px; color: var(--ink-3); }
+  .pd-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .pd-mode { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 14px 16px; text-align: left; border: 1.5px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--paper) 45%, transparent); cursor: pointer; transition: border-color .18s var(--ease), background .18s var(--ease); }
+  .pd-mode:hover { border-color: var(--line-2); }
+  .pd-mode.active { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  .pd-mode-title { font-size: 15px; font-weight: 650; color: var(--ink); }
+  .pd-mode-desc { font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+  .pd-print-tip { margin-top: 16px; padding: 12px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 7%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 18%, transparent); }
+  .pd-print-tip strong { display: block; font-size: 14px; color: var(--ink); }
+  .pd-print-tip span { display: block; margin-top: 4px; font-size: 13px; line-height: 1.55; color: var(--ink-3); }
+  .pd-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .pd-progress { display: grid; grid-template-columns: minmax(100px, 1fr) auto; align-items: center; gap: 12px; margin-top: 16px; color: var(--ink-3); font-size: 14px; }
+  .pd-progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--line); }
+  .pd-progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+  [hidden] { display: none !important; }
+  button:disabled { opacity: .55; cursor: not-allowed; transform: none !important; }
+  @media (max-width: 600px) {
+    .pd-dir-btn { padding: 8px 12px; gap: 6px; }
+    .pd-dir-mark { font-size: 13px; }
+    .pd-modes { grid-template-columns: 1fr; }
+    .pd-file { grid-template-columns: auto minmax(0,1fr); }
+    .pd-file .tt-btn { grid-column: 2; justify-self: end; }
+    .pd-actions .tt-btn { flex: 1; justify-content: center; }
+  }
+</style>
+
+<script is:inline src="/js/mammoth.browser.min.js"></script>
+
+<script>
+  import { getDocument, GlobalWorkerOptions, Util } from 'pdfjs-dist';
+  import { Document, Packer, Paragraph, TextRun, HeadingLevel, ImageRun, AlignmentType, PageBreak } from 'docx';
+  import { jsPDF } from 'jspdf';
+  import html2canvas from 'html2canvas';
+
+  GlobalWorkerOptions.workerSrc = '/js/pdf.worker.min.mjs';
+
+  const $ = (id) => document.getElementById(id);
+  const dirBtns = [...document.querySelectorAll('.pd-dir-btn')];
+  const modeBtns = [...document.querySelectorAll('.pd-mode')];
+  const drop = $('drop');
+  const input = $('files');
+  const panel = $('panel');
+  const statusEl = $('status');
+  const statusText = $('status-text');
+  const progress = $('progress');
+  const progressBar = $('progress-bar');
+  const progressText = $('progress-text');
+
+  /** @type {'p2d'|'d2p'} */
+  let dir = 'p2d';
+  /** @type {'editable'|'image'|'direct'} */
+  let mode = 'editable';
+  /** @type {File|null} */
+  let file = null;
+  /** @type {Blob|null} */
+  let result = null;
+  let resultExt = '';
+  let busy = false;
+
+  function setStatus(msg, kind = '') {
+    statusText.textContent = msg;
+    statusEl.className = 'tt-status' + (kind ? ' ' + kind : '');
+  }
+  function setProgress(pct, msg) {
+    progress.hidden = false;
+    progressBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (msg) progressText.textContent = msg;
+  }
+  function hideProgress() { progress.hidden = true; progressBar.style.width = '0%'; }
+  function fmtSize(n) { return n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB'; }
+  function baseName(name) { return name.replace(/\.[^.]+$/, ''); }
+  function download(blob, name) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function setDir(next) {
+    if (busy || next === dir) return;
+    dir = next;
+    dirBtns.forEach((b) => {
+      const on = b.dataset.dir === dir;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    mode = 'editable';
+    modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    file = null; result = null; input.value = ''; panel.hidden = true; hideProgress();
+    const p2d = dir === 'p2d';
+    input.accept = p2d ? 'application/pdf,.pdf' : '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    $('drop-mark').textContent = p2d ? 'PDF' : 'DOCX';
+    $('drop-title').textContent = p2d ? '拖放 PDF 文件到这里' : '拖放 Word 文档到这里';
+    $('drop-hint').textContent = p2d
+      ? '一次一个文件 · 文件完全在本地处理，不会上传'
+      : '支持 .docx（不支持老版 .doc）· 文件完全在本地处理';
+    $('browse').textContent = p2d ? '选择 PDF' : '选择 DOCX';
+    $('file-icon').textContent = p2d ? 'PDF' : 'DOCX';
+    $('mode-title-1').textContent = p2d ? '可编辑文字' : '直接下载 PDF';
+    $('mode-desc-1').textContent = p2d ? '重建段落与标题，能直接改字' : '一键导出，普通图文文档够用';
+    $('mode-title-2').textContent = p2d ? '保版式图片' : '打印保真';
+    $('mode-desc-2').textContent = p2d ? '每页当图片，和原 PDF 长得一样' : '系统打印框选「另存为 PDF」，排版最准';
+    $('convert-label').textContent = p2d ? '转成 Word' : '下载 PDF';
+    $('print').hidden = p2d;
+    $('print-tip').hidden = p2d;
+    $('download').hidden = true;
+    setStatus('等待选择文件');
+  }
+
+  dirBtns.forEach((b) => b.addEventListener('click', () => setDir(b.dataset.dir)));
+  modeBtns.forEach((b) => b.addEventListener('click', () => {
+    if (busy) return;
+    mode = b.dataset.mode;
+    modeBtns.forEach((x) => x.classList.toggle('active', x === b));
+    result = null; $('download').hidden = true;
+  }));
+
+  $('browse').addEventListener('click', () => input.click());
+  $('change').addEventListener('click', () => input.click());
+  input.addEventListener('change', () => { if (input.files?.[0]) pickFile(input.files[0]); });
+  ['dragenter', 'dragover'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => { const f = e.dataTransfer?.files?.[0]; if (f) pickFile(f); });
+
+  function pickFile(chosen) {
+    const ok = dir === 'p2d'
+      ? /\.pdf$/i.test(chosen.name) || chosen.type === 'application/pdf'
+      : /\.docx$/i.test(chosen.name);
+    if (!ok) { setStatus(dir === 'p2d' ? '请选 PDF 文件' : '请选 .docx 文件（不支持老版 .doc）', 'err'); return; }
+    if (chosen.size > 80 * 1024 * 1024) { setStatus('文件太大了，请选 80 MB 以下的', 'err'); return; }
+    file = chosen; result = null;
+    $('file-name').textContent = chosen.name;
+    $('file-meta').textContent = fmtSize(chosen.size) + ' · ' + (dir === 'p2d' ? 'PDF' : 'Word 文档');
+    panel.hidden = false;
+    $('download').hidden = true;
+    hideProgress();
+    setStatus('文件已就绪，点按钮开始转换', 'ok');
+  }
+
+  // ---------- PDF → DOCX：可编辑文字 ----------
+  function groupLines(items, gapTol, sizeTol) {
+    /** @type {{text:string, size:number, y:number, minX:number}[]} */
+    const lines = [];
+    for (const it of items) {
+      const t = it.text.trim();
+      if (!t) continue;
+      const last = lines[lines.length - 1];
+      if (last && Math.abs(it.y - last.y) <= gapTol && Math.abs(it.size - last.size) <= sizeTol) {
+        last.text += ' ' + t;
+        last.minX = Math.min(last.minX, it.x);
+      } else {
+        lines.push({ text: t, size: it.size, y: it.y, minX: it.x });
+      }
+    }
+    return lines;
+  }
+
+  function fontSize(item) {
+    let best = 0;
+    for (const s of item.strs) if (s.height > best) best = s.height;
+    return best || 11;
+  }
+
+  async function pdfToEditableDocx(src, onProgress) {
+    const doc = await getDocument({ data: new Uint8Array(src), useSystemFonts: false }).promise;
+    const children = [];
+    let done = 0;
+    for (let pn = 1; pn <= doc.numPages; pn++) {
+      const page = await doc.getPage(pn);
+      const tc = await page.getTextContent();
+      /** @type {{text:string,size:number,y:number,x:number,minX:number}[]} */
+      const spans = [];
+      for (const item of tc.items) {
+        if (!item.str || !item.str.trim()) continue;
+        const tx = Util.transform(page.getViewport({ scale: 1 }).transform, item.transform);
+        spans.push({ text: item.str, size: fontSize(item), y: tx[5], x: tx[4], minX: tx[4] });
+      }
+      spans.sort((a, b) => (b.y - a.y) || (a.x - b.x));
+      // 按字号差（约 2.6px）切行：同一行里字号接近的片段合并。
+      const lines = groupLines(spans, 3.2, 2.6);
+      for (const ln of lines) {
+        const sz = ln.size;
+        if (sz >= 17) {
+          children.push(new Paragraph({ text: ln.text, heading: HeadingLevel.HEADING_1, spacing: { after: 160 } }));
+        } else if (sz >= 13.5) {
+          children.push(new Paragraph({ text: ln.text, heading: HeadingLevel.HEADING_2, spacing: { after: 120 } }));
+        } else {
+          children.push(new Paragraph({
+            children: [new TextRun({ text: ln.text, size: Math.max(18, Math.round(sz * 1.6)) })],
+            spacing: { after: 90, line: 300 },
+          }));
+        }
+      }
+      if (pn < doc.numPages) children.push(new Paragraph({ children: [new PageBreak()] }));
+      done++; onProgress(done / doc.numPages, `已提取 ${done} / ${doc.numPages} 页`);
+    }
+    const out = new Document({ sections: [{ properties: {}, children }] });
+    return await Packer.toBlob(out);
+  }
+
+  // ---------- PDF → DOCX：保版式图片 ----------
+  async function pdfToImageDocx(src, onProgress) {
+    const doc = await getDocument({ data: new Uint8Array(src), useSystemFonts: false }).promise;
+    const children = [];
+    let done = 0;
+    for (let pn = 1; pn <= doc.numPages; pn++) {
+      const page = await doc.getPage(pn);
+      const viewport = page.getViewport({ scale: 1.7 });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext('2d', { alpha: false });
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+      if (!blob) throw new Error('页面渲染失败');
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      // 页面宽度统一 6.5in（约 624px @96dpi），按比例换算高度。
+      const widthPx = 624;
+      const heightPx = Math.round((canvas.height / canvas.width) * widthPx);
+      children.push(new Paragraph({
+        children: [new ImageRun({ data: bytes, transformation: { width: widthPx, height: heightPx }, type: 'png' })],
+        alignment: AlignmentType.CENTER,
+        spacing: { after: 0 },
+      }));
+      if (pn < doc.numPages) children.push(new Paragraph({ children: [new PageBreak()] }));
+      done++; onProgress(done / doc.numPages, `已渲染 ${done} / ${doc.numPages} 页`);
+    }
+    const out = new Document({ sections: [{ properties: {}, children }] });
+    return await Packer.toBlob(out);
+  }
+
+  // ---------- DOCX → PDF：直接下载 ----------
+  async function docxToPdfDirect(src, onProgress) {
+    const mammoth = window.mammoth;
+    if (!mammoth) throw new Error('Word 解析组件没加载好，请刷新页面重试');
+    const { value: html } = await mammoth.convertToHtml({ arrayBuffer: await src.arrayBuffer() });
+    // 先把 HTML 放进隐藏容器，让浏览器排版，再逐段画进 PDF。
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-99999px;top:0;width:794px;background:#fff;color:#000;font:15px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;padding:60px 64px;box-sizing:border-box;';
+    holder.innerHTML = html;
+    document.body.appendChild(holder);
+    try {
+      const canvas = await html2canvas(holder, { scale: 2, backgroundColor: '#fff', useCORS: true, logging: false });
+      const pdf = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
+      const pw = pdf.internal.pageSize.getWidth();
+      const ph = pdf.internal.pageSize.getHeight();
+      const iw = pw, ih = canvas.height * (iw / canvas.width);
+      const img = canvas.toDataURL('image/jpeg', 0.92);
+      let remaining = ih;
+      let offset = 0;
+      pdf.addImage(img, 'JPEG', 0, 0, iw, ih);
+      onProgress(0.5, '排版完成，正在分页…');
+      while (remaining > ph) {
+        offset += ph;
+        remaining -= ph;
+        pdf.addPage();
+        pdf.addImage(img, 'JPEG', 0, -offset, iw, ih);
+      }
+      onProgress(1, '生成完毕');
+      return pdf.output('blob');
+    } finally {
+      holder.remove();
+    }
+  }
+
+  // ---------- 打印保真：用浏览器原生打印 ----------
+  async function printDocx(src, onProgress) {
+    const mammoth = window.mammoth;
+    if (!mammoth) throw new Error('Word 解析组件没加载好，请刷新页面重试');
+    const { value: html } = await mammoth.convertToHtml({ arrayBuffer: await src.arrayBuffer() });
+    const win = window.open('', '_blank');
+    if (!win) throw new Error('打印窗口被拦截了，请允许本页弹出窗口');
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${baseName(file.name)}</title>
+<style>
+@page { size: A4; margin: 20mm 18mm; }
+body { font: 15px/1.7 "Microsoft YaHei","PingFang SC",-apple-system,sans-serif; color:#111; margin:0; }
+h1,h2,h3 { color:#111; line-height:1.35; }
+img { max-width:100%; }
+table { border-collapse:collapse; width:100%; }
+td,th { border:1px solid #ccc; padding:5px 8px; }
+</style></head><body>${html}</body></html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => { try { win.print(); } catch {} }, 500);
+    onProgress(1, '打印框已打开，选「另存为 PDF」即可');
+  }
+
+  function running(on) {
+    busy = on;
+    $('convert').disabled = on;
+    $('print').disabled = on;
+    $('change').disabled = on;
+    $('download').disabled = on;
+  }
+
+  $('convert').addEventListener('click', async () => {
+    if (!file || busy) return;
+    running(true);
+    hideProgress();
+    setStatus('正在转换，请稍候…');
+    try {
+      let blob;
+      if (dir === 'p2d') {
+        blob = mode === 'image'
+          ? await pdfToImageDocx(file, (p, m) => setProgress(p * 100, m))
+          : await pdfToEditableDocx(file, (p, m) => setProgress(p * 100, m));
+        resultExt = 'docx';
+      } else {
+        blob = await docxToPdfDirect(file, (p, m) => setProgress(p * 100, m));
+        resultExt = 'pdf';
+      }
+      result = blob;
+      download(blob, `${baseName(file.name)}.${resultExt}`);
+      $('download').hidden = false;
+      setProgress(100, '完成');
+      setStatus('转换完成，文件已开始下载', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('转换失败：' + (err?.message || String(err)), 'err');
+    } finally {
+      running(false);
+    }
+  });
+
+  $('print').addEventListener('click', async () => {
+    if (!file || busy) return;
+    running(true);
+    hideProgress();
+    setStatus('正在准备打印…');
+    try {
+      await printDocx(file, (p, m) => { setProgress(p * 100, m); });
+      setStatus('打印框已打开，选「另存为 PDF」', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('打印失败：' + (err?.message || String(err)), 'err');
+    } finally {
+      running(false);
+    }
+  });
+
+  $('download').addEventListener('click', () => {
+    if (!result || !file) return;
+    download(result, `${baseName(file.name)}.${resultExt}`);
+    setStatus('已重新下载', 'ok');
+  });
+</script>
