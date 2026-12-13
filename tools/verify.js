@@ -298,11 +298,11 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 21 张（含 2 个未上线）', results.tools.cardCount === 21, String(results.tools.cardCount));
-  check('可用工具链接 19 个', results.tools.links.length === 19, String(results.tools.links.length));
+  check('工具卡共 20 张（全部已上线）', results.tools.cardCount === 20, String(results.tools.cardCount));
+  check('可用工具链接 20 个', results.tools.links.length === 20, String(results.tools.links.length));
 
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
-  check('分类筛选只剩编码类 6 张', results.tools.filterCode.visible === 6, JSON.stringify(results.tools.filterCode));
+  check('分类筛选只剩编码类 5 张', results.tools.filterCode.visible === 5, JSON.stringify(results.tools.filterCode));
   check('分类筛选无未上线工具', results.tools.filterCode.painted === 0, String(results.tools.filterCode.painted));
   check('搜不到时显示空态', results.tools.empty === true, String(results.tools.empty));
 
@@ -1217,7 +1217,7 @@ async function main() {
   check('紧凑模式保留可读的 3 列', results.density.compact.cols === 3, JSON.stringify(results.density.compact));
   check('紧凑后卡片内边距变小', results.density.compact.pad === '16px', results.density.compact.pad);
   check('密度存在 localStorage', results.density.compact.ls === 'compact', String(results.density.compact.ls));
-  check('紧凑下筛选仍正确', results.density.compact.filtered === 6, String(results.density.compact.filtered));
+  check('紧凑下筛选仍正确', results.density.compact.filtered === 5, String(results.density.compact.filtered));
   check('切回经典后属性清空', results.density.restored === '(none)', results.density.restored);
   if (WANT_SHOTS) await shot('tools-compact-1440', { height: 900 });
 

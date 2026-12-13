@@ -1,0 +1,352 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('markdown');
+
+const SAMPLE = `# 标题一
+
+写 Markdown，右边实时预览。支持**粗体**、*斜体*、\`行内代码\` 和 [链接](https://example.com)。
+
+## 列表
+
+- 第一项
+- 第二项
+  - 嵌套一项
+- 第三项
+
+1. 步骤一
+2. 步骤二
+
+## 引用与代码
+
+> 引用一段文字，前面会有渐变竖线。
+
+\`\`\`js
+function hello(name) {
+  console.log('你好，' + name);
+}
+\`\`\`
+
+## 表格
+
+| 功能 | 支持 |
+| --- | --- |
+| 标题 | ✅ |
+| 表格 | ✅ |
+
+---
+
+就这些，剩下的交给你。`;
+---
+
+<ToolPage
+  tool={tool}
+  howto="<p>左边输入，右边即时预览，全部在本地完成，内容不会上传。</p><ul><li>支持标题、粗斜体、删除线、行内代码、代码块、链接、引用、有序/无序列表、表格和水平线。</li><li>代码块不会执行也不会上传，只作纯文本显示。</li><li>链接仅允许 http/https/mailto，其他协议会被自动禁用。</li></ul>"
+>
+  <div class="md-tool">
+    <div class="tt-cols">
+      <section class="tt-panel">
+        <div class="tt-head">
+          <span class="tt-label">Markdown</span>
+          <div class="tt-head-actions">
+            <button class="tt-btn" id="btn-sample" type="button">
+              <Icon name="info" size={13} /> 示例
+            </button>
+            <button class="tt-btn danger" id="btn-clear" type="button">
+              <Icon name="trash" size={13} /> 清空
+            </button>
+          </div>
+        </div>
+        <textarea
+          class="tt-ta tall"
+          id="source"
+          placeholder="在这里写 Markdown…"
+          spellcheck="false"
+          aria-label="Markdown 源码"
+        ></textarea>
+        <div class="tt-row" style="padding: 0 18px 18px;">
+          <span class="tt-label" id="count">0 字符</span>
+          <div class="tt-spacer"></div>
+          <button class="tt-btn" id="btn-copy" type="button">
+            <Icon name="copy" size={13} /> 复制原文
+          </button>
+          <button class="tt-btn" id="btn-copy-html" type="button">
+            <Icon name="copy" size={13} /> 复制 HTML
+          </button>
+        </div>
+      </section>
+
+      <section class="tt-panel">
+        <div class="tt-head">
+          <span class="tt-label">预览</span>
+          <span class="tt-label" id="status-text">等待输入</span>
+        </div>
+        <div class="preview-scroll">
+          <div class="prose md-preview" id="preview"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<style>
+  /* 预览区复用全站 .prose，但去掉文章的宽度/顶部留白，改成面板内自适应 */
+  :global(.md-preview.prose) {
+    max-width: none;
+    margin-top: 0;
+    font-size: 15px;
+    line-height: 1.85;
+  }
+  :global(.md-preview.prose) > * + * { margin-top: 1em; }
+  :global(.md-preview.prose) :first-child { margin-top: 0; }
+  :global(.md-preview.prose) h2 { margin-top: 1.6em; font-size: 22px; }
+  :global(.md-preview.prose) h3 { margin-top: 1.4em; }
+  :global(.md-preview.prose) pre { overflow-x: auto; }
+  .preview-scroll {
+    min-height: 340px;
+    max-height: 560px;
+    overflow-y: auto;
+    padding: 20px 22px;
+  }
+  .tt-ta { font-family: var(--font-mono); font-size: 14px; line-height: 1.7; resize: vertical; }
+  .md-empty { color: var(--ink-4); font-size: 14px; }
+  @media (max-width: 900px) {
+    .preview-scroll { max-height: 420px; min-height: 220px; }
+  }
+</style>
+
+<script define:vars={{ SAMPLE }}>
+  const $ = (id) => document.getElementById(id);
+  const source = $('source');
+  const preview = $('preview');
+  const status = $('status');
+  const statusText = $('status-text');
+  const count = $('count');
+
+  /** 转义 HTML 特殊字符 */
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  /** 只放行安全协议 */
+  function safeUrl(url) {
+    const u = url.trim();
+    if (/^(https?:\/\/|mailto:|\/|#|\.\.?\/)/i.test(u)) return esc(u);
+    return '#';
+  }
+
+  let htmlOut = '';
+
+  /** 行内解析：代码占位 -> 图片/链接 -> 粗体/删除线/斜体 */
+  function inline(raw) {
+    const stash = [];
+    const keep = (s) => {
+      stash.push(s);
+      return '\u0000' + (stash.length - 1) + '\u0000';
+    };
+
+    let s = esc(raw);
+    // 行内代码（转义后反引号仍是原字符）
+    s = s.replace(/`([^`]+)`/g, (_, c) => keep('<code>' + c + '</code>'));
+    // 图片 ![alt](url)
+    s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) =>
+      keep('<img src="' + safeUrl(url) + '" alt="' + alt + '" loading="lazy" />')
+    );
+    // 链接 [text](url)
+    s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) =>
+      keep('<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>')
+    );
+    // 粗体、删除线、斜体
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    s = s.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+
+    return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
+  }
+
+  function render(md) {
+    const lines = md.replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let i = 0;
+    let paragraph = [];
+
+    const flushParagraph = () => {
+      if (paragraph.length) {
+        out.push('<p>' + paragraph.map(inline).join('<br />') + '</p>');
+        paragraph = [];
+      }
+    };
+
+    while (i < lines.length) {
+      const line = lines[i];
+
+      // 空行
+      if (!line.trim()) {
+        flushParagraph();
+        i++;
+        continue;
+      }
+
+      // 代码块 ```
+      const fence = line.match(/^\s*```(.*)$/);
+      if (fence) {
+        flushParagraph();
+        const code = [];
+        i++;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+          code.push(lines[i]);
+          i++;
+        }
+        if (i < lines.length) i++; // 跳过收尾 ```
+        const lang = fence[1].trim();
+        const cls = lang ? ' class="language-' + esc(lang.replace(/[^\w-]/g, '')) + '"' : '';
+        out.push('<pre><code' + cls + '>' + esc(code.join('\n')) + '</code></pre>');
+        continue;
+      }
+
+      // 水平线
+      if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
+        flushParagraph();
+        out.push('<hr />');
+        i++;
+        continue;
+      }
+
+      // 标题 # ~ ######
+      const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
+      if (heading) {
+        flushParagraph();
+        const level = heading[1].length;
+        // 页面已有 h1，正文标题从 h2 起
+        const tag = 'h' + Math.min(level + 1, 6);
+        out.push('<' + tag + '>' + inline(heading[2].trim()) + '</' + tag + '>');
+        i++;
+        continue;
+      }
+
+      // 表格：当前行含 |，下一行是分隔行
+      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && /-/.test(lines[i + 1])) {
+        flushParagraph();
+        const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+        const head = cells(line);
+        i += 2; // 跳过表头与分隔行
+        const body = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+          body.push(cells(lines[i]));
+          i++;
+        }
+        let t = '<table><thead><tr>' + head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
+        for (const row of body) {
+          t += '<tr>' + row.map((c) => '<td>' + inline(c) + '</td>').join('') + '</tr>';
+        }
+        out.push(t + '</tbody></table>');
+        continue;
+      }
+
+      // 引用块（连续 > 行合并）
+      if (/^\s*>\s?/.test(line)) {
+        flushParagraph();
+        const quote = [];
+        while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+          quote.push(lines[i].replace(/^\s*>\s?/, ''));
+          i++;
+        }
+        out.push('<blockquote>' + quote.map(inline).join('<br />') + '</blockquote>');
+        continue;
+      }
+
+      // 列表（无序 / 有序），支持一层嵌套
+      const ul = /^(\s*)[-*+]\s+(.*)$/.exec(line);
+      const ol = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
+      if (ul || ol) {
+        flushParagraph();
+        const ordered = !!ol;
+        const items = [];
+        const re = ordered ? /^(\s*)\d+[.)]\s+(.*)$/ : /^(\s*)[-*+]\s+(.*)$/;
+        while (i < lines.length) {
+          const m = re.exec(lines[i]);
+          if (!m) break;
+          const nested = m[1].length >= 2;
+          const text = inline(m[2]);
+          if (nested && items.length) {
+            items[items.length - 1].children.push(text);
+          } else {
+            items.push({ text, children: [] });
+          }
+          i++;
+        }
+        let list = '<' + (ordered ? 'ol' : 'ul') + '>';
+        for (const it of items) {
+          list += '<li>' + it.text;
+          if (it.children.length) {
+            list += '<' + (ordered ? 'ol' : 'ul') + '>' + it.children.map((c) => '<li>' + c + '</li>').join('') + '</' + (ordered ? 'ol' : 'ul') + '>';
+          }
+          list += '</li>';
+        }
+        out.push(list + '</' + (ordered ? 'ol' : 'ul') + '>');
+        continue;
+      }
+
+      // 普通段落：连续非空、非特殊开头的行合并
+      paragraph.push(line);
+      i++;
+    }
+    flushParagraph();
+    return out.join('\n');
+  }
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.innerHTML = '<span class="dot"></span>' + text;
+    statusText.textContent = text;
+  }
+
+  function update() {
+    const text = source.value;
+    count.textContent = [...text].length + ' 字符';
+    if (!text.trim()) {
+      preview.innerHTML = '<p class="md-empty">预览会显示在这里…</p>';
+      htmlOut = '';
+      setStatus('', '等待输入');
+      return;
+    }
+    htmlOut = render(text);
+    preview.innerHTML = htmlOut;
+    setStatus('ok', '已实时渲染');
+  }
+
+  async function copy(text, label) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus('ok', label + '已复制');
+    } catch {
+      setStatus('err', '复制失败，请手动选择');
+    }
+  }
+
+  source.addEventListener('input', update);
+  $('btn-sample').addEventListener('click', () => {
+    source.value = SAMPLE;
+    update();
+    setStatus('ok', '已填入示例');
+  });
+  $('btn-clear').addEventListener('click', () => {
+    source.value = '';
+    update();
+    source.focus();
+  });
+  $('btn-copy').addEventListener('click', () => copy(source.value, '原文'));
+  $('btn-copy-html').addEventListener('click', () => copy(htmlOut, 'HTML'));
+
+  update();
+</script>
