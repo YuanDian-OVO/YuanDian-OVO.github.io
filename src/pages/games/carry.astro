@@ -340,10 +340,19 @@ const howto = `
     if (el && el.textContent !== value) el.textContent = value;
   }
 
-  function paintHead() {
-    const rate = moneyPerSecond();
-    setText('#money', format(state.money));
-    setText('#rate', formatRate(rate));
+  // 算力数字一直涨，如果每帧（60fps）重绘，位数/宽度不停微跳，看起来就是「一闪一闪」。
+  // 放置类不需要逐帧数字，节流到每 120ms 刷新一次（约 8Hz），肉眼能读、也不抖。
+  // 点击买东西、飞升、重置等事件用 force=true 立即刷新，不跟节流。
+  const HEAD_INTERVAL = 120;
+  let headAt = 0;
+
+  function paintHead(force = false) {
+    const now = performance.now();
+    if (force || now - headAt >= HEAD_INTERVAL) {
+      headAt = now;
+      setText('#money', format(state.money));
+      setText('#rate', formatRate(moneyPerSecond()));
+    }
     setText('#processName', processName(state.process));
     setText('#processMult', `+${Math.round((processMultiplier(state.process) - 1) * 100)}%`);
     $('#boost').hidden = !(holding && !isDown());
@@ -1090,7 +1099,7 @@ const howto = `
     paintChallenges();
     paintAscension();
     paintAchievements();
-    paintHead();
+    paintHead(true);
     paintHeat();
     save();
   });
@@ -1151,7 +1160,7 @@ const howto = `
     paintChallenges();
     paintAscension();
     paintAchievements();
-    paintHead();
+    paintHead(true);
     paintHeat();
     toast(`飞升完成 · 进入 ${epochName(state.ascensions)}纪元 · +${result.gain} 级`);
     save();
@@ -1170,7 +1179,7 @@ const howto = `
     state.equipped = res.equipped;
     refreshMultiplier();
     paintAscension();
-    paintHead();
+    paintHead(true);
     paintHeat();
     toast(`${res.action === 'equip' ? '装备' : '卸下'} · ${relicById(id).name}`);
     save();
@@ -1197,7 +1206,7 @@ const howto = `
   paintChallenges();
   paintAutomations();
   paintAscension();
-  paintHead();
+  paintHead(true);
   paintHeat();
   requestAnimationFrame(tick);
 
@@ -1208,7 +1217,7 @@ const howto = `
     get heat() { return heat; },
     setHeat(v) { heat = Math.max(0, Number(v) || 0); },
     flush() { save(); },
-    resync() { paintTiers(); paintCooler(); paintReset(); paintHead(); paintHeat(); },
+    resync() { paintTiers(); paintCooler(); paintReset(); paintHead(true); paintHeat(); },
   };
 </script>
 
@@ -1325,9 +1334,17 @@ const howto = `
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
   }
+  /* 每秒速率数字也锁定容器宽度，位数变化时右侧的 ×5 徽标不跟着抖 */
+  #rate {
+    display: inline-block;
+    min-width: 7ch;
+  }
   .cy-money {
     font-size: clamp(28px, 5vw, 40px) !important;
     letter-spacing: .01em;
+    /* 数字位数变化时（尤其科学计数法切换）锁定容器宽度，避免相邻元素跟着抖 */
+    display: inline-block;
+    min-width: 8ch;
   }
   .cy-boost {
     align-self: flex-start;
