@@ -687,6 +687,8 @@ async function main() {
   results.oi = await cdp.eval(`(() => ({
     title: document.title,
     h1: document.querySelector('h1')?.textContent.trim(),
+    primaryEntry: document.querySelector('.oi-start')?.getAttribute('href'),
+    count: document.querySelector('.oi-count')?.textContent.trim(),
     cards: document.querySelectorAll('.oi-card').length,
     soon: document.querySelectorAll('.oi-card.is-soon').length,
     links: [...document.querySelectorAll('.oi-card')].map((c) => c.getAttribute('href')),
@@ -695,6 +697,8 @@ async function main() {
     height: Math.round(document.querySelector('.oi-card')?.getBoundingClientRect().height || 0),
   }))()`);
   check('OI 页标题', results.oi.title === 'OI · 原点', results.oi.title);
+  check('OI 页首可直接打开测试器', results.oi.primaryEntry === '/tools/judge/', String(results.oi.primaryEntry));
+  check('OI 开放数量包含测试器', results.oi.count === '已开放 1 / 5 个分区', results.oi.count);
   check('OI 页有测试器和 4 个板块', results.oi.cards === 5, String(results.oi.cards));
   check('OI 测试器可访问，其他板块仍为占位', results.oi.links.filter((h) => h === '/tools/judge/').length === 1 && results.oi.soon === 4, JSON.stringify(results.oi.links));
   check('OI 页导航高亮', results.oi.current === 'OI', String(results.oi.current));

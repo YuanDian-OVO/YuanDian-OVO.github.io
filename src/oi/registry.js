@@ -10,6 +10,15 @@
  */
 export const OI_SECTIONS = [
   {
+    slug: 'judge',
+    href: '/tools/judge/',
+    title: '大样例测试器',
+    desc: '放入 C++ 程序、输入与标准输出，在本机编译运行，自动定位答案差异。',
+    icon: 'code',
+    note: 'OI · 本地运行',
+    ready: true,
+  },
+  {
     slug: 'training',
     title: '训练',
     en: 'TRAINING',

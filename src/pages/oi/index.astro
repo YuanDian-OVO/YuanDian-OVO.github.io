@@ -16,19 +16,12 @@ const total = OI_SECTIONS.length;
       <div class="crumb"><a href="/">首页</a><span>/</span>OI</div>
       <h1>OI</h1>
       <p class="lede">信息学竞赛训练、算法模板、题解与比赛复盘。</p>
+      <a class="oi-start" href="/tools/judge/">打开大样例测试器 <Icon name="arrowRight" size={16} /></a>
     </div>
   </section>
 
   <section class="section" style="padding-top: 36px;">
     <div class="wrap">
-      <div class="oi-grid" style="margin-bottom: 28px;">
-        <a class="oi-card" href="/tools/judge/">
-          <div class="oi-top"><span class="tool-glyph"><Icon name="code" size={19} /></span></div>
-          <h2 class="oi-title">大样例测试器</h2>
-          <p class="oi-desc">放入 C++ 程序、输入与标准输出，在本机编译运行，自动定位答案差异。</p>
-          <div class="oi-meta"><span class="tag">OI · 本地运行</span><span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span></div>
-        </a>
-      </div>
       <div class="oi-bar">
         <p class="oi-count">已开放 {READY_SECTIONS.length} / {total} 个分区</p>
       </div>
@@ -36,7 +29,7 @@ const total = OI_SECTIONS.length;
       <div class="oi-grid">
         {OI_SECTIONS.map((s) => (
           s.ready ? (
-            <a class="oi-card reveal" href={`/oi/${s.slug}/`}>
+            <a class="oi-card" href={s.href || `/oi/${s.slug}/`}>
               <div class="oi-top">
                 <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
               </div>
@@ -64,6 +57,21 @@ const total = OI_SECTIONS.length;
 </Base>
 
 <style>
+  .oi-start {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+    padding: 12px 18px;
+    min-height: 44px;
+    box-sizing: border-box;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 650;
+  }
+  .oi-start:hover { filter: brightness(1.1); }
   .crumb,
   .oi-status,
   .oi-meta .tag,
