@@ -1508,11 +1508,17 @@ html[data-density='compact'] .tool-meta {
   padding-top: 10px;
 }
 
+html[data-density='compact'] .hall {
+  gap: 14px;
+}
 html[data-density='compact'] .hall-card {
-  grid-template-columns: 236px minmax(0, 1fr);
+  min-height: 300px;
+}
+html[data-density='compact'] .hall-art {
+  height: 124px;
 }
 html[data-density='compact'] .hall-body {
-  padding: 16px 20px 18px;
+  padding: 16px 18px 18px;
 }
 html[data-density='compact'] .hall-title {
   font-size: 19px;
@@ -1532,22 +1538,14 @@ html[data-density='compact'] .hall-foot {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 14px;
   }
+  html[data-density='compact'] .hall {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 @media (min-width: 721px) and (max-width: 940px) {
   html[data-density='compact'] .tool-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
-  }
-}
-@media (max-width: 860px) {
-  html[data-density='compact'] .hall-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  html[data-density='compact'] .hall-body {
-    padding: 14px 18px 16px;
-  }
-  html[data-density='compact'] .hall-art {
-    height: 128px;
   }
 }
 
