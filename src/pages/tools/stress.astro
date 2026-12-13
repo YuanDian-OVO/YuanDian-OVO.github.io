@@ -1,0 +1,298 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import { getTool } from '../../tools/registry.js';
+const tool = getTool('stress');
+---
+<ToolPage tool={tool} howto="<p>安装 Python 3 和 G++，下载独立对拍运行器，在下载目录执行 <code>python yuandian-stress.py</code>（Windows 也可用 <code>py -3 yuandian-stress.py</code>，macOS / Linux 可用 <code>python3 yuandian-stress.py</code>）。保持终端开启；运行器会自动打开本页并连接，默认端口 27124。它与大样例测试器分别启动、分别连接。</p><p>三个 C++ 程序各编译一次。每轮先运行生成器，把同一份标准输入分别交给标准程序和待测程序，再比较输出；发现错误立即停止。生成器从 <code>argv[1]</code> 接收十进制 uint32 种子，请使用确定性随机数生成方式。首轮使用起始种子，后续逐轮递增并按 2³² 回绕；记录失败轮次和种子即可复现输入。默认按空白分隔字段比较，精确模式逐字节比较，不支持浮点误差或自定义比较器。</p><p>源码只发送到本机运行器，不上传本站服务器。每个源码最多 1 MiB，文件需 UTF-8 编码。时间限制对每一轮的每个程序分别生效，耗时是本机墙钟时间，不等同评测机成绩。结果中的输入、标准输出、实际输出可分别下载；新一轮测试会替换旧文件，请及时保存。</p><p>运行器不是安全沙箱：编译及运行的程序具有当前用户权限，能够读取、修改或删除本机文件、访问网络。只运行你信任的代码；停止会尝试终止子进程，关闭页面不保证停止本机任务，可在终端按 Ctrl+C 关闭运行器。</p>">
+  <div id="stress-tool">
+    <section class="tt-panel setup">
+      <div class="tt-head"><h2 class="tt-label">1. 连接对拍运行器</h2><span id="connection" role="status">尚未连接</span></div>
+      <p>需要电脑端 Python 3 和 G++。下载并启动独立运行器，终端会自动打开本页。</p>
+      <div class="actions"><a class="tt-btn" href="/downloads/yuandian-stress.py" download="yuandian-stress.py">下载对拍运行器</a><code>python yuandian-stress.py</code></div>
+      <details id="manual-connection"><summary>手动连接 / 连接失败</summary><p>填写终端显示的端口和令牌。允许浏览器访问本地网络，并保持运行器终端开启。令牌仅用于本机请求，不会放进下载链接。</p>
+        <div class="connection-fields"><label for="port">端口<input id="port" class="tt-input" type="number" min="1024" max="65535" value="27124" /></label><label class="token" for="token">连接令牌<input id="token" class="tt-input" type="password" autocomplete="off" spellcheck="false" placeholder="终端显示的 token" /></label><button id="connect" class="tt-btn" type="button">连接</button></div>
+      </details>
+      <p class="notice"><strong>只运行可信代码。</strong>程序以你的用户权限执行，可读写、删除本机文件或访问网络；本工具不是安全沙箱。</p>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head"><h2 class="tt-label">2. 放入三个 C++ 程序</h2><button id="load-example" class="tt-btn" type="button">载入错误示例</button></div>
+      <p class="hint intro">生成器 → 同一份输入 → 标准程序与待测程序。示例的待测程序故意漏加最后一个数，首轮即可发现 WA。</p>
+      <div class="sources">
+        <article class="source"><h3>生成器</h3><p class="hint">从 argv[1] 读取十进制 uint32 种子，将数据写到标准输出。</p><label for="generator-file">选择生成器源码（UTF-8，≤ 1 MiB）<input id="generator-file" class="tt-input" type="file" accept=".cpp,.cc,.cxx,.txt" /></label><label for="generator-code">生成器 C++ 源码</label><textarea id="generator-code" class="tt-ta" spellcheck="false" autocomplete="off" wrap="off" placeholder="int main(int argc, char** argv) { … }"></textarea><p id="generator-meta" class="hint file-meta" role="status">可粘贴源码或选择文件</p></article>
+        <article class="source"><h3>标准程序</h3><p class="hint">从标准输入读取数据，输出可信答案（可用暴力解法）。</p><label for="reference-file">选择标准程序源码（UTF-8，≤ 1 MiB）<input id="reference-file" class="tt-input" type="file" accept=".cpp,.cc,.cxx,.txt" /></label><label for="reference-code">标准程序 C++ 源码</label><textarea id="reference-code" class="tt-ta" spellcheck="false" autocomplete="off" wrap="off" placeholder="粘贴可信的标准程序"></textarea><p id="reference-meta" class="hint file-meta" role="status">可粘贴源码或选择文件</p></article>
+        <article class="source"><h3>待测程序</h3><p class="hint">从同一份标准输入读取数据，输出需要验证的答案。</p><label for="candidate-file">选择待测程序源码（UTF-8，≤ 1 MiB）<input id="candidate-file" class="tt-input" type="file" accept=".cpp,.cc,.cxx,.txt" /></label><label for="candidate-code">待测程序 C++ 源码</label><textarea id="candidate-code" class="tt-ta" spellcheck="false" autocomplete="off" wrap="off" placeholder="粘贴需要检查的程序"></textarea><p id="candidate-meta" class="hint file-meta" role="status">可粘贴源码或选择文件</p></article>
+      </div>
+    </section>
+
+    <section class="tt-panel">
+      <div class="tt-head"><h2 class="tt-label">3. 设置并开始对拍</h2></div>
+      <div class="options"><label for="standard">C++ 标准<select id="standard" class="tt-select"><option value="c++17">C++17</option><option value="c++20">C++20</option><option value="c++23">C++23</option></select></label><label for="compare-mode">输出比较<select id="compare-mode" class="tt-select"><option value="tokens">忽略空白差异</option><option value="exact">逐字节精确比较</option></select></label><label for="rounds">轮数（1–10000）<input id="rounds" class="tt-input" type="number" min="1" max="10000" step="1" value="100" /></label><label for="seed">起始种子（uint32）<input id="seed" class="tt-input" type="text" inputmode="numeric" pattern="[0-9]+" value="1" autocomplete="off" spellcheck="false" /></label><label for="time-limit">每程序时限（秒）<input id="time-limit" class="tt-input" type="number" min="1" max="60" step="1" value="10" /></label></div>
+      <p class="hint">种子范围 0–4294967295。每轮生成器、标准程序、待测程序各自计时；多轮任务可能较久，可随时请求停止。</p>
+      <div class="actions"><button id="run" class="tt-btn primary" type="button" disabled>开始对拍</button><button id="cancel" class="tt-btn danger" type="button" hidden>停止对拍</button></div>
+    </section>
+    <p id="status" class="tt-status" role="status" aria-live="polite">先启动并连接对拍运行器，再放入三个程序</p>
+    <section id="progress-panel" class="tt-panel" hidden aria-label="对拍进度"><div class="tt-head"><h2 class="tt-label">当前进度</h2><span id="phase">等待运行器</span></div><progress id="progress" max="100" value="0" aria-label="已完成轮数"></progress><p id="progress-text" role="status" aria-live="polite"></p><p id="last-round" class="hint"></p></section>
+    <section id="result" class="tt-panel" hidden aria-label="对拍结果">
+      <div class="tt-head"><h2 class="tt-label"><span id="verdict"></span></h2><button id="download-report" class="tt-btn" type="button" disabled>下载 JSON 报告</button></div>
+      <p id="summary"></p><p id="metrics" class="hint"></p>
+      <div id="difference" hidden><h3 id="diff-position"></h3><div class="difference-grid"><div><strong>标准程序输出片段</strong><pre id="expected"></pre></div><div><strong>待测程序输出片段</strong><pre id="actual"></pre></div></div></div>
+      <details id="diagnostics-wrap" hidden><summary>编译 / 运行信息</summary><pre id="diagnostics"></pre></details>
+      <div id="artifacts" hidden><p class="hint">保存本次复现文件（再次对拍会替换运行器中的文件）：</p><div class="actions"><button class="tt-btn" type="button" data-artifact="input.txt" hidden disabled>下载输入</button><button class="tt-btn" type="button" data-artifact="expected.txt" hidden disabled>下载标准输出</button><button class="tt-btn" type="button" data-artifact="actual.txt" hidden disabled>下载实际输出</button></div></div>
+    </section>
+  </div>
+</ToolPage>
+<style>
+  #stress-tool{min-width:0;display:grid;gap:20px;font-size:16px}h2,h3,p{margin:0}h3{font-size:16px}.tt-panel{padding:20px;min-width:0}.tt-head{padding:0 0 16px;flex-wrap:wrap;gap:12px}.tt-head>span,.hint{font-size:14px;color:var(--ink-3)}p{line-height:1.75;overflow-wrap:anywhere}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px}.actions code{font-size:14px;overflow-wrap:anywhere;min-width:0}.notice{margin-top:16px;padding:12px 14px;border-left:3px solid var(--accent);background:var(--glass-2);font-size:15px;color:var(--ink-2)}details{margin-top:16px}summary{cursor:pointer;font-size:15px}details p{margin:12px 0}.connection-fields{display:flex;gap:16px;align-items:end;flex-wrap:wrap;margin-top:16px}.connection-fields label,.options label,.source label{display:grid;gap:8px;min-width:0;font-size:15px}.connection-fields label:first-child{width:110px}.connection-fields .token{flex:1;min-width:140px}.tt-input,.tt-select{font-size:16px;max-width:100%;width:100%;min-width:0;box-sizing:border-box}input[type=file]{overflow:hidden;font-size:14px}.sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.source{min-width:0;display:grid;align-content:start;gap:12px}.source .hint{min-height:49px}.hint{line-height:1.7}.intro{margin-bottom:20px}.source textarea{width:100%;min-width:0;height:320px;box-sizing:border-box;font:15px/1.65 var(--font-mono);white-space:pre;overflow:auto}.source .file-meta{min-height:0}.options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.options+p{margin-top:16px}#connection[data-ok=true]{color:var(--accent)}#connection[data-ok=false]{color:var(--ink-2)}#status{margin:0;min-width:0}#progress{width:100%;height:14px;accent-color:#52c41a}#progress-text{margin-top:12px}#summary{line-height:1.8}#metrics{margin-top:10px}#difference{margin-top:20px}#difference h3{margin-bottom:12px}.difference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.difference-grid>div{min-width:0}pre{max-width:100%;max-height:320px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 var(--font-mono);background:var(--glass-2);padding:14px;border-radius:var(--radius-sm);box-sizing:border-box}#verdict{display:inline-block;border-radius:5px;padding:6px 10px;font-size:16px;line-height:1.5;background:var(--verdict-bg,#66717d);color:var(--verdict-ink,#fff)}button:disabled{cursor:not-allowed;opacity:.55}.tt-btn{min-height:44px;max-width:100%;white-space:normal}#last-round{margin-top:8px}
+  textarea:focus-visible,input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  @media(max-width:1100px){.sources{grid-template-columns:1fr}.source .hint{min-height:0}.source textarea{height:250px}.source+.source{padding-top:20px;border-top:1px solid var(--line)}}@media(max-width:640px){#stress-tool{gap:16px;font-size:15px}.tt-panel{padding:16px}.options,.difference-grid{grid-template-columns:1fr}.connection-fields>button{width:100%}.tt-head .tt-label{font-size:16px}.source textarea{font-size:15px}.actions{gap:10px}}
+</style>
+<style is:global>
+  #stress-tool #verdict[data-verdict="PASS"],#stress-tool #verdict[data-verdict="AC"]{--verdict-bg:#52c41a;--verdict-ink:#102b05}
+  #stress-tool #verdict[data-verdict="WA"]{--verdict-bg:#e74c3c;--verdict-ink:#230703}
+  #stress-tool #verdict[data-verdict="CE"]{--verdict-bg:#fadb14;--verdict-ink:#332b00}
+  #stress-tool #verdict[data-verdict="RE"]{--verdict-bg:#9d3dcf;--verdict-ink:#fff}
+  #stress-tool #verdict[data-verdict="TLE"],#stress-tool #verdict[data-verdict="OLE"]{--verdict-bg:#052242;--verdict-ink:#fff}
+  #stress-tool #verdict[data-verdict="ERROR"],#stress-tool #verdict[data-verdict="CANCELLED"]{--verdict-bg:#66717d;--verdict-ink:#fff}
+</style>
+<script>
+  import { stressExample } from '../../tools/stress-examples';
+
+  // Consume secrets before any network work. Never retain them in the address bar.
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const initialPort = fragment.get('port'), initialToken = fragment.get('token');
+  if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+  const $ = (id: string) => document.getElementById(id)!;
+  const field = <T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id: string) => $(id) as T;
+  const button = (id: string) => $(id) as HTMLButtonElement;
+  const names = {generator:'生成器',reference:'标准程序',candidate:'待测程序',compare:'输出比较'};
+  const sourceKeys = ['generator','reference','candidate'] as const;
+  const labels = {PASS:'全部通过 · PASS',WA:'答案错误 · WA',CE:'编译错误 · CE',RE:'运行错误 · RE',TLE:'超时 · TLE',OLE:'输出超限 · OLE',CANCELLED:'已停止 · CANCELLED',ERROR:'对拍未完成 · ERROR'};
+  type Round = {round:number;seed:string;generatorMs:number;referenceMs:number;candidateMs:number};
+  type ArtifactName = 'input.txt'|'expected.txt'|'actual.txt';
+  type Result = {verdict:keyof typeof labels;completed:number;round:number|null;seed:string|null;stage:keyof typeof names|null;message:string;elapsedMs:number;diagnostics:string;difference?:{index:number;expected:string;actual:string};last?:Round;artifacts:{name:ArtifactName;bytes:number}[]};
+  type RunnerStatus = {version:1;tool:'stress';busy:boolean;phase:string;progress?:{completed:number;round:number|null;seed:string|null;last?:Round}};
+  type Settings = {standard:string;mode:string;rounds:number;seed:string;timeLimit:number};
+  type Run = {id:number;controller:AbortController;settings:Settings};
+  const runButton = button('run'), cancelButton = button('cancel'), port = field<HTMLInputElement>('port'), token = field<HTMLInputElement>('token');
+  const artifactButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#stress-tool [data-artifact]'));
+  let base = '', bearer = '', connected = false, runnerBusy = false, uncertain = false, connecting = false, disposed = false;
+  let ownRun:Run|null = null, runSequence = 0, epoch = 0, fileLoads = 0, stopRequested = false;
+  let pollTimer:ReturnType<typeof setTimeout>|undefined;
+  const statusControllers = new Set<AbortController>();
+  let finalResult:Result|null = null, report:object|null = null, resultEpoch = -1;
+  const fileVersions = {generator:0,reference:0,candidate:0};
+  const artifactControllers = new Set<AbortController>();
+  const status = (text:string) => { $('status').textContent = text; };
+  const errorText = (error:unknown) => error instanceof Error ? error.message : '请求失败';
+  const bytes = (value:number) => value < 1048576 ? `${(value/1024).toFixed(1)} KiB` : `${(value/1048576).toFixed(2)} MiB`;
+  function connection(text:string, ok=false) { $('connection').textContent=text; $('connection').dataset.ok=String(ok); }
+  function refreshControls() {
+    const locked = !!ownRun || uncertain || runnerBusy;
+    for (const el of document.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|HTMLButtonElement>('#stress-tool .source input,#stress-tool .source textarea,#stress-tool .options input,#stress-tool .options select,#load-example')) el.disabled = locked;
+    for (const el of [port,token,button('connect')]) el.disabled = !!ownRun || connecting;
+    runButton.disabled = locked || !connected || connecting || fileLoads > 0;
+    cancelButton.hidden = !(ownRun || uncertain);
+    cancelButton.disabled = stopRequested || !connected || connecting;
+    button('download-report').disabled = !report || !!ownRun;
+    const available = !!finalResult && connected && !runnerBusy && !ownRun && !uncertain && !connecting && resultEpoch === epoch;
+    for (const el of artifactButtons) el.disabled = !available || el.dataset.loading === 'true';
+  }
+  function invalidateRequests() {
+    epoch++; clearTimeout(pollTimer);
+    for (const controller of statusControllers) controller.abort(); statusControllers.clear();
+    for (const controller of artifactControllers) controller.abort(); artifactControllers.clear();
+  }
+  class HttpError extends Error { constructor(message:string, readonly statusCode:number) {super(message);} }
+  async function api(path:string, init:RequestInit = {}, timeout:number|null = 7000) {
+    const response = await fetch(base+path, {...init,headers:{...init.headers,Authorization:`Bearer ${bearer}`},signal:init.signal || (timeout ? AbortSignal.timeout(timeout) : undefined),cache:'no-store'});
+    let data:unknown;
+    try {data=await response.json();} catch {throw new HttpError('运行器返回了无法读取的响应',response.status);}
+    if (!response.ok) throw new HttpError(typeof data === 'object' && data && 'message' in data ? String(data.message) : `运行器返回 ${response.status}`,response.status);
+    return data;
+  }
+  function verifyStatus(data:unknown):RunnerStatus {
+    const value=data as RunnerStatus;
+    if (!value || value.version !== 1 || value.tool !== 'stress') throw new Error('这不是兼容的对拍运行器（需要 stress / version 1），请下载并启动独立的 yuandian-stress.py');
+    if (typeof value.busy !== 'boolean' || typeof value.phase !== 'string') throw new Error('运行器状态响应不完整');
+    return value;
+  }
+  function phaseLabel(phase:string) {
+    const known:Record<string,string> = {idle:'空闲',uploading:'接收三个程序',compiling:'编译三个程序',generator:'运行生成器',reference:'运行标准程序',candidate:'运行待测程序',compare:'比较输出',generating:'运行生成器',comparing:'比较输出',running_generator:'运行生成器',running_reference:'运行标准程序',running_candidate:'运行待测程序',compiling_generator:'编译生成器',compiling_reference:'编译标准程序',compiling_candidate:'编译待测程序',cancelled:'停止清理中',cancelling:'停止清理中'};
+    return known[phase] || `运行阶段：${phase}`;
+  }
+  function renderProgress(value:RunnerStatus) {
+    const progress=value.progress;
+    $('progress-panel').hidden = !value.busy && !ownRun;
+    $('phase').textContent = phaseLabel(value.phase);
+    const total = ownRun?.settings.rounds || Number(field<HTMLInputElement>('rounds').value) || 100;
+    const bar=$('progress') as HTMLProgressElement; bar.max=total;
+    if (progress) {
+      bar.value=Math.min(total,Math.max(0,progress.completed));
+      $('progress-text').textContent=`已完成 ${progress.completed}${ownRun ? ` / ${total}` : ''} 轮` + (progress.round != null ? ` · 当前第 ${progress.round} 轮` : '') + (progress.seed != null ? ` · 种子 ${progress.seed}` : '');
+      $('last-round').textContent=progress.last ? roundText(progress.last) : '编译和当前程序耗时不计入上一轮记录';
+    } else {bar.removeAttribute('value');$('progress-text').textContent='等待运行器报告进度…';$('last-round').textContent='';}
+  }
+  function roundText(last:Round) {
+    const ms=(n:number) => Number.isFinite(n) ? `${n.toFixed(1)} ms` : '—';
+    return `上一完成轮 #${last.round} · 种子 ${last.seed} · 生成器 ${ms(last.generatorMs)} / 标准程序 ${ms(last.referenceMs)} / 待测程序 ${ms(last.candidateMs)}`;
+  }
+  function applyStatus(value:RunnerStatus) {
+    connected=true; runnerBusy=value.busy; connection(value.busy ? '已连接 · 运行器忙碌' : '本地对拍运行器已连接',true);
+    if(value.busy && !ownRun && finalResult){finalResult=null;resultEpoch=-1;$('artifacts').hidden=true;}
+    renderProgress(value);
+    if (uncertain && !value.busy) {uncertain=false;stopRequested=false;status('运行器已空闲；中断任务的最终结果无法恢复，请重新对拍。');}
+    else if (!ownRun && value.busy) status(uncertain ? '已重新连接，先前任务仍在运行；可请求停止，空闲后才能再次开始。' : '运行器正在执行其他任务，请等待空闲后开始。');
+    else if (ownRun) status(stopRequested ? '已请求停止，等待运行器终止程序并返回结果…' : `${phaseLabel(value.phase)}…`);
+    refreshControls();
+  }
+  async function readStatus() {
+    const controller=new AbortController();statusControllers.add(controller);
+    const timer=setTimeout(()=>controller.abort(),7000);
+    try {return verifyStatus(await api('/status',{signal:controller.signal}));}
+    finally {clearTimeout(timer);statusControllers.delete(controller);}
+  }
+  function schedulePoll() {clearTimeout(pollTimer);if(!disposed && (connected || ownRun)) pollTimer=setTimeout(()=>void poll(),1000);}
+  async function poll() {
+    const currentEpoch=epoch;
+    try {
+      const value=await readStatus();if(disposed || currentEpoch!==epoch)return;
+      applyStatus(value);
+    } catch(error) {
+      if(disposed || currentEpoch!==epoch)return;
+      connected=false;connection('连接中断，请检查运行器');
+      if(ownRun) status('状态连接暂时中断，仍在等待本次对拍结果；本机任务可能继续运行。');
+      else {status(`无法确认运行器状态：${errorText(error)}。请重新连接；任务可能仍在运行。`);if(runnerBusy)uncertain=true;}
+      refreshControls();
+    }
+    if(currentEpoch===epoch)schedulePoll();
+  }
+  async function connect() {
+    if(ownRun || connecting)return;
+    invalidateRequests(); const currentEpoch=epoch; const wasResult=finalResult && resultEpoch===epoch-1;
+    connected=false;connecting=true;refreshControls();
+    const p=Number(port.value),key=token.value.trim();
+    if(!Number.isInteger(p)||p<1024||p>65535||!key){connecting=false;connection('尚未连接');status('请输入终端显示的端口（1024–65535）和连接令牌');refreshControls();return;}
+    const nextBase=`http://127.0.0.1:${p}`;
+    // A different runner cannot own this page's previous files or uncertain task.
+    if(nextBase!==base || key!==bearer){finalResult=null;resultEpoch=-1;uncertain=false;$('artifacts').hidden=true;}
+    else if(wasResult)resultEpoch=epoch;
+    base=nextBase;bearer=key;connection('正在连接…');
+    try {
+      const value=await readStatus();if(disposed || currentEpoch!==epoch)return;
+      applyStatus(value);if(!value.busy && !uncertain)status('已连接。放入三个程序，确认设置后开始对拍。');
+    } catch(error) {if(currentEpoch!==epoch || disposed)return;connection('连接失败');status(`无法连接：${errorText(error)}。检查终端、令牌及浏览器本地网络权限。`);}
+    finally {if(currentEpoch===epoch){connecting=false;refreshControls();schedulePoll();}}
+  }
+  button('connect').addEventListener('click',()=>void connect());
+  for(const input of [port,token])input.addEventListener('input',()=>{if(ownRun)return;invalidateRequests();connected=false;finalResult=null;resultEpoch=-1;$('artifacts').hidden=true;connection('连接信息已改变，请重新连接');refreshControls();});
+
+  for(const key of sourceKeys) {
+    field<HTMLInputElement>(`${key}-file`).addEventListener('change',async()=>{
+      const input=field<HTMLInputElement>(`${key}-file`),file=input.files?.[0];if(!file)return;
+      const version=++fileVersions[key];fileLoads++;refreshControls();
+      $(`${key}-meta`).textContent=`正在检查 ${file.name}…`;
+      try {
+        if(file.size>1048576)throw new Error('源码超过 1 MiB，请选择较小文件');
+        const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+        if(new TextEncoder().encode(text).byteLength>1048576)throw new Error('源码超过 1 MiB');
+        if(version!==fileVersions[key] || disposed)return;
+        field<HTMLTextAreaElement>(`${key}-code`).value=text;
+        $(`${key}-meta`).textContent=`已载入 ${file.name} · ${bytes(file.size)}`;status(`已载入${names[key]}源码`);
+      } catch(error) {if(version===fileVersions[key]){$(`${key}-meta`).textContent=`载入失败：${errorText(error)}（需 UTF-8 编码）`;input.value='';status(`${names[key]}文件未载入，原源码保留。${errorText(error)}`);}}
+      finally {fileLoads--;refreshControls();}
+    });
+  }
+  button('load-example').addEventListener('click',()=>{
+    if(ownRun||uncertain||runnerBusy)return;
+    for(const key of sourceKeys){fileVersions[key]++;field<HTMLTextAreaElement>(`${key}-code`).value=stressExample[key];field<HTMLInputElement>(`${key}-file`).value='';$(`${key}-meta`).textContent='已载入求和对拍示例';}
+    status('已载入求和示例：待测程序漏加最后一个正整数，开始对拍后首轮会得到 WA。');
+  });
+  function settings():Settings|null {
+    const rounds=Number(field<HTMLInputElement>('rounds').value),seed=field<HTMLInputElement>('seed').value.trim(),timeLimit=Number(field<HTMLInputElement>('time-limit').value);
+    if(!Number.isInteger(rounds)||rounds<1||rounds>10000){status('轮数请填写 1–10000 的整数');return null;}
+    if(!/^[0-9]{1,10}$/.test(seed)||Number(seed)>4294967295){status('起始种子请填写 0–4294967295 的十进制整数');return null;}
+    if(!Number.isInteger(timeLimit)||timeLimit<1||timeLimit>60){status('每程序时限请填写 1–60 的整数秒');return null;}
+    return {standard:field<HTMLSelectElement>('standard').value,mode:field<HTMLSelectElement>('compare-mode').value,rounds,seed:String(Number(seed)),timeLimit};
+  }
+  function clearResult() {
+    finalResult=null;report=null;resultEpoch=-1;$('result').hidden=true;$('artifacts').hidden=true;$('difference').hidden=true;$('diagnostics-wrap').hidden=true;
+    for(const el of artifactButtons){el.hidden=true;el.disabled=true;delete el.dataset.loading;}
+  }
+  function renderResult(value:Result, options:Settings) {
+    finalResult=value;resultEpoch=epoch;$('result').hidden=false;$('verdict').textContent=labels[value.verdict];$('verdict').dataset.verdict=value.verdict;
+    const stage=value.stage ? names[value.stage] || value.stage : '整体对拍';
+    $('summary').textContent=`${value.stage ? `${stage}：` : ''}${value.message || labels[value.verdict]}`;
+    $('metrics').textContent=`已完成 ${value.completed} / ${options.rounds} 轮 · ${value.round != null ? `结果轮次 #${value.round}` : '未进入测试轮次'} · ${value.seed != null ? `种子 ${value.seed}` : '无轮次种子'} · 总耗时 ${(Number(value.elapsedMs || 0)/1000).toFixed(2)} 秒`;
+    $('difference').hidden=!value.difference;
+    if(value.difference){$('diff-position').textContent=`第一处差异：第 ${value.difference.index} ${options.mode==='exact'?'字节':'个字段'}`;$('expected').textContent=value.difference.expected;$('actual').textContent=value.difference.actual;}
+    $('diagnostics-wrap').hidden=!value.diagnostics;$('diagnostics').textContent=value.diagnostics || '';
+    const artifacts=Array.isArray(value.artifacts) ? value.artifacts.filter(a=>artifactButtons.some(el=>el.dataset.artifact===a.name)) : [];
+    $('artifacts').hidden=artifacts.length===0;
+    for(const el of artifactButtons){const item=artifacts.find(a=>a.name===el.dataset.artifact);el.hidden=!item;if(item)el.title=`${item.name} · ${bytes(item.bytes)}`;}
+    // Explicit allowlist: the report never contains source text or connection credentials.
+    report={verdict:value.verdict,completed:value.completed,round:value.round,seed:value.seed,stage:value.stage,message:value.message,elapsedMs:value.elapsedMs,diagnostics:value.diagnostics,difference:value.difference,last:value.last,artifacts,settings:options,testedAt:new Date().toISOString()};
+    $('phase').textContent='本次对拍已结束';$('progress-panel').hidden=false;
+    ($('progress') as HTMLProgressElement).value=Math.min(options.rounds,value.completed);
+    $('progress-text').textContent=`已完成 ${value.completed} / ${options.rounds} 轮`;
+    $('last-round').textContent=value.last ? roundText(value.last) : '';
+    status(`对拍完成：${labels[value.verdict]}${value.stage ? ` · ${stage}` : ''}${value.seed != null ? ` · 种子 ${value.seed}` : ''}`);
+  }
+  runButton.addEventListener('click',async()=>{
+    if(ownRun||runnerBusy||uncertain||!connected||connecting||fileLoads)return;
+    const options=settings();if(!options)return;
+    const sources={} as Record<typeof sourceKeys[number],string>;
+    for(const key of sourceKeys){const text=field<HTMLTextAreaElement>(`${key}-code`).value;if(!text.trim()){status(`请填写${names[key]}源码`);return;}if(new TextEncoder().encode(text).byteLength>1048576){status(`${names[key]}源码超过 1 MiB`);return;}sources[key]=text;}
+    invalidateRequests();clearResult();stopRequested=false;runnerBusy=true;
+    const request:Run={id:++runSequence,controller:new AbortController(),settings:options};ownRun=request;refreshControls();
+    $('progress-panel').hidden=false;$('phase').textContent='提交三个程序';($('progress') as HTMLProgressElement).max=options.rounds;($('progress') as HTMLProgressElement).value=0;$('progress-text').textContent=`已完成 0 / ${options.rounds} 轮 · 起始种子 ${options.seed}`;$('last-round').textContent='';status('正在把源码发送到本机运行器…');schedulePoll();
+    try {
+      // No client deadline: 10000 rounds × three 60-second programs can run for days.
+      const value=await api('/stress',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...sources,...options}),signal:request.controller.signal},null) as Result;
+      if(disposed||ownRun?.id!==request.id)return;
+      if(!value || !Object.prototype.hasOwnProperty.call(labels,value.verdict))throw new Error('运行器返回了未知结果，无法确认任务状态');
+      invalidateRequests();renderResult(value,options);runnerBusy=true;
+      // Downloads stay disabled until a fresh, post-result status verifies idle.
+      const finalEpoch=epoch;
+      try {const check=await readStatus();if(epoch===finalEpoch&&!disposed){connected=true;runnerBusy=check.busy;connection(check.busy?'已连接 · 运行器忙碌':'本地对拍运行器已连接',true);}}
+      catch {connected=false;connection('结果已收到，请重新连接以下载文件');}
+    } catch(error) {
+      if(disposed||ownRun?.id!==request.id)return;
+      invalidateRequests();
+      if(error instanceof HttpError && error.statusCode>=400 && error.statusCode<500){runnerBusy=error.statusCode===409;status(`对拍请求未执行：${errorText(error)}${runnerBusy?'。运行器忙碌，请等待。':''}`);}
+      else {uncertain=true;connected=false;connection('任务状态未知，请重新连接');status(`连接中断，无法确认任务是否停止：${errorText(error)}。本机程序可能仍在运行；重新连接后查看状态或停止，必要时在终端按 Ctrl+C。`);}
+    } finally {
+      // Only the request that acquired the lock may release it.
+      if(ownRun?.id===request.id){ownRun=null;stopRequested=false;refreshControls();schedulePoll();}
+    }
+  });
+  cancelButton.addEventListener('click',async()=>{
+    if((!ownRun&&!uncertain)||!connected||stopRequested)return;
+    const currentEpoch=epoch;stopRequested=true;refreshControls();status('正在请求运行器停止…');
+    try {await api('/cancel',{method:'POST'});if(epoch!==currentEpoch||disposed)return;status('已请求停止，等待运行器清理；已完成的轮数会保留。');}
+    catch(error){if(epoch!==currentEpoch||disposed)return;stopRequested=false;status(`停止请求失败：${errorText(error)}。任务可能仍在运行，可在终端按 Ctrl+C。`);refreshControls();}
+  });
+  function saveBlob(blob:Blob,filename:string) {const url=URL.createObjectURL(blob),anchor=document.createElement('a');anchor.href=url;anchor.download=filename;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  button('download-report').addEventListener('click',()=>{if(report)saveBlob(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),`stress-report-seed-${finalResult?.seed ?? 'none'}.json`);});
+  for(const el of artifactButtons)el.addEventListener('click',async()=>{
+    const name=el.dataset.artifact as ArtifactName;
+    if(el.disabled || !finalResult || resultEpoch!==epoch || ownRun || runnerBusy || uncertain || !connected)return;
+    const currentEpoch=epoch,controller=new AbortController();artifactControllers.add(controller);el.dataset.loading='true';refreshControls();
+    try {
+      const check=await readStatus();if(currentEpoch!==epoch||disposed)return;
+      applyStatus(check);if(check.busy)throw new Error('运行器忙碌，文件可能已被其他任务替换');
+      const response=await fetch(`${base}/artifact?name=${encodeURIComponent(name)}`,{headers:{Authorization:`Bearer ${bearer}`},signal:controller.signal,cache:'no-store'});
+      if(!response.ok)throw new Error(`文件暂不可用（${response.status}），请重新对拍`);
+      const blob=await response.blob();if(epoch!==currentEpoch||disposed)return;
+      saveBlob(blob,`stress-seed-${finalResult.seed ?? 'none'}-${name}`);
+    } catch(error){if(epoch===currentEpoch&&!disposed)status(`下载失败：${errorText(error)}`);}
+    finally {artifactControllers.delete(controller);delete el.dataset.loading;if(!disposed)refreshControls();}
+  });
+  window.addEventListener('pagehide',()=>{
+    disposed=true;invalidateRequests();
+    if(ownRun){const request=ownRun;ownRun=null;uncertain=true;connected=false;stopRequested=false;request.controller.abort();}
+  });
+  window.addEventListener('pageshow',(event)=>{if(event.persisted){disposed=false;if(uncertain){connection('页面已恢复，请重新连接确认任务');status('页面离开时仅中断了浏览器请求，本机任务可能仍在运行。请重新连接确认。');}refreshControls();schedulePoll();}});
+  if(initialToken){port.value=initialPort || '27124';token.value=initialToken;void connect();}
+  else refreshControls();
+</script>

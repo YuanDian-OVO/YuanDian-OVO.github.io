@@ -16,7 +16,10 @@ const total = OI_SECTIONS.length;
       <div class="crumb"><a href="/">首页</a><span>/</span>OI</div>
       <h1>OI</h1>
       <p class="lede">信息学竞赛训练、算法模板、题解与比赛复盘。</p>
-      <a class="oi-start" href="/tools/judge/">打开大样例测试器 <Icon name="arrowRight" size={16} /></a>
+      <div class="oi-actions">
+        <a class="oi-start" href="/tools/judge/">打开大样例测试器 <Icon name="arrowRight" size={16} /></a>
+        <a class="oi-start" href="/tools/stress/">打开自动对拍器 <Icon name="arrowRight" size={16} /></a>
+      </div>
     </div>
   </section>
 
@@ -57,6 +60,7 @@ const total = OI_SECTIONS.length;
 </Base>
 
 <style>
+  .oi-actions { display: flex; flex-wrap: wrap; gap: 12px; }
   .oi-start {
     display: inline-flex;
     align-items: center;

@@ -62,6 +62,16 @@ export const TOOLS = [
     ready: true,
   },
   {
+    slug: 'stress',
+    title: '自动对拍器',
+    en: 'OI STRESS TESTER',
+    desc: '用生成器、标程和待测程序自动对拍，遇错停止并保存可复现的反例。',
+    category: 'oi',
+    icon: 'code',
+    tags: ['OI', '对拍', '随机数据', '反例'],
+    ready: true,
+  },
+  {
     slug: 'base64',
     title: 'Base64',
     en: 'BASE64 CODEC',

@@ -19,6 +19,15 @@ export const OI_SECTIONS = [
     ready: true,
   },
   {
+    slug: 'stress',
+    href: '/tools/stress/',
+    title: '自动对拍器',
+    desc: '生成随机数据，对比标程与待测程序，找到错误后保存输入与两份输出。',
+    icon: 'code',
+    note: 'OI · 本地对拍',
+    ready: true,
+  },
+  {
     slug: 'training',
     title: '训练',
     en: 'TRAINING',

@@ -133,6 +133,16 @@ npm run serve        # http://127.0.0.1:5180
 
 Python 单元及执行测试：`python -m unittest discover -s tests -p test_runner.py`。浏览器协议和布局测试：先构建并启动静态服务，再执行 `node tools/judge-check.mjs` 和 `node tools/judge-batch-check.mjs`。
 
+### OI 自动对拍器
+
+`/tools/stress/` 为独立工具，下载 `public/downloads/yuandian-stress.py` 后运行 `py -3 yuandian-stress.py`（Linux/macOS 使用 `python3`）。需要 Python 3 和 G++，默认仅监听 `127.0.0.1:27124`，不占用大样例测试器端口。支持 `--compiler`、`--port`、`--no-browser`。两个工具的页面与运行器分别提供，原大样例测试器继续使用。
+
+填入生成器、保证正确的标程和待测程序，三份 C++ 程序各编译一次。生成器从 `argv[1]` 读取十进制无符号 32 位随机种子，将输入数据写到标准输出。起始种子为 S，第 i 轮（从 1 开始）使用 `(S + i - 1) % 4294967296`，可用报告中的种子复现单轮。支持 1–10000 轮、每个程序 1–60 秒时限，以及忽略 ASCII 空白或逐字节比较。各程序在独立工作目录中运行，生成数据与每份输出限制为 64 MiB，逐轮清理，不积累全部结果。
+
+遇到答案差异或任何程序编译 / 运行失败时停止，显示出错阶段、轮次、种子、差异和诊断。可下载已保留的输入、标准输出与实际输出，以及不含源码和令牌的 JSON 报告。下载文件在本次运行器进程内暂存，开始下一次对拍或关闭运行器后删除。停止保留已产生的可用文件。
+
+代码只在本机执行，不上传到本站或在线编译服务；仅用于可信代码，运行器不是安全沙箱。Python 测试：`python -m unittest discover -s tests -p test_stress.py`。浏览器检查：构建并启动静态服务后运行 `node tools/stress-check.mjs`。
+
 ### 自检
 
 `tools/verify.js` 会启动 headless Edge，逐页断言 DOM、跑一遍工具的核心输入输出，并把截图存到 `tools/shots/`。
