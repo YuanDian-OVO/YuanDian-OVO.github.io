@@ -88,10 +88,10 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
   .pd-dir-btn.active { color: #fff; background: var(--grad); box-shadow: 0 6px 16px -8px rgba(79,123,255,.9); }
   .pd-dir-mark { font-size: 14px; font-weight: 750; letter-spacing: .04em; }
   .pd-dir-arrow { font-size: 15px; opacity: .7; }
-  .pd-drop { min-height: 230px; padding: 30px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); border-radius: var(--radius); background: var(--glass-2); transition: border-color .2s var(--ease), background .2s var(--ease); }
+  .pd-drop { box-sizing: border-box; height: 260px; padding: 26px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); border-radius: var(--radius); background: var(--glass-2); transition: border-color .2s var(--ease), background .2s var(--ease); }
   .pd-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .pd-drop strong { font-size: 16px; color: var(--ink); }
-  .pd-drop > span { font-size: 14px; color: var(--ink-3); }
+  .pd-drop > span { display: flex; align-items: center; justify-content: center; min-height: 2.9em; line-height: 1.45; font-size: 14px; color: var(--ink-3); }
   .pd-drop-mark { width: 54px; height: 62px; display: grid; place-items: center; border-radius: 9px; background: var(--grad-soft); color: var(--accent); font-size: 15px; font-weight: 750; letter-spacing: .03em; }
   .pd-panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass-2); }
   .pd-file { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 12px; }
