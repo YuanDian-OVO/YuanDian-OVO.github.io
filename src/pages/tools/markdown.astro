@@ -9,14 +9,14 @@ const SAMPLE = `# 洛谷风格 Markdown
 
 左边写，右边实时预览。支持 **粗体**、*斜体*、\`行内代码\` 和 [链接](https://example.com)。
 
-## 四种提示框（不同颜色）
+## 四种折叠框（不同颜色）
 
 :::info[提示]
 info —— 蓝色框。适合放说明与补充信息。
 :::
 
-:::success[通过]
-success —— 绿色框。适合放结论或已解决的事项。
+:::success[通过]{open}
+success —— 绿色框，加了 \`{open}\` 所以默认展开。
 :::
 
 :::warning[注意]
@@ -27,26 +27,32 @@ warning —— 黄色框。适合放容易踩坑的地方。
 error —— 红色框。适合放反例或致命错误。
 :::
 
-:::tip[可折叠框]
-点这个标题可以折叠 / 展开我。
+## 嵌套折叠框（外层多一个冒号）
+
+::::info[外层]{open}
+:::::warning[内层]
+里面还能再套一层，点标题可折叠。
+:::::
+::::
+
+## 标题里也能写公式
+
+:::success[$$\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}$$]
+标题支持 LaTeX 公式。
 :::
 
 ## 引用、列表与分割线
 
 > 引用文字用紫色左边框，和普通正文区分开。
 
-无序列表项：
-
-- 第一项
-- 第二项
-  - 嵌套项
-
-有序列表项：
+- 普通无序项
+- [x] 已完成的任务
+- [ ] 未完成的任务
 
 1. 先做这一步
 2. 再做那一步
 
----
+* * *
 
 ## 数学公式
 
@@ -56,9 +62,9 @@ $$
 \\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}
 $$
 
-## 代码高亮与行号
+## 代码行号与高亮
 
-\`\`\`cpp lines=2,4-5
+\`\`\`cpp line-numbers lines=2,4-5
 #include <bits/stdc++.h>
 int main() {
   int a = 10; // 这是注释
@@ -67,19 +73,22 @@ int main() {
 }
 \`\`\`
 
-## 居中排版
+## 表格对齐与合并
+
+| 左对齐 | 居中 | 右对齐 |
+| :--- | :---: | ---: |
+| 内容 | 内容 | 内容 |
+| ^ | ^ | 合并上一行 |
+
+## 居中排版与引言
 
 :::align{center}
 这段文字会居中显示。
 :::
 
-## 表格
-
-| 功能 | 支持 |
-| --- | --- |
-| 数学公式 | ✅ |
-| 语法高亮 | ✅ |
-| 提示框配色 | ✅ |
+:::epigraph[——otto]
+大家好啊，我是说的道理。
+:::
 `;
 ---
 
@@ -88,7 +97,7 @@ int main() {
 
 <ToolPage
   tool={tool}
-  howto="<p>左边输入，右边即时预览，全部在本地完成，内容不会上传。支持洛谷风格的扩展语法。</p><ul><li>提示框：<code>:::info/success/warning/error[标题]</code> … <code>:::</code>，四种颜色；加 <code>{open}</code> 默认展开，点标题可折叠。</li><li>数学公式：行内 <code>$E=mc^2$</code>、行间 <code>$$…$$</code>，由 KaTeX 排版（首次需联网加载引擎，加载失败时显示原文）。</li><li>代码块：首行语言后加 <code>lines=2,4-5</code> 可高亮指定行，并自动显示行号与语法着色。</li><li>排版容器：<code>:::align{center}</code> / <code>:::align{right}</code> 控制对齐。</li><li>链接仅允许 http/https/mailto，代码块不会执行也不会上传。</li></ul>"
+  howto="<p>左边输入，右边即时预览，全部在本地完成，内容不会上传。完整支持洛谷扩展语法（参考洛谷 Markdown 格式手册）。</p><ul><li>折叠框：<code>:::info/success/warning/error[标题]{open}</code> … <code>:::</code>，四种颜色；默认折叠，加 <code>{open}</code> 展开，点标题可切换；标题支持公式。</li><li>嵌套折叠框：每往外一层多一个冒号，如外层 <code::::</code>、内层 <code>:::</code>。</li><li>数学公式：行内 <code>$E=mc^2$</code>、行间 <code>$$…$$</code>，KaTeX 排版（首次需联网加载引擎，失败回退原文）。</li><li>代码块：首行加 <code>line-numbers</code> 显示行号、<code>lines=2,4-5</code> 或 <code>lines=6-9</code> 高亮指定行。</li><li>任务列表 <code>- [x] 完成</code> / <code>- [ ] 未完成</code>；表格支持 <code>:---:</code> 对齐与 <code>^</code>/<code>&lt;</code> 合并；<code>::cute-table{tuack}</code> 显示 Tuack 风格。</li><li>排版容器：<code>:::align{center/right}</code> 对齐、<code>:::epigraph[署名]</code> 引言。</li><li>链接仅放行 http/https/mailto，原始 HTML 不解析，代码块不会执行。</li></ul>"
 >
   <div class="md-tool">
     <div class="tt-cols">
@@ -159,7 +168,7 @@ int main() {
     color: var(--accent-3);
   }
 
-  /* 元素分类配色：行内代码、列表符、引用、表头各用一种强调色 */
+  /* 元素分类配色 */
   :global(.md-preview.prose) code {
     font-size: 15px;
     background: var(--accent-soft);
@@ -194,7 +203,7 @@ int main() {
   :global(.md-preview.prose) table,
   :global(.md-preview.prose) pre { font-size: 15.5px; }
 
-  /* 代码块：行号 + 语法高亮着色 */
+  /* 代码块：行号 + 语法高亮 */
   :global(.md-preview.prose) pre.md-code {
     padding: 14px 0;
     line-height: 1.7;
@@ -223,7 +232,7 @@ int main() {
   :global(.md-preview.prose) .tok-num { color: var(--warn) !important; }
   :global(.md-preview.prose) .tok-pre { color: var(--err) !important; }
 
-  /* 数学公式：紫色强调，加载失败回退原文 */
+  /* 数学公式 */
   :global(.md-preview.prose) .md-math-inline { color: var(--accent-3); }
   :global(.md-preview.prose) .md-math-block {
     text-align: center;
@@ -238,7 +247,7 @@ int main() {
     border-radius: 6px;
   }
 
-  /* 洛谷 Callout 四种颜色 + 折叠 */
+  /* 洛谷折叠框四色 */
   :global(.md-preview.prose) .md-callout {
     border-radius: 12px;
     border: 1px solid;
@@ -304,6 +313,43 @@ int main() {
     padding-left: 1em;
     border-left: 2px solid var(--grad-line);
   }
+  :global(.md-preview.prose) .epigraph-from {
+    display: block;
+    margin-top: .5em;
+    text-align: right;
+    font-size: .9em;
+    color: var(--ink-4);
+  }
+
+  /* 任务列表复选框 */
+  :global(.md-preview.prose) .task-cb {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 1em;
+    height: 1em;
+    margin: 0 .45em 0 0;
+    border: 2px solid var(--accent);
+    border-radius: 4px;
+    vertical-align: -.12em;
+    position: relative;
+  }
+  :global(.md-preview.prose) .task-cb:checked { background: var(--accent); }
+  :global(.md-preview.prose) .task-cb:checked::after {
+    content: '✓';
+    position: absolute;
+    inset: 0;
+    color: #fff;
+    font-size: .8em;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  :global(.md-preview.prose) li:has(.task-cb) { list-style: none; margin-left: -1.2em; }
+
+  /* Tuack 风格表格 */
+  :global(.md-preview.prose) table.cute-table th,
+  :global(.md-preview.prose) table.cute-table td { text-align: center; }
 
   .preview-scroll {
     min-height: 340px;
@@ -345,7 +391,7 @@ int main() {
 
   let htmlOut = '';
 
-  /** 行内解析：公式/代码占位 -> 图片/链接 -> 粗体/删除线/斜体 */
+  /** 行内解析：公式/代码占位 -> 图片/链接 -> 强调 */
   function inline(raw) {
     const stash = [];
     const keep = (s) => {
@@ -354,10 +400,13 @@ int main() {
     };
 
     let s = esc(raw);
-    // 行内公式 $...$（须先于其他标记，避免内部符号被误处理）
+    // 行内公式 $...$（先于其他标记）
     s = s.replace(/\$([^$\n]+)\$/g, (_, tex) => keep('<span class="md-math-inline">' + tex + '</span>'));
     // 行内代码
     s = s.replace(/`([^`]+)`/g, (_, c) => keep('<code>' + c + '</code>'));
+    // 尖括号自动链接 <https://...>（转义后是 &lt;...&gt;）
+    s = s.replace(/&lt;((?:https?:\/\/|mailto:)[^&]+?)&gt;/gi, (_, url) =>
+      keep('<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + esc(url) + '</a>'));
     // 图片 ![alt](url)
     s = s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) =>
       keep('<img src="' + safeUrl(url) + '" alt="' + alt + '" loading="lazy" />')
@@ -366,7 +415,7 @@ int main() {
     s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, url) =>
       keep('<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + text + '</a>')
     );
-    // URL 自动识别（裸链接）
+    // 裸链接
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g,
       (_, pre, url) => pre + '<a href="' + safeUrl(url) + '" target="_blank" rel="noopener noreferrer">' + url + '</a>');
     // 粗体、删除线、斜体
@@ -379,12 +428,12 @@ int main() {
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
   }
 
-  /** 解析 lines=  spec（如 2,4-7）为行号集合 */
+  /** 解析高亮行号 spec：2,4-7 / 6-9 */
   function parseLinesSpec(spec) {
     const set = new Set();
     if (!spec) return set;
     spec.split(',').forEach((part) => {
-      const m = part.trim().match(/^(\d+)(?:-(\d+))?$/);
+      const m = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
       if (!m) return;
       const a = +m[1];
       const b = m[2] ? +m[2] : a;
@@ -395,7 +444,7 @@ int main() {
 
   const KEYWORDS = /^(?:int|long|short|char|float|double|void|bool|auto|const|static|unsigned|signed|struct|class|union|enum|namespace|using|typedef|template|typename|public|private|protected|virtual|inline|extern|volatile|if|else|for|while|do|switch|case|default|break|continue|return|goto|new|delete|try|catch|throw|true|false|nullptr|NULL|sizeof|string|vector|map|set|pair|queue|stack|deque|list|cin|cout|endl|std|scanf|printf|main|function|var|let|const|def|self|None|True|False|print|import|from|class|lambda)$/;
 
-  /** 轻量语法高亮：先抽取注释/字符串/数字/关键字，再回填 span */
+  /** 轻量语法高亮 */
   function highlightLine(line) {
     let s = esc(line);
     const stash = [];
@@ -413,17 +462,36 @@ int main() {
     return s.replace(/\u0000(\d+)\u0000/g, (_, i) => stash[Number(i)]);
   }
 
-  /** 解析容器指令 :::type[label]{attrs}，返回 null 或 {type,label,attrs,body,next} */
+  /** 解析容器 :::type[label]{attrs}；用栈支持嵌套（外层冒号更多） */
   function parseContainer(lines, start) {
     const open = lines[start].match(/^(:{3,})\s*(\w+)(?:\[([^\]]*)\])?(?:\{([^}]*)\})?\s*$/);
     if (!open) return null;
     const colons = open[1].length;
+    const stack = [colons];
     let j = start + 1;
     const body = [];
     while (j < lines.length) {
-      const close = lines[j].match(/^(:{3,})\s*$/);
-      if (close && close[1].length === colons) break;
-      body.push(lines[j]);
+      const cur = lines[j];
+      // 嵌套容器开行（冒号后跟类型名）
+      const nested = cur.match(/^(:{3,})\s*\w+/);
+      if (nested) {
+        stack.push(nested[1].length);
+        body.push(cur);
+        j++;
+        continue;
+      }
+      // 纯冒号闭合行
+      const close = cur.match(/^(:{3,})\s*$/);
+      if (close) {
+        const m = close[1].length;
+        if (m >= stack[0]) break; // 闭合当前容器（及所有内层）
+        // 只闭合部分内层：弹出冒号数 <= m 的层
+        while (stack.length > 1 && stack[stack.length - 1] <= m) stack.pop();
+        body.push(cur);
+        j++;
+        continue;
+      }
+      body.push(cur);
       j++;
     }
     return {
@@ -437,11 +505,65 @@ int main() {
 
   const CALLOUTS = { info: '提示', success: '成功', warning: '注意', error: '错误', tip: '小提示', note: '备注' };
 
+  /** 解析分隔行的对齐：[left,center,right,null...] */
+  function parseAlign(delim) {
+    return delim.replace(/^\||\|$/g, '').split('|').map((c) => {
+      const s = c.trim();
+      if (/^:-+:$/.test(s)) return 'center';
+      if (/^:-+$/.test(s)) return 'left';
+      if (/^-+:$/.test(s)) return 'right';
+      return '';
+    });
+  }
+
+  /** 渲染表格，支持对齐与 ^（上合并）/ <（左合并），可选 Tuack 风格 */
+  function renderTable(head, align, body, tuack) {
+    const rows = [head, ...body];
+    const grid = rows.map((row) => row.map((text) => ({ text, rowspan: 1, colspan: 1, skip: false })));
+    // 合并标记处理
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const cell = grid[r][c];
+        if (cell.text === '^' && r > 0 && grid[r - 1][c] && !grid[r - 1][c].skip) {
+          grid[r - 1][c].rowspan++;
+          cell.skip = true;
+        } else if (cell.text === '<' && c > 0 && grid[r][c - 1] && !grid[r][c - 1].skip) {
+          grid[r][c - 1].colspan++;
+          cell.skip = true;
+        }
+      }
+    }
+    const styleOf = (c) => {
+      const a = align[c] || (tuack ? 'center' : '');
+      return a ? ' style="text-align:' + a + '"' : '';
+    };
+    const cls = tuack ? ' class="cute-table"' : '';
+    let t = '<table' + cls + '><thead><tr>';
+    grid[0].forEach((cell, c) => {
+      if (cell.skip) return;
+      const rs = cell.rowspan > 1 ? ' rowspan="' + cell.rowspan + '"' : '';
+      t += '<th' + styleOf(c) + rs + '>' + inline(cell.text) + '</th>';
+    });
+    t += '</tr></thead><tbody>';
+    for (let r = 1; r < grid.length; r++) {
+      t += '<tr>';
+      grid[r].forEach((cell, c) => {
+        if (cell.skip) return;
+        const rs = cell.rowspan > 1 ? ' rowspan="' + cell.rowspan + '"' : '';
+        const cs = cell.colspan > 1 ? ' colspan="' + cell.colspan + '"' : '';
+        t += '<td' + styleOf(c) + rs + cs + '>' + inline(cell.text) + '</td>';
+      });
+      t += '</tr>';
+    }
+    return t + '</tbody></table>';
+  }
+
   function render(md) {
     const lines = md.replace(/\r\n?/g, '\n').split('\n');
     const out = [];
     let i = 0;
     let paragraph = [];
+    let tuackNext = false; // ::cute-table{tuack} 作用于紧随其后的表格
 
     const flushParagraph = () => {
       if (paragraph.length) {
@@ -460,6 +582,21 @@ int main() {
         continue;
       }
 
+      // 孤立的容器闭合行（属于外层），跳过
+      if (/^(:{3,})\s*$/.test(line)) {
+        flushParagraph();
+        i++;
+        continue;
+      }
+
+      // Tuack 表格指令 ::cute-table{tuack}，作用于紧随其后的表格
+      if (/^::cute-table\{tuack\}\s*$/.test(line.trim())) {
+        flushParagraph();
+        tuackNext = true;
+        i++;
+        continue;
+      }
+
       // 容器指令 :::info / :::align{center} / :::epigraph
       if (/^:{3,}\s*\w+/.test(line)) {
         const c = parseContainer(lines, i);
@@ -470,13 +607,14 @@ int main() {
             const dir = /right/.test(c.attrs) ? 'right' : /center/.test(c.attrs) ? 'center' : 'left';
             out.push('<div class="align-' + dir + '">' + bodyHtml + '</div>');
           } else if (c.type === 'epigraph') {
-            out.push('<div class="md-epigraph">' + bodyHtml + '</div>');
+            const from = c.label ? '<span class="epigraph-from">' + inline(c.label) + '</span>' : '';
+            out.push('<div class="md-epigraph">' + bodyHtml + from + '</div>');
           } else {
             const kind = CALLOUTS[c.type] ? c.type : 'note';
             const label = c.label || CALLOUTS[kind] || '提示';
             const collapsed = /open/.test(c.attrs) ? '' : ' collapsed';
             out.push('<div class="md-callout callout-' + kind + collapsed + '">'
-              + '<div class="callout-title">' + esc(label) + '</div>'
+              + '<div class="callout-title">' + inline(label) + '</div>'
               + '<div class="callout-body">' + bodyHtml + '</div></div>');
           }
           i = c.next;
@@ -509,20 +647,23 @@ int main() {
       }
 
       // 代码块 ```
-      const fence = line.match(/^\s*```(.*)$/);
+      const fence = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
       if (fence) {
         flushParagraph();
+        const marker = fence[1][0]; // ` 或 ~
+        const minLen = fence[1].length;
         const code = [];
         i++;
-        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) {
+        while (i < lines.length) {
+          const cm = lines[i].match(new RegExp('^\\s*' + marker + '{' + minLen + ',}\\s*$'));
+          if (cm) { i++; break; }
           code.push(lines[i]);
           i++;
         }
-        if (i < lines.length) i++; // 跳过收尾 ```
-        let info = fence[1].trim();
-        const lm = info.match(/lines=([\d,\-]+)/i);
+        let info = fence[2].trim();
+        const lm = info.match(/lines\s*=\s*([\d,\s\-]+)/i);
         const hlSet = parseLinesSpec(lm ? lm[1] : '');
-        info = info.replace(/lines=[\d,\-]+/i, '').trim();
+        info = info.replace(/lines\s*=\s*[\d,\s\-]+/i, '').replace(/line-numbers\b/i, '').trim();
         const lang = info.replace(/[^\w+-]/g, '');
         let codeHtml = '';
         code.forEach((ln, idx) => {
@@ -536,8 +677,8 @@ int main() {
         continue;
       }
 
-      // 水平线
-      if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
+      // 水平线（支持 - - - / * * * / ___ 等带空格写法）
+      if (/^\s*(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})\s*$/.test(line)) {
         flushParagraph();
         out.push('<hr />');
         i++;
@@ -549,7 +690,6 @@ int main() {
       if (heading) {
         flushParagraph();
         const level = heading[1].length;
-        // 页面已有 h1，正文标题从 h2 起
         const tag = 'h' + Math.min(level + 1, 6);
         out.push('<' + tag + '>' + inline(heading[2].trim()) + '</' + tag + '>');
         i++;
@@ -557,21 +697,20 @@ int main() {
       }
 
       // 表格：当前行含 |，下一行是分隔行
-      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && /-/.test(lines[i + 1])) {
+      if (line.includes('|') && i + 1 < lines.length
+        && /^\s*\|?[\s:|-]+\|[\s:|-]*$/.test(lines[i + 1]) && /-/.test(lines[i + 1])) {
         flushParagraph();
         const cells = (row) => row.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
         const head = cells(line);
-        i += 2; // 跳过表头与分隔行
+        const align = parseAlign(lines[i + 1]);
+        i += 2;
         const body = [];
         while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
           body.push(cells(lines[i]));
           i++;
         }
-        let t = '<table><thead><tr>' + head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>';
-        for (const row of body) {
-          t += '<tr>' + row.map((c) => '<td>' + inline(c) + '</td>').join('') + '</tr>';
-        }
-        out.push(t + '</tbody></table>');
+        out.push(renderTable(head, align, body, tuackNext));
+        tuackNext = false;
         continue;
       }
 
@@ -587,7 +726,7 @@ int main() {
         continue;
       }
 
-      // 列表（无序 / 有序），支持一层嵌套
+      // 列表（无序 / 有序），支持一层嵌套与任务列表
       const ul = /^(\s*)[-*+]\s+(.*)$/.exec(line);
       const ol = /^(\s*)\d+[.)]\s+(.*)$/.exec(line);
       if (ul || ol) {
@@ -599,7 +738,14 @@ int main() {
           const m = re.exec(lines[i]);
           if (!m) break;
           const nested = m[1].length >= 2;
-          const text = inline(m[2]);
+          let text = m[2];
+          const task = text.match(/^\[([ xX])\]\s+(.*)$/);
+          if (task) {
+            const checked = task[1].toLowerCase() === 'x' ? ' checked' : '';
+            text = '<input type="checkbox" class="task-cb" disabled' + checked + ' />' + inline(task[2]);
+          } else {
+            text = inline(text);
+          }
           if (nested && items.length) {
             items[items.length - 1].children.push(text);
           } else {
