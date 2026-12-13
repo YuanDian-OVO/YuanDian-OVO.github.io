@@ -1,6 +1,9 @@
 ---
 import RulePage from '../../../layouts/RulePage.astro';
 import { TIERS, BATCH, RESET_BASE, OFFLINE_CAP_MS, HEAT_RATE, BASE_CAP, BASE_COOL, CAP_PER_COOLER, COOL_PER_COOLER, SHUTDOWN_MS } from '../../../games/carry/economy.js';
+import { ACHIEVEMENTS } from '../../../games/carry/achievements.js';
+import { CHALLENGES, CHALLENGE_UNLOCK_PROCESS } from '../../../games/carry/challenges.js';
+import { AUTOMATIONS } from '../../../games/carry/automation.js';
 
 const tierRows = TIERS.map((t) => `
   <tr>
@@ -8,6 +11,22 @@ const tierRows = TIERS.map((t) => `
     <td><code>${t.en}</code></td>
     <td>${t.cost.toLocaleString('en-US')}</td>
     <td>${t.rate.toLocaleString('en-US')}</td>
+  </tr>`).join('');
+
+const ACHIEVEMENT_COUNT = ACHIEVEMENTS.length;
+const challengeRows = CHALLENGES.map((c) => `
+  <tr>
+    <td>${c.name}</td>
+    <td>${c.rule}</td>
+    <td>${c.goal}× 制程门槛</td>
+    <td>${c.rewardText}</td>
+  </tr>`).join('');
+const automationRows = AUTOMATIONS.map((a) => `
+  <tr>
+    <td>${a.name}</td>
+    <td>${a.cost} 枚晶片</td>
+    <td>制程 ${a.unlockProcess}</td>
+    <td>${a.desc}</td>
   </tr>`).join('');
 
 const sections = [
@@ -88,6 +107,35 @@ const sections = [
         <li><strong>MAX 按钮</strong>能一次买到钱刚好花完，后期几百台时省事。</li>
         <li>手机上手指按住那个圆钮就行，不用点；松手即降温。</li>
       </ul>
+    `,
+  },
+  {
+    id: 'meta',
+    title: '合约 · 晶片 · 成就',
+    html: `
+      <ul>
+        <li><strong>合约</strong>：常驻三张，每张 90 秒，按时完成得 1 枚晶片和一笔现金。目标随当前产量缩放，重置后照样刷新。</li>
+        <li><strong>晶片</strong>：跨轮保留，每枚让全部产量 +2%（最多计入 25 枚）。完成合约、领每日补给、达成成就都能拿到。</li>
+        <li><strong>每日补给</strong>：每天第一次进入点一下，+1 晶片、当日产量 +10%。</li>
+        <li><strong>成就</strong>：共 ${ACHIEVEMENT_COUNT} 个，解锁后给永久加成（产量 / 安全窗 / 超频），连「宕机过」「贴着红线收手」这类失手也算进度。重置不会清空成就。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'phase2',
+    title: '挑战 · 自动化',
+    html: `
+      <p>制程 ${CHALLENGE_UNLOCK_PROCESS} 之后开放挑战：选一条限制重开一轮，制程不变，目标算力比普通重置更高。</p>
+      <table>
+        <thead><tr><th>挑战</th><th>限制</th><th>目标</th><th>永久奖励</th></tr></thead>
+        <tbody>${challengeRows}</tbody>
+      </table>
+      <p>达成目标自动完成，随时可以退出；已完成的挑战不能重开。晶片和成就跨挑战保留。</p>
+      <p>自动化是用晶片买来的永久奖励，按制程解锁：</p>
+      <table>
+        <thead><tr><th>自动化</th><th>花费</th><th>解锁</th><th>效果</th></tr></thead>
+        <tbody>${automationRows}</tbody>
+      </table>
     `,
   },
 ];

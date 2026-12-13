@@ -29,6 +29,7 @@ const howto = `
 
 <GamePage game={game} lede="从一只继电器开始，堆到数据中心。按住超频，让芯片热起来。" howto={howto}>
   <div class="cy-stage" id="stage">
+    <!-- 二期区块：挑战 / 自动化，放在页首方便找到 -->
     <div class="cy-head">
       <div class="cy-readout cy-readout-main">
         <span class="cy-label">算力</span>
@@ -52,6 +53,22 @@ const howto = `
     </div>
 
     <p class="cy-offline" id="offline" hidden></p>
+
+    <section class="cy-panel cy-challenge-panel">
+      <div class="cy-panel-head">
+        <h2>挑战</h2>
+        <span id="challengeNote">制程 1 之后开放 · 带限制重开一轮，换来永久奖励</span>
+      </div>
+      <div class="cy-challenges" id="challenges"></div>
+    </section>
+
+    <section class="cy-panel cy-auto-panel">
+      <div class="cy-panel-head">
+        <h2>自动化</h2>
+        <span>用晶片买来的奖励 · 按制程解锁</span>
+      </div>
+      <div class="cy-automations" id="automations"></div>
+    </section>
 
     <div class="cy-main">
       <section class="cy-desk">
@@ -108,6 +125,30 @@ const howto = `
       </div>
       <button class="cy-reset-btn" id="resetBtn" type="button" disabled>还差很多</button>
     </section>
+
+    <section class="cy-extra">
+      <div class="cy-daily" id="dailyBox">
+        <div class="cy-daily-l">
+          <b>每日补给</b>
+          <span id="dailyNote">每天领一次，晶片永久 +2% 产量。</span>
+        </div>
+        <button class="cy-extra-btn" id="dailyBtn" type="button">领取</button>
+      </div>
+
+      <div class="cy-panel cy-quest-panel">
+        <div class="cy-panel-head"><h2>合约</h2><span id="chipText">0 枚晶片 · +0%</span></div>
+        <div class="cy-quests" id="quests"></div>
+      </div>
+
+      <div class="cy-panel cy-ach-panel">
+        <div class="cy-panel-head">
+          <h2>成就</h2>
+          <span id="achCount">0 / 0 · 永久 +0%</span>
+        </div>
+        <div class="cy-achievements" id="achievements"></div>
+      </div>
+    </section>
+    <div class="cy-toast" id="toast" hidden></div>
   </div>
 </GamePage>
 
@@ -121,8 +162,25 @@ const howto = `
   import {
     loadState, saveState, toPortable, fileNameFor, parsePortable, MAX_FILE_BYTES,
   } from '../../games/carry/storage.js';
+  import {
+    refillQuests, updateQuests, questDone, claimDaily, dailyMultiplier,
+    chipRateMultiplier, questCashReward, dayKey,
+  } from '../../games/carry/quests.js';
+  import {
+    ACHIEVEMENTS, newlyUnlocked, achievementBonuses, achievementById,
+  } from '../../games/carry/achievements.js';
+  import {
+    CHALLENGES, CHALLENGE_UNLOCK_PROCESS, challengesUnlocked, challengeGoal, challengeProgress,
+    challengeBonuses, canBuyTier, coolersAllowed, heatFactor,
+  } from '../../games/carry/challenges.js';
+  import {
+    AUTOMATIONS, automationUnlocked, buyAutomation, autoThermalDecision, autoBuyPick,
+  } from '../../games/carry/automation.js';
 
   const $ = (sel) => document.querySelector(sel);
+  const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
 
   /* ---------- 状态 ---------- */
 
@@ -132,13 +190,62 @@ const howto = `
   let downUntil = 0;      // 时间点，毫秒
   let bulkMode = '1';
   let pressAt = 0;        // 按下那一刻，用来区分「点一下」和「按住」
+  let boughtThisFrame = []; // 这一帧买了哪些世代，合约用
+  let toastAt = 0;        // 成就/合约提示的节流时间戳
+
+  // 一期：成就与合约会让倍率随状态变，缓存起来每次变化时重算。
+  // 二期：挑战奖励和自动化解锁后也进同一组加成。
+  let achBonus = achievementBonuses(state.achievements || []);
+  let chBonus = challengeBonuses(state.completedChallenges || []);
+  let multiplier = 1;
+  let autoBuyAt = 0;
+  let manualHold = false; // 玩家实际按下的状态，自动化另算
+
+  function refreshMultiplier() {
+    achBonus = achievementBonuses(state.achievements || []);
+    chBonus = challengeBonuses(state.completedChallenges || []);
+    multiplier = chipRateMultiplier(state.chips || 0) * dailyMultiplier(state.daily)
+      * (1 + achBonus.rate + chBonus.rate)
+      * (1 + achBonus.clock + chBonus.clock);
+  }
+  refreshMultiplier();
+
+  function checkAchievements() {
+    const stats = {
+      ...(state.stats || {}),
+      owned: state.owned,
+      coolers: state.coolers,
+      process: state.process,
+      earned: state.earned,
+      lifetimeChips: state.lifetimeChips || 0,
+      completedChallenges: state.completedChallenges || [],
+      automation: state.automation || {},
+    };
+    const fresh = newlyUnlocked(state.achievements || [], stats);
+    if (!fresh.length) return;
+    state.achievements = [...(state.achievements || []), ...fresh];
+    refreshMultiplier();
+    for (const id of fresh) {
+      const a = achievementById(id);
+      toast(`成就 · ${a.name} · ${a.desc}`);
+    }
+    paintAchievements();
+  }
+
+  function toast(text) {
+    const el = $('#toast');
+    el.textContent = text;
+    el.hidden = false;
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { el.hidden = true; }, 3200);
+  }
 
   /* ---------- 离线结算 ---------- */
 
   (function settleOffline() {
     const elapsed = Date.now() - state.savedAt;
     if (!state.savedAt || elapsed < 60 * 1000) return;
-    const rate = baseRate(state.owned) * processMultiplier(state.process);
+    const rate = baseRate(state.owned) * processMultiplier(state.process) * multiplier;
     const gain = offlineGain(rate, elapsed);
     if (gain < 1) return;
     state.money += gain;
@@ -155,9 +262,11 @@ const howto = `
   // 之前这里混用了 Date.now()（纪元毫秒，比 performance.now() 大十几个数量级），
   // 结果「宕机」永远判定为 false：温度条不变红、产出也不停。
   const isDown = () => downUntil > performance.now();
+  const heatCapNow = () => heatCap(state.coolers) + achBonus.cap + chBonus.cap;
 
   function moneyPerSecond() {
-    return totalRate({ owned: state.owned, process: state.process, holding, shutDown: isDown() });
+    return totalRate({ owned: state.owned, process: state.process, holding, shutDown: isDown() })
+      * multiplier;
   }
 
   function paintHead() {
@@ -172,7 +281,7 @@ const howto = `
   /* ---------- 绘制：温度 ---------- */
 
   function paintHeat() {
-    const cap = heatCap(state.coolers);
+    const cap = heatCapNow();
     const down = isDown();
     const pct = Math.min(100, (heat / cap) * 100);
     const fill = $('#heatFill');
@@ -243,7 +352,7 @@ const howto = `
   function paintCooler() {
     const cost = coolerCost(state.coolers);
     $('#coolerCount').textContent = `${state.coolers} 台`;
-    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCap(state.coolers))} · 降温 ${Math.round(coolRate(state.coolers))}/秒`;
+    $('#coolerEffect').textContent = `安全窗 ${Math.round(heatCapNow())} · 降温 ${Math.round(coolRate(state.coolers))}/秒`;
     $('#coolerCost').textContent = format(cost);
     const buy = $('#coolerBtn');
     buy.classList.toggle('is-locked', state.money < cost);
@@ -269,6 +378,93 @@ const howto = `
     }
   }
 
+  /* ---------- 绘制：合约 / 成就 / 每日补给 ---------- */
+
+  function paintQuests() {
+    const host = $('#quests');
+    if (!host) return;
+    const rate = moneyPerSecond();
+    host.innerHTML = (state.quests || []).map((q) => {
+      const pct = q.kind === 'buyKinds'
+        ? Math.min(100, ((q.seen || []).length / q.target) * 100)
+        : Math.min(100, ((q.progress || 0) / q.target) * 100);
+      const done = questDone(q);
+      const left = Math.max(0, Math.ceil((q.expiresAt - Date.now()) / 1000));
+      return `<div class="cy-quest ${done ? 'is-done' : ''}">
+        <div class="cy-quest-top"><b>${escapeHtml(q.title)}</b><span>${left}s</span></div>
+        <p>${escapeHtml(q.desc)}</p>
+        <div class="cy-quest-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <em>奖励 +1 晶片 · +${format(questCashReward(rate))} 算力</em>
+      </div>`;
+    }).join('');
+  }
+
+  function paintAchievements() {
+    const host = $('#achievements');
+    if (!host) return;
+    const got = new Set(state.achievements || []);
+    const unlocked = ACHIEVEMENTS.filter((a) => got.has(a.id)).length;
+    $('#achCount').textContent = `${unlocked} / ${ACHIEVEMENTS.length} · 产量 +${Math.round(achBonus.rate * 100)}% · 温控 +${Math.round(achBonus.cap)} · 超频 +${Math.round(achBonus.clock * 100)}%`;
+    host.innerHTML = ACHIEVEMENTS.map((a) => {
+      const on = got.has(a.id);
+      return `<div class="cy-ach ${on ? 'is-on' : ''}" title="${escapeHtml(a.desc)}">
+        <b>${on ? escapeHtml(a.name) : '???'}</b><span>${escapeHtml(a.desc)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  function paintChallenges() {
+    const host = $('#challenges');
+    if (!host) return;
+    const unlocked = challengesUnlocked(state.process);
+    const active = state.activeChallenge;
+    $('#challengeNote').textContent = unlocked
+      ? (active ? `进行中：${CHALLENGES.find((c) => c.id === active)?.name || active}` : '选一个限制，重开一轮，达成目标拿永久奖励')
+      : `制程 ${CHALLENGE_UNLOCK_PROCESS} 之后开放 · 带限制重开一轮，换来永久奖励`;
+    host.innerHTML = CHALLENGES.map((ch) => {
+      const done = (state.completedChallenges || []).includes(ch.id);
+      const prog = challengeProgress(ch.id, state);
+      const locked = !unlocked && !done;
+      const isActive = active === ch.id;
+      const label = locked ? `制程 ${CHALLENGE_UNLOCK_PROCESS} 解锁` : isActive
+        ? `退出挑战 ${Math.floor(prog.pct)}%`
+        : done ? '已完成' : '开始挑战';
+      return `<div class="cy-chal ${done ? 'is-done' : ''} ${isActive ? 'is-active' : ''} ${locked ? 'is-locked' : ''}" data-chal="${ch.id}">
+        <div class="cy-chal-top"><b>${escapeHtml(ch.name)}</b><span>${isActive ? `进行中 ${Math.floor(prog.pct)}%` : escapeHtml(label)}</span></div>
+        <p>${escapeHtml(ch.desc)}</p>
+        <em>${escapeHtml(ch.rule)} · 目标 ${format(challengeGoal(ch.id, state.process))} 算力 · 奖励 ${escapeHtml(ch.rewardText)}</em>
+        ${isActive ? `<div class="cy-quest-bar"><i style="width:${prog.pct.toFixed(1)}%"></i></div>` : ''}
+        <button class="cy-extra-btn" type="button" data-chal-btn="${ch.id}" ${locked || done ? 'disabled' : ''}>${label}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function paintAutomations() {
+    const host = $('#automations');
+    if (!host) return;
+    host.innerHTML = AUTOMATIONS.map((a) => {
+      const owned = !!state.automation?.[a.id];
+      const unlocked = automationUnlocked(a.id, state.process);
+      const affordable = (state.chips || 0) >= a.cost;
+      const label = owned ? '已解锁' : unlocked ? `购买 · ${a.cost} 晶片` : `制程 ${a.unlockProcess} 解锁`;
+      return `<div class="cy-auto ${owned ? 'is-on' : ''}" data-auto="${a.id}">
+        <div><b>${escapeHtml(a.name)}</b><p>${escapeHtml(a.desc)}</p></div>
+        <button class="cy-extra-btn" type="button" data-auto-btn="${a.id}" ${owned || !unlocked || !affordable ? 'disabled' : ''}>${label}</button>
+      </div>`;
+    }).join('');
+  }
+
+  function paintDaily() {
+    const claimed = state.daily?.claimed && state.daily?.day === dayKey();
+    const btn = $('#dailyBtn');
+    btn.disabled = claimed;
+    btn.textContent = claimed ? '已领取' : '领取';
+    $('#dailyNote').textContent = claimed
+      ? `今日已领 · 当日产量 +10% · 晶片 ${state.chips || 0} 枚（每枚 +2%，永久）`
+      : `每天领一次：+1 晶片 + 当日产量 +10%。晶片 ${state.chips || 0} 枚。`;
+    $('#chipText').textContent = `${state.chips || 0} 枚晶片 · +${Math.round((chipRateMultiplier(state.chips || 0) - 1) * 100)}%`;
+  }
+
   /* ---------- 主循环 ---------- */
 
   let last = performance.now();
@@ -288,14 +484,44 @@ const howto = `
       step(dt, now);
     }
 
+    // 二期：自动温控按温度阈值接管超频；玩家手动按下时以手动为准。
+    if (state.automation?.thermal && !manualHold) {
+      const decision = autoThermalDecision(heat, heatCapNow(), isDown(), true);
+      if (decision === true && !holding) setHolding(true);
+      else if (decision === false && holding) setHolding(false);
+    }
+    // 二期：采购经理每 1.5 秒挑一次最划算的买入。
+    if (state.automation?.manager && now - autoBuyAt >= 1500) {
+      autoBuyAt = now;
+      const pick = autoBuyPick(state, {
+        allowCoolers: coolersAllowed(state.activeChallenge),
+        now: Date.now(),
+        lastAt: 0,
+      });
+      if (pick) {
+        state.money -= pick.cost;
+        if (pick.kind === 'tier') {
+          state.owned[pick.id] = (state.owned[pick.id] || 0) + 1;
+          boughtThisFrame.push(pick.id);
+        } else {
+          state.coolers = (state.coolers || 0) + 1;
+        }
+      }
+    }
+
     paintHead();
     paintHeat();
 
     if (now - paintAt > 90) {
       paintAt = now;
+      checkAchievements();
       paintTiers();
       paintCooler();
       paintReset();
+      paintQuests();
+      paintDaily();
+      paintChallenges();
+      paintAutomations();
     }
 
     if (now - saveAt > 5000) {
@@ -310,20 +536,23 @@ const howto = `
   function step(dt, now) {
     const down = downUntil > now;
 
-    // 温度
+    // 温度（挑战「烫手山芋」会把升温速度翻倍）
     if (holding && !down) {
-      heat += (HEAT_RATE * dt) / 1000;
-      const cap = heatCap(state.coolers);
+      heat += (HEAT_RATE * heatFactor(state.activeChallenge) * dt) / 1000;
+      const cap = heatCapNow();
       if (heat >= cap) {
         heat = cap;
         downUntil = now + SHUTDOWN_MS;
+        state.stats.shutdowns = (state.stats.shutdowns || 0) + 1;
+        checkAchievements();
       }
     } else {
       heat = Math.max(0, heat - (coolRate(state.coolers) * dt) / 1000);
     }
 
     // 产出
-    const mult = totalRate({ owned: state.owned, process: state.process, holding: holding && !down, shutDown: down });
+    const mult = totalRate({ owned: state.owned, process: state.process, holding: holding && !down, shutDown: down })
+      * multiplier;
     if (mult > 0) {
       const gain = (mult * dt) / 1000;
       state.money += gain;
@@ -331,40 +560,107 @@ const howto = `
       state.lifetime += gain;
       if (mult > state.best) state.best = mult;
     }
+
+    // 一期：这一帧的状态变化喂给合约/成就，整帧只推进一次。
+    const earnedDelta = mult > 0 ? (mult * dt) / 1000 : 0;
+    const holdDelta = holding && !down ? dt : 0;
+    if (holdDelta > 0) state.stats.holdSeconds = (state.stats.holdSeconds || 0) + holdDelta / 1000;
+    const res = updateQuests(state.quests, {
+      earned: earnedDelta,
+      questCash: 0,
+      holdMs: holdDelta,
+      owned: state.owned,
+      bought: boughtThisFrame,
+    }, Date.now());
+    state.quests = res.quests;
+    const completedCash = res.completed.map(() => {
+      const cash = questCashReward(mult);
+      state.money += cash;
+      state.earned += cash;
+      state.lifetime += cash;
+      return cash;
+    });
+    if (completedCash.length) {
+      // 奖励现金也算进其余「累计产出」合约的进度，均摊给剩下的 earn 合约。
+      const earners = state.quests.filter((q) => q.kind === 'earn').length || 1;
+      const share = completedCash.reduce((a, b) => a + b, 0) / earners;
+      state.quests = updateQuests(state.quests, { earned: 0, questCash: share }, Date.now()).quests;
+    }
+
+    let changed = false;
+    for (const q of res.completed) {
+      const cash = completedCash[0] || questCashReward(mult);
+      state.chips = (state.chips || 0) + 1;
+      state.lifetimeChips = (state.lifetimeChips || 0) + 1;
+      state.stats.questsDone = (state.stats.questsDone || 0) + 1;
+      toast(`合约完成 · ${q.title} · +1 晶片 / +${format(cash)} 算力`);
+      changed = true;
+    }
+    if (res.expired.length) changed = true;
+    boughtThisFrame = [];
+    if (changed) checkAchievements();
+
+    // 二期：挑战达标判定。完成后永久解锁一份专属奖励，并退出挑战状态。
+    if (state.activeChallenge) {
+      const prog = challengeProgress(state.activeChallenge, state);
+      if (prog?.done) {
+        const ch = CHALLENGES.find((c) => c.id === state.activeChallenge);
+        state.completedChallenges = [...new Set([...(state.completedChallenges || []), ch.id])];
+        state.activeChallenge = null;
+        refreshMultiplier();
+        checkAchievements();
+        toast(`挑战完成 · ${ch.name} · ${ch.rewardText}`);
+        paintChallenges();
+        paintAchievements();
+      }
+    }
   }
 
   /* ---------- 存档 ---------- */
 
   function save() {
-    state.savings = baseRate(state.owned) * processMultiplier(state.process);
+    state.savings = baseRate(state.owned) * processMultiplier(state.process) * multiplier;
     state.savedAt = Date.now();
     saveState(state);
   }
 
   /* ---------- 交互：超频 ---------- */
 
+  // 二期：把「改变 holding」和「手动按键的副作用」拆开——
+  // 自动温控只调 holding，不该触发点一下的奖励，也不该抢玩家的手动态。
+  function setHolding(on) {
+    if (holding === on) return;
+    holding = on;
+    $('#holdBtn').classList.toggle('is-holding', on);
+    $('#holdLabel').textContent = on ? '超频中' : '按住';
+  }
+
   function press() {
-    if (holding) return;
+    if (manualHold) return;
     if (isDown()) return;
-    holding = true;
+    manualHold = true;
     pressAt = performance.now();
-    $('#holdBtn').classList.add('is-holding');
-    $('#holdLabel').textContent = '超频中';
+    setHolding(true);
   }
 
   function release() {
-    if (!holding) return;
-    holding = false;
-    $('#holdBtn').classList.remove('is-holding');
-    $('#holdLabel').textContent = '按住';
+    if (!manualHold) return;
+    manualHold = false;
+    setHolding(false);
+
+    // 一期成就：90% 温度以上收手算「贴红线」，累计次数解锁散热/超频加成。
+    if (!isDown() && heat >= heatCapNow() * 0.9) {
+      state.stats.edgeStops = (state.stats.edgeStops || 0) + 1;
+      checkAchievements();
+    }
 
     // 200ms 以内的按压算「点一下」：早期没产出时靠它启动
     if (performance.now() - pressAt < 200) {
       const gain = Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * 0.15);
-      state.money += gain;
-      state.earned += gain;
-      state.lifetime += gain;
-      heat = Math.min(heatCap(state.coolers), heat + 1);
+      state.money += gain * multiplier;
+      state.earned += gain * multiplier;
+      state.lifetime += gain * multiplier;
+      heat = Math.min(heatCapNow(), heat + 1);
       popNumber(gain);
     }
   }
@@ -435,6 +731,8 @@ const howto = `
     if (state.money < cost) return;
     state.money -= cost;
     state.owned[id] = n + want;
+    boughtThisFrame.push(id);
+    checkAchievements();
     paintTiers();
     paintCooler();
     paintReset();
@@ -477,8 +775,15 @@ const howto = `
     state.money = 0;
     state.earned = 0;
     state.best = 0;
+    // 晶片与成就跨轮保留；只有本轮统计清零，合约换新。
+    state.stats = { holdSeconds: 0, edgeStops: 0, shutdowns: 0, questsDone: 0 };
+    state.quests = refillQuests([], state, Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * multiplier));
     heat = 0;
     downUntil = 0;
+    checkAchievements();
+    paintQuests();
+    paintAchievements();
+    paintDaily();
     paintTiers();
     paintCooler();
     paintReset();
@@ -516,15 +821,102 @@ const howto = `
     }
     const S = res.summary;
     const ok = confirm(
-      `导入这份存档会覆盖当前进度：\n\n制程 ${processName(S.process)} · 建筑共 ${S.total} 台 · 累计 ${format(S.lifetime)} 算力\n\n确定吗？`,
+      `导入这份存档会覆盖当前进度：\n\n制程 ${processName(S.process)} · 建筑共 ${S.total} 台 · 累计 ${format(S.lifetime)} 算力 · 晶片 ${S.chips || 0} · 成就 ${S.achievements || 0} 个\n\n确定吗？`,
     );
     if (!ok) return;
     state = res.state;
     heat = 0;
     downUntil = 0;
+    refreshMultiplier();
+    checkAchievements();
+    state.quests = refillQuests(state.quests, state, Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * multiplier));
     paintTiers();
     paintCooler();
     paintReset();
+    paintQuests();
+    paintAchievements();
+    paintDaily();
+    paintChallenges();
+    paintAutomations();
+    save();
+  });
+
+  /* ---------- 交互：每日补给 ---------- */
+
+  $('#dailyBtn').addEventListener('click', () => {
+    const res = claimDaily(state.daily);
+    if (!res.ok) return;
+    state.daily = { day: res.day, claimed: true };
+    state.chips = (state.chips || 0) + res.chips;
+    state.lifetimeChips = (state.lifetimeChips || 0) + res.chips;
+    refreshMultiplier();
+    checkAchievements();
+    paintDaily();
+    paintQuests();
+    toast(`每日补给 · +${res.chips} 晶片 · 今日产量 +10%`);
+    save();
+  });
+
+  /* ---------- 交互：挑战 ---------- */
+
+  $('#challenges').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-chal-btn]');
+    if (!b || b.disabled) return;
+    const id = b.dataset.chalBtn;
+    const wasActive = state.activeChallenge === id;
+    if (wasActive) {
+      // 退出挑战：保留这一轮已攒的算力，只摘掉限制。
+      state.activeChallenge = null;
+      toast('已退出挑战 · 限制解除');
+    } else {
+      if (!challengesUnlocked(state.process)) return;
+      if ((state.completedChallenges || []).includes(id)) return;
+      // 进挑战：像重置一样清本轮，但制程不变、晶片/成就保留。
+      state.activeChallenge = id;
+      for (const tier of TIERS) state.owned[tier.id] = 0;
+      state.owned[1] = 1;
+      if (!coolersAllowed(id)) state.coolers = 0;
+      state.money = 0;
+      state.earned = 0;
+      state.best = 0;
+      heat = 0;
+      downUntil = 0;
+      const ch = CHALLENGES.find((c) => c.id === id);
+      toast(`挑战开始 · ${ch.name} · ${ch.rule}`);
+    }
+    setHolding(false);
+    manualHold = false;
+    state.quests = refillQuests(state.quests, state, Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * multiplier));
+    paintTiers();
+    paintCooler();
+    paintReset();
+    paintQuests();
+    paintChallenges();
+    paintAchievements();
+    paintHead();
+    paintHeat();
+    save();
+  });
+
+  /* ---------- 交互：自动化 ---------- */
+
+  $('#automations').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-auto-btn]');
+    if (!b || b.disabled) return;
+    const res = buyAutomation(b.dataset.autoBtn, state.chips || 0, state.process, state.automation || {});
+    if (!res.ok) {
+      toast(res.error);
+      return;
+    }
+    state.chips = res.chips;
+    state.automation = { ...(state.automation || {}), [res.id]: true };
+    checkAchievements();
+    refreshMultiplier();
+    paintAutomations();
+    paintDaily();
+    paintAchievements();
+    const a = AUTOMATIONS.find((x) => x.id === res.id);
+    toast(`自动化 · ${a.name} 已解锁`);
     save();
   });
 
@@ -538,10 +930,16 @@ const howto = `
   });
   window.addEventListener('pagehide', save);
 
+  state.quests = refillQuests(state.quests, state, Math.max(1, baseRate(state.owned) * processMultiplier(state.process) * multiplier));
   buildTiers();
   paintTiers();
   paintCooler();
   paintReset();
+  paintQuests();
+  paintAchievements();
+  paintDaily();
+  paintChallenges();
+  paintAutomations();
   paintHead();
   paintHeat();
   requestAnimationFrame(tick);
@@ -1041,6 +1439,172 @@ const howto = `
     box-shadow: var(--shadow-glow);
   }
 
+  /* ============ 一期：合约 / 成就 / 每日补给 ============ */
+  .cy-extra {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .cy-daily {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--grad-soft, var(--accent-soft));
+  }
+  .cy-daily-l {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+  .cy-daily-l b { font-size: 13.5px; font-weight: 600; }
+  .cy-daily-l span { font-size: 11.5px; line-height: 1.5; color: var(--ink-3); }
+  .cy-extra-btn {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: #fff;
+    background: var(--grad);
+    border: 0;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+  .cy-extra-btn:disabled {
+    color: var(--ink-4);
+    background: var(--cy-soft);
+    cursor: default;
+  }
+  .cy-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+  }
+  .cy-panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .cy-panel-head h2 {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    color: var(--ink-3);
+  }
+  .cy-panel-head span {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  /* 二期：挑战 / 自动化 */
+  .cy-challenges, .cy-automations {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 8px;
+  }
+  .cy-chal, .cy-auto {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+  }
+  .cy-chal.is-active { border-color: var(--accent); }
+  .cy-chal.is-done { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .cy-chal.is-locked, .cy-auto:not(.is-on) { opacity: .7; }
+  .cy-chal-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .cy-chal-top b, .cy-auto b { font-weight: 600; }
+  .cy-chal-top span { font-size: 11px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cy-chal p, .cy-auto p { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
+  .cy-chal em { font-size: 10.5px; font-style: normal; color: var(--ink-4); line-height: 1.5; }
+  .cy-chal .cy-extra-btn, .cy-auto .cy-extra-btn { align-self: flex-start; }
+  .cy-auto { flex-direction: row; align-items: center; justify-content: space-between; }
+  .cy-auto.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .cy-quests, .cy-achievements {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .cy-quest {
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--paper) 45%, transparent);
+  }
+  .cy-quest.is-done { border-color: var(--accent); }
+  .cy-quest-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .cy-quest-top span { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .cy-quest p { margin: 3px 0 6px; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); }
+  .cy-quest em { font-size: 10.5px; font-style: normal; color: var(--ink-4); }
+  .cy-quest-bar {
+    height: 5px;
+    margin-bottom: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--cy-soft);
+    overflow: hidden;
+  }
+  .cy-quest-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--grad);
+    transition: width .2s linear;
+  }
+  .cy-ach {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    opacity: .55;
+  }
+  .cy-ach.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .cy-ach b { font-size: 12.5px; font-weight: 600; }
+  .cy-ach span { font-size: 11px; color: var(--ink-3); }
+  .cy-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    z-index: 50;
+    max-width: min(90vw, 560px);
+    padding: 10px 18px;
+    font-size: 13px;
+    color: #fff;
+    background: var(--ink);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow);
+    pointer-events: none;
+  }
+
   /* ============ 窄屏 ============ */
   @media (max-width: 860px) {
     .cy-main {
@@ -1100,7 +1664,11 @@ const howto = `
   }
   .cy-offline,
   .cy-thermal-note,
-  .cy-reset-l p {
+  .cy-reset-l p,
+  .cy-daily-l span,
+  .cy-quest p,
+  .cy-ach span,
+  .cy-panel-head span {
     font-size: 15px;
   }
 </style>

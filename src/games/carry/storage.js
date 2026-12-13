@@ -6,10 +6,11 @@
  * 所以手机玩到一半换电脑打开能接着玩。
  */
 import { TIERS, TIER_COUNT, processGain } from './economy.js';
+import { challengeById } from './challenges.js';
 
 const STORE_KEY = 'yd-carry';
 const FILE_FORMAT = 'yuandian.carry.progress';
-const FILE_VERSION = 1;
+const FILE_VERSION = 3;
 export const MAX_FILE_BYTES = 64 * 1024;
 
 /** 数值上限：超过这个就当存档坏了，避免 Infinity 把整个经济算崩 */
@@ -31,6 +32,27 @@ export function freshState() {
     best: 0,        // 历史最高速率
     savings: 0,     // 上次存盘时的读数，算离线收益用
     savedAt: 0,
+    // 一期内容：合约 / 成就 / 每日补给。晶片和成就跨轮保留，其余每轮清零。
+    chips: 0,
+    lifetimeChips: 0,
+    achievements: [],
+    quests: [],
+    daily: { day: '', claimed: false },
+    stats: freshStats(),
+    // 二期内容：挑战是跨轮永久奖励，自动化是用晶片买来的永久开关。
+    completedChallenges: [],
+    activeChallenge: null,
+    automation: { thermal: false, manager: false },
+  };
+}
+
+/** 一轮内的成就统计，重置时清零。 */
+export function freshStats() {
+  return {
+    holdSeconds: 0,
+    edgeStops: 0,
+    shutdowns: 0,
+    questsDone: 0,
   };
 }
 
@@ -69,6 +91,34 @@ export function normalizeState(raw) {
   s.best = num(raw.best, 0);
   s.savings = num(raw.savings, 0);
   s.savedAt = num(raw.savedAt, 0, 1e15);
+
+  // 一期新增字段。老存档（version 1）没有这些键，直接给默认值即可。
+  s.chips = int(raw.chips, 0, 1e6, 0);
+  s.lifetimeChips = Math.max(int(raw.lifetimeChips, 0, 1e6, 0), s.chips);
+  s.achievements = Array.isArray(raw.achievements)
+    ? [...new Set(raw.achievements.filter((id) => typeof id === 'string').slice(0, 100))]
+    : [];
+  s.quests = Array.isArray(raw.quests) ? raw.quests.filter((q) => q && typeof q === 'object').slice(0, 3) : [];
+  const daily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
+  s.daily = { day: typeof daily.day === 'string' ? daily.day.slice(0, 16) : '', claimed: daily.claimed === true };
+  const stats = raw.stats && typeof raw.stats === 'object' ? raw.stats : {};
+  s.stats = {
+    holdSeconds: num(stats.holdSeconds, 0, 1e9),
+    edgeStops: int(stats.edgeStops, 0, 1e9, 0),
+    shutdowns: int(stats.shutdowns, 0, 1e9, 0),
+    questsDone: int(stats.questsDone, 0, 1e9, 0),
+  };
+
+  // 二期新增字段。v2 存档没有这些键，给默认值；未知挑战 id 一律丢弃。
+  const done = Array.isArray(raw.completedChallenges)
+    ? raw.completedChallenges.filter((id) => typeof id === 'string' && !!challengeById(id))
+    : [];
+  s.completedChallenges = [...new Set(done)].slice(0, 10);
+  s.activeChallenge = typeof raw.activeChallenge === 'string' && !!challengeById(raw.activeChallenge)
+    ? raw.activeChallenge
+    : null;
+  const auto = raw.automation && typeof raw.automation === 'object' ? raw.automation : {};
+  s.automation = { thermal: auto.thermal === true, manager: auto.manager === true };
   return s;
 }
 
@@ -118,6 +168,9 @@ export function toPortable(state, now = new Date()) {
       coolers: state.coolers,
       relay: state.owned[1] || 0,
       total: Object.values(state.owned).reduce((a, b) => a + b, 0),
+      chips: state.chips || 0,
+      achievements: (state.achievements || []).length,
+      activeChallenge: state.activeChallenge || null,
     },
     state: {
       owned: state.owned,
@@ -127,6 +180,14 @@ export function toPortable(state, now = new Date()) {
       earned: state.earned,
       lifetime: state.lifetime,
       best: state.best,
+      chips: state.chips || 0,
+      lifetimeChips: state.lifetimeChips || 0,
+      achievements: state.achievements || [],
+      daily: state.daily || { day: '', claimed: false },
+      stats: state.stats || {},
+      completedChallenges: state.completedChallenges || [],
+      activeChallenge: state.activeChallenge || null,
+      automation: state.automation || { thermal: false, manager: false },
     },
   };
 }
@@ -167,6 +228,8 @@ export function parsePortable(text) {
       process: state.process,
       total,
       tiers: TIER_COUNT,
+      chips: state.chips,
+      achievements: (state.achievements || []).length,
     },
   };
 }
