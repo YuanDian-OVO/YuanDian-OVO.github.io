@@ -101,6 +101,18 @@ export const GAMES = [
     rules: '/games/quoridor/rules/',
     ready: true,
   },
+  {
+    slug: 'kenken',
+    title: '肯肯',
+    en: 'KENKEN',
+    desc: 'n×n 填数，行列不重复，每个笼按左上角运算凑出目标。',
+    icon: 'grid',
+    tags: ['数学', '解谜'],
+    mode: '单机',
+    pace: '一局十分钟',
+    rules: '/games/kenken/rules/',
+    ready: true,
+  },
 ];
 
 export const READY_GAMES = GAMES.filter((g) => g.ready);

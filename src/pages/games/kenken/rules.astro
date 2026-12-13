@@ -1,0 +1,114 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标',
+    html: `
+      <p>肯肯（KenKen）是一种填数解谜。盘面是 n×n 的方格，你要在每一格填入数字，满足两条规则：</p>
+      <ol>
+        <li><strong>每行、每列</strong>都恰好出现 1 到 n 各一次，不能重复。n 就是盘面大小（4、5 或 6）。</li>
+        <li>每个<strong>虚线笼</strong>里的数字，做左上角指定的运算后，要等于左上角那个目标数。</li>
+      </ol>
+      <p class="rule-tip">它和数独是亲戚：数独只管行列不重复，肯肯再加一层「笼内运算」的约束。</p>
+    `,
+  },
+  {
+    id: 'cages',
+    title: '笼与运算',
+    html: `
+      <p>虚线圈起来的一块区域叫<strong>笼</strong>，左上角写着目标数和运算符，比如：</p>
+      <ul>
+        <li><code>7+</code> — 笼内所有数<strong>相加</strong>等于 7。</li>
+        <li><code>12×</code> — 笼内所有数<strong>相乘</strong>等于 12。</li>
+        <li><code>3−</code> — 两格笼，两数<strong>之差</strong>为 3（顺序无关，大减小）。</li>
+        <li><code>2÷</code> — 两格笼，两数<strong>相除</strong>得 2（大除以小，且必须整除）。</li>
+        <li>只写一个数（比如 <code>4</code>）是单格笼，这一格就只能填 4——这是白送的起点。</li>
+      </ul>
+      <p><code>−</code> 和 <code>÷</code> 只出现在<strong>两格笼</strong>，所以看到它们就只有两个数要凑，不用想太复杂。</p>
+    `,
+  },
+  {
+    id: 'input',
+    title: '怎么填数',
+    html: `
+      <p>点一个格子选中，再点右侧的数字键，或直接按键盘 <kbd>1</kbd>～<kbd>9</kbd> 填入。选中后也能用<strong>方向键</strong>在盘上移动。</p>
+      <ul>
+        <li><kbd>⌫</kbd> / <kbd>Backspace</kbd> 清空当前格。</li>
+        <li><kbd>N</kbd> 切换<strong>候选数</strong>模式：这时数字键不会直接填，而是在格子里记下几个可能值，方便推理。</li>
+        <li><kbd>Enter</kbd> 或<strong>检查</strong>按钮：标出当前填错的位置（红色），全部正确就通关。</li>
+      </ul>
+      <p>已经给定的单格笼不能修改。填了数的格子会盖住候选数。</p>
+    `,
+  },
+  {
+    id: 'strategy',
+    title: '解题技巧',
+    html: `
+      <ol>
+        <li><strong>先拿白送的</strong>：单格笼直接给出数字，把它写进对应的行列，排除同列同行的其它格。</li>
+        <li><strong>盯住小笼</strong>：两格笼的组合最少。比如 <code>3−</code> 在 4×4 里只能是 {1,4}；<code>2÷</code> 只能是 {1,2}、{2,4}、{3,6}。</li>
+        <li><strong>行列排除</strong>：先看某一行还缺哪几个数，再看这些数里哪些能同时满足它所在笼的运算，交集常常只有一个。</li>
+        <li><strong>乘除笼拆因数</strong>：<code>12×</code> 在两格里只能是 {3,4}（4×4 盘）或 {2,6}，三格则可能是 {1,3,4}、{2,2,3} 等，结合行列限制逐一排除。</li>
+        <li><strong>别急着蒙</strong>：每一局都保证<strong>唯一解</strong>，所以每一步都能靠逻辑推出来，不需要猜。</li>
+      </ol>
+    `,
+  },
+  {
+    id: 'difficulty',
+    title: '三档难度',
+    html: `
+      <table>
+        <thead><tr><th>难度</th><th>盘面</th><th>特点</th></tr></thead>
+        <tbody>
+          <tr><td>轻松</td><td>4×4</td><td>笼子小（最多 3 格），适合入门</td></tr>
+          <tr><td>进阶</td><td>5×5</td><td>笼子更大，开始需要组合推理</td></tr>
+          <tr><td>挑战</td><td>6×6</td><td>数字更多，真正考验耐心</td></tr>
+        </tbody>
+      </table>
+      <p>每局都是<strong>逐局生成</strong>的：先随机造一张合法拉丁方作答案，再切成笼，最后用求解器数解，只保留唯一解的题目。</p>
+    `,
+  },
+  {
+    id: 'score',
+    title: '计时与成绩',
+    html: `
+      <p>开局自动计时，通关后按难度记录<strong>最佳用时</strong>，存在本机 <code>localStorage</code> 里。</p>
+      <ul>
+        <li>点<strong>提示</strong>会填上一格，但每用一次，成绩加 15 秒。</li>
+        <li>每次点检查发现错误会累计<strong>失误</strong>次数，结算时一并显示。</li>
+        <li><strong>换一题</strong>直接按当前难度重开一局，计时归零。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'tech',
+    title: '怎么做的',
+    html: `
+      <p>纯前端实现，没有服务器，也不联网。核心在 <code>src/games/kenken/generator.js</code>：</p>
+      <ul>
+        <li>用「行置换 × 列置换 × 数字置换」打乱基础拉丁方，得到随机答案；</li>
+        <li>从随机格子出发向四邻生长，把盘面切成连通的笼；</li>
+        <li>按答案反推每个笼的运算符与目标数，避开 <code>−0</code>、非整除的 <code>÷</code> 这类歧义；</li>
+        <li>用带节点上限的回溯求解器（MRV 选格 + 笼状态剪枝）数解，只放行唯一解。</li>
+      </ul>
+      <p>判定走同一套笼规则，所以「出题用的答案」和「你填的答案」用的是完全一致的检查逻辑。</p>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="肯肯 · 规则"
+  description="n×n 填数，行列不重复，每个笼按左上角运算凑出目标。三档盘面，逐局唯一解。"
+  path="/games/kenken/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/kenken/', label: '肯肯' }]}
+  sections={sections}
+  back={{ href: '/games/kenken/', label: '回到游戏' }}
+  aside={`
+    <p>每行每列不重复，笼内算出目标数——只有这两条规则。</p>
+    <p>每局都保证唯一解，卡住时按提示会填一格，但成绩会打折。</p>
+    <p>键盘 1～9 填数、方向键移动、N 切候选、Enter 检查。</p>
+  `}
+/>

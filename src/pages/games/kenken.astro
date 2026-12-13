@@ -1,0 +1,550 @@
+---
+/**
+ * 肯肯 · KENKEN
+ *
+ * 在 n×n 盘上填 1..n，每行每列不重复；每个虚线笼内的数字按左上角给的
+ * 运算（+ − × ÷）算出目标数。−÷ 只出现在两格笼，顺序无关。
+ *
+ * 出题 / 判定全在 src/games/kenken/generator.js（唯一解 + 数解剪枝）。
+ * 这个文件只管画面、输入和存档。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+import { DIFFICULTIES } from '../../games/kenken/generator.js';
+
+const game = getGame('kenken');
+
+const howto = `
+  <p><strong>目标</strong>：在每一格填上数字，使<strong>每行、每列</strong>都恰好出现 1 到 n 各一次（n 就是盘面大小）。</p>
+  <ol>
+    <li>虚线圈出的区域叫<strong>笼</strong>，左上角的记号如 <code>7+</code>、<code>12×</code>、<code>3−</code>、<code>2÷</code> 表示：笼内所有格子的数，做这个运算后要等于前面的数。</li>
+    <li><code>−</code> 和 <code>÷</code> 只出现在<strong>两格笼</strong>，且顺序无关——<code>3−</code> 是两数相差 3，<code>2÷</code> 是两数相除得 2。</li>
+    <li>单格笼直接写那个数，比如右上角写着 <code>4</code> 的格子就只能填 4。</li>
+    <li>点格子选中，再点数字键或按键盘 <kbd>1</kbd>～<kbd>9</kbd> 填数；<kbd>Backspace</kbd> 清空。按 <kbd>N</kbd> 切换<strong>候选数</strong>模式，可在格子里记下几个可能值。</li>
+    <li>点<strong>检查</strong>查看哪里出错；<strong>提示</strong>会填上格正确数字，但这局成绩会打折。</li>
+  </ol>
+  <p><strong>提示</strong>：先看单格笼和只有两格的小笼，再把每行每列缺哪些数列出来，答案往往就藏在这些交叉点里。</p>
+`;
+---
+
+<GamePage
+  game={game}
+  lede="n×n 填数，行列不重复；每个笼按左上角运算凑出目标。三档盘面，逐局唯一解。"
+  howto={howto}
+>
+  <div class="kk-stage" id="kkStage">
+    <!-- 开始菜单 -->
+    <section class="kk-menu" id="kkMenu">
+      <p class="kk-menu-lead">选一个盘面大小。</p>
+      <div class="kk-modes">
+        {DIFFICULTIES.map((d, i) => (
+          <button class="kk-mode" type="button" data-start={d.key}>
+            <span class="kk-mode-size">{d.size}×{d.size}</span>
+            <span class="kk-mode-name">{d.name}</span>
+            <span class="kk-mode-note">{d.note}</span>
+            <span class="kk-mode-best">最佳 <b data-best={d.key}>—</b></span>
+            <span class="kk-mode-key">{i + 1}</span>
+          </button>
+        ))}
+      </div>
+      <p class="kk-menu-tip">也可以直接按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 选难度。</p>
+    </section>
+
+    <!-- 对局 -->
+    <section class="kk-play" id="kkPlay" hidden>
+      <header class="kk-top">
+        <div class="kk-top-left">
+          <button class="kk-btn kk-btn-ghost" type="button" id="kkBack">← 选难度</button>
+          <span class="kk-size-tag" id="kkSizeTag">4×4</span>
+        </div>
+        <div class="kk-top-right">
+          <span class="kk-stat" id="kkTime">00:00</span>
+          <span class="kk-stat" id="kkMistakes">失误 0</span>
+        </div>
+      </header>
+
+      <div class="kk-body">
+        <div class="kk-board-wrap">
+          <div class="kk-board" id="kkBoard" role="grid" aria-label="肯肯棋盘"></div>
+          <p class="kk-board-tip" id="kkBoardTip">点格子选中，再填 1～<span id="kkMax">4</span>。</p>
+        </div>
+
+        <aside class="kk-side">
+          <div class="kk-panel">
+            <p class="kk-panel-title">填入数字</p>
+            <div class="kk-numrow" id="kkNumRow"></div>
+            <div class="kk-toolrow">
+              <button class="kk-btn" type="button" id="kkErase">清除 <kbd>⌫</kbd></button>
+              <button class="kk-btn" type="button" id="kkNote">候选 <kbd>N</kbd></button>
+            </div>
+          </div>
+          <div class="kk-panel">
+            <p class="kk-panel-title">操作</p>
+            <div class="kk-toolrow">
+              <button class="kk-btn kk-btn-primary" type="button" id="kkCheck">检查</button>
+              <button class="kk-btn" type="button" id="kkHint">提示</button>
+              <button class="kk-btn" type="button" id="kkNew">换一题</button>
+            </div>
+            <p class="kk-note" id="kkMsg">每行每列不重复，每个笼算出左上角的目标。</p>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 结算 -->
+      <div class="kk-win" id="kkWin" hidden>
+        <div class="kk-win-card">
+          <p class="kk-win-kicker">完成</p>
+          <h2 class="kk-win-title" id="kkWinTitle">漂亮！</h2>
+          <p class="kk-win-sub" id="kkWinSub"></p>
+          <div class="kk-win-actions">
+            <button class="kk-btn kk-btn-primary" type="button" id="kkAgain">再来一题</button>
+            <button class="kk-btn kk-btn-ghost" type="button" id="kkWinBack">选难度</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    import { makePuzzle, DIFFICULTIES, checkCage } from '../../games/kenken/generator.js';
+
+    const $ = (s) => document.querySelector(s);
+    const stage = $('#kkStage');
+    const menuEl = $('#kkMenu');
+    const playEl = $('#kkPlay');
+    const boardEl = $('#kkBoard');
+    const msgEl = $('#kkMsg');
+
+    const STORE_KEY = 'kk.stats.v1';
+    function readStats() {
+      try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveBest(key, seconds) {
+      const s = readStats();
+      if (!s[key] || seconds < s[key]) {
+        s[key] = seconds;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {}
+      }
+    }
+    function fmtTime(sec) {
+      const m = Math.floor(sec / 60), s = sec % 60;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+    }
+
+    // 渲染菜单最佳成绩
+    function renderBests() {
+      const s = readStats();
+      for (const d of DIFFICULTIES) {
+        const el = document.querySelector(`[data-best="${d.key}"]`);
+        if (el) el.textContent = s[d.key] ? fmtTime(s[d.key]) : '—';
+      }
+    }
+    renderBests();
+
+    let state = null;
+    let timer = null;
+    let noteMode = false;
+
+    function start(key) {
+      const diff = DIFFICULTIES.find((d) => d.key === key) || DIFFICULTIES[0];
+      const puzzle = makePuzzle(diff.size);
+      state = {
+        key: diff.key,
+        n: puzzle.n,
+        cages: puzzle.cages,
+        solution: puzzle.solution,
+        values: Array(puzzle.n * puzzle.n).fill(0),
+        notes: Array.from({ length: puzzle.n * puzzle.n }, () => new Set()),
+        cageOf: Array(puzzle.n * puzzle.n).fill(-1),
+        selected: -1,
+        elapsed: 0,
+        mistakes: 0,
+        hints: 0,
+        done: false,
+        marks: Array(puzzle.n * puzzle.n).fill(''),
+      };
+      puzzle.cages.forEach((c, id) => {
+        c.cells.forEach((i) => { state.cageOf[i] = id; });
+        if (c.op === '=') state.values[c.cells[0]] = c.target; // 单格笼直接给定
+      });
+      noteMode = false;
+      $('#kkNote').setAttribute('aria-pressed', 'false');
+      $('#kkSizeTag').textContent = `${diff.size}×${diff.size}`;
+      $('#kkMax').textContent = String(diff.size);
+      menuEl.hidden = true;
+      playEl.hidden = false;
+      $('#kkWin').hidden = true;
+      buildNumRow();
+      buildBoard();
+      updateTop();
+      setMsg('每行每列不重复，每个笼算出左上角的目标。');
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (!state || state.done) return;
+        state.elapsed++;
+        $('#kkTime').textContent = fmtTime(state.elapsed);
+      }, 1000);
+    }
+
+    function buildNumRow() {
+      const row = $('#kkNumRow');
+      row.innerHTML = '';
+      for (let v = 1; v <= state.n; v++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'kk-num';
+        b.textContent = String(v);
+        b.dataset.num = String(v);
+        row.appendChild(b);
+      }
+    }
+
+    function cageLabel(cage) {
+      return cage.op === '=' ? String(cage.target) : `${cage.target}${cage.op}`;
+    }
+
+    function buildBoard() {
+      const n = state.n;
+      boardEl.innerHTML = '';
+      boardEl.style.setProperty('--kk-n', String(n));
+      for (let i = 0; i < n * n; i++) {
+        const r = Math.floor(i / n), c = i % n;
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'kk-cell';
+        cell.dataset.idx = String(i);
+        cell.setAttribute('role', 'gridcell');
+        // 笼边界：与上下左右不同笼（或越界）就画粗线
+        const cid = state.cageOf[i];
+        const edges = [];
+        if (r === 0 || state.cageOf[i - n] !== cid) edges.push('inset 0 2px 0 0 var(--ink)');
+        if (c === 0 || state.cageOf[i - 1] !== cid) edges.push('inset 2px 0 0 0 var(--ink)');
+        if (c === n - 1 || state.cageOf[i + 1] !== cid) edges.push('inset -2px 0 0 0 var(--ink)');
+        if (r === n - 1 || state.cageOf[i + n] !== cid) edges.push('inset 0 -2px 0 0 var(--ink)');
+        if (edges.length) cell.style.boxShadow = edges.join(', ');
+        // 笼标签放在该笼最靠左上（行小、列小）的格子
+        const cage = state.cages[cid];
+        const first = cage.cells.reduce((a, b) =>
+          (Math.floor(b / n) < Math.floor(a / n) ||
+            (Math.floor(b / n) === Math.floor(a / n) && b % n < a % n)) ? b : a, cage.cells[0]);
+        if (i === first) {
+          const lab = document.createElement('span');
+          lab.className = 'kk-cage-label';
+          lab.textContent = cageLabel(cage);
+          cell.appendChild(lab);
+        }
+        const val = document.createElement('span');
+        val.className = 'kk-val';
+        cell.appendChild(val);
+        const nt = document.createElement('span');
+        nt.className = 'kk-notes';
+        cell.appendChild(nt);
+        boardEl.appendChild(cell);
+      }
+      renderBoard();
+    }
+
+    function renderBoard() {
+      for (const cell of boardEl.children) {
+        const i = Number(cell.dataset.idx);
+        const val = cell.querySelector('.kk-val');
+        const nt = cell.querySelector('.kk-notes');
+        const v = state.values[i];
+        val.textContent = v ? String(v) : '';
+        nt.textContent = v ? '' : [...state.notes[i]].sort((a, b) => a - b).join('');
+        cell.classList.toggle('is-selected', i === state.selected);
+        cell.classList.toggle('is-given', state.cages[state.cageOf[i]].op === '=');
+        cell.classList.toggle('is-note', state.notes[i].size > 0 && !v);
+        const mark = state.marks[i];
+        cell.classList.toggle('is-good', mark === 'good');
+        cell.classList.toggle('is-bad', mark === 'bad');
+      }
+    }
+
+    function selectCell(i) {
+      state.selected = i;
+      renderBoard();
+    }
+
+    function fill(v) {
+      if (!state || state.done || state.selected < 0) return;
+      const i = state.selected;
+      if (noteMode) {
+        if (state.values[i]) return;
+        const set = state.notes[i];
+        if (set.has(v)) set.delete(v); else set.add(v);
+      } else {
+        if (state.cages[state.cageOf[i]].op === '=') return; // 单格笼不可改
+        state.values[i] = v;
+        if (v) state.notes[i].clear();
+        state.marks.fill('');
+      }
+      renderBoard();
+    }
+
+    function erase() {
+      if (!state || state.done || state.selected < 0) return;
+      const i = state.selected;
+      if (state.cages[state.cageOf[i]].op === '=') return;
+      state.values[i] = 0;
+      state.notes[i].clear();
+      state.marks.fill('');
+      renderBoard();
+    }
+
+    function check() {
+      if (!state || state.done) return;
+      let bad = 0;
+      state.marks.fill('');
+      // 笼判定
+      for (const cage of state.cages) {
+        const vals = cage.cells.map((i) => state.values[i]);
+        const ok = checkCage(vals, cage.op, cage.target);
+        for (const i of cage.cells) {
+          if (state.values[i] && ok === false) state.marks[i] = 'bad';
+        }
+      }
+      // 行列重复
+      const n = state.n;
+      for (let g = 0; g < n; g++) {
+        const row = [], col = [];
+        for (let k = 0; k < n; k++) {
+          row.push({ v: state.values[g * n + k], idx: g * n + k });
+          col.push({ v: state.values[k * n + g], idx: k * n + g });
+        }
+        for (const arr of [row, col]) {
+          const seen = new Map(); // 值 -> 该行/列里出现该值的所有格子绝对下标
+          arr.forEach(({ v, idx }) => {
+            if (!v) return;
+            if (!seen.has(v)) seen.set(v, []);
+            seen.get(v).push(idx);
+          });
+          for (const idxs of seen.values()) {
+            if (idxs.length > 1) idxs.forEach((idx) => { state.marks[idx] = 'bad'; });
+          }
+        }
+      }
+      bad = state.marks.filter((m) => m === 'bad').length;
+      // 完成判定
+      const filled = state.values.every((v) => v > 0);
+      const cagesOk = state.cages.every((c) =>
+        checkCage(c.cells.map((i) => state.values[i]), c.op, c.target));
+      const rowsOk = Array.from({ length: n }, (_, r) =>
+        new Set(state.values.slice(r * n, r * n + n)).size === n).every(Boolean);
+      const colsOk = Array.from({ length: n }, (_, c) =>
+        new Set(Array.from({ length: n }, (_, r) => state.values[r * n + c])).size === n).every(Boolean);
+      renderBoard();
+      if (filled && cagesOk && rowsOk && colsOk) { finish(); return; }
+      if (bad) {
+        state.mistakes++;
+        updateTop();
+        setMsg(`发现 ${bad} 处需要再看一眼（红色标出），继续吧。`, 'warn');
+      } else {
+        setMsg('目前填的都对，继续！', 'good');
+      }
+    }
+
+    function hint() {
+      if (!state || state.done) return;
+      const empties = [];
+      for (let i = 0; i < state.n * state.n; i++) {
+        if (!state.values[i] && state.cages[state.cageOf[i]].op !== '=') empties.push(i);
+      }
+      if (!empties.length) { setMsg('没有空格可以提示了，点检查看看。'); return; }
+      const i = empties[Math.floor(Math.random() * empties.length)];
+      state.values[i] = state.solution[i];
+      state.notes[i].clear();
+      state.marks.fill('');
+      state.hints++;
+      renderBoard();
+      setMsg(`已填一个格。用了 ${state.hints} 次提示，成绩会打折。`, 'warn');
+    }
+
+    function finish() {
+      state.done = true;
+      clearInterval(timer);
+      const penalty = state.hints * 15;
+      const score = state.elapsed + penalty;
+      saveBest(state.key, score);
+      renderBests();
+      $('#kkWinTitle').textContent = state.hints ? '还是完成了！' : '漂亮！';
+      $('#kkWinSub').textContent =
+        `${state.n}×${state.n} · 用时 ${fmtTime(state.elapsed)}` +
+        (state.hints ? ` · 提示 ${state.hints} 次（成绩 +${penalty} 秒）` : '') +
+        ` · 失误 ${state.mistakes}`;
+      $('#kkWin').hidden = false;
+    }
+
+    function updateTop() {
+      $('#kkTime').textContent = fmtTime(state.elapsed);
+      $('#kkMistakes').textContent = `失误 ${state.mistakes}`;
+    }
+
+    function setMsg(text, kind) {
+      msgEl.textContent = text;
+      msgEl.className = 'kk-note' + (kind ? ' kk-note-' + kind : '');
+    }
+
+    function toMenu() {
+      clearInterval(timer);
+      state = null;
+      playEl.hidden = true;
+      menuEl.hidden = false;
+      renderBests();
+    }
+
+    // 事件
+    menuEl.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-start]');
+      if (b) start(b.dataset.start);
+    });
+    boardEl.addEventListener('click', (e) => {
+      const cell = e.target.closest('.kk-cell');
+      if (cell) selectCell(Number(cell.dataset.idx));
+    });
+    $('#kkNumRow').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-num]');
+      if (b) fill(Number(b.dataset.num));
+    });
+    $('#kkErase').addEventListener('click', erase);
+    $('#kkNote').addEventListener('click', () => {
+      noteMode = !noteMode;
+      $('#kkNote').setAttribute('aria-pressed', String(noteMode));
+      setMsg(noteMode ? '候选模式：数字键会在格子里记下可能值。' : '填数模式：数字键直接填入。');
+    });
+    $('#kkCheck').addEventListener('click', check);
+    $('#kkHint').addEventListener('click', hint);
+    $('#kkNew').addEventListener('click', () => start(state.key));
+    $('#kkBack').addEventListener('click', toMenu);
+    $('#kkAgain').addEventListener('click', () => start(state.key));
+    $('#kkWinBack').addEventListener('click', toMenu);
+
+    document.addEventListener('keydown', (e) => {
+      if (!state || state.done) {
+        if (!state && /^[1-3]$/.test(e.key)) start(DIFFICULTIES[Number(e.key) - 1].key);
+        return;
+      }
+      if (/^[1-9]$/.test(e.key)) { fill(Number(e.key)); e.preventDefault(); return; }
+      if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') { erase(); e.preventDefault(); return; }
+      if (e.key.toLowerCase() === 'n') {
+        noteMode = !noteMode;
+        $('#kkNote').setAttribute('aria-pressed', String(noteMode));
+        setMsg(noteMode ? '候选模式：数字键会在格子里记下可能值。' : '填数模式：数字键直接填入。');
+        e.preventDefault(); return;
+      }
+      if (e.key === 'Enter') { check(); e.preventDefault(); return; }
+      // 方向键移动选中格
+      const moves = { ArrowUp: -state.n, ArrowDown: state.n, ArrowLeft: -1, ArrowRight: 1 };
+      if (e.key in moves && state.selected >= 0) {
+        const next = state.selected + moves[e.key];
+        if (next >= 0 && next < state.n * state.n) { selectCell(next); e.preventDefault(); }
+      }
+    });
+  </script>
+
+  <style is:global>
+    .kk-stage { --kk-cell: clamp(44px, 9vw, 68px); }
+    .kk-menu-lead, .kk-menu-tip { color: var(--ink-2); font-size: 15px; }
+    .kk-menu { max-width: 720px; margin: 0 auto; text-align: center; }
+    .kk-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0; }
+    .kk-mode {
+      position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+      padding: 20px; border: 1px solid var(--line-2); border-radius: var(--radius);
+      background: var(--glass); color: var(--ink); cursor: pointer; text-align: left;
+      transition: transform .15s, box-shadow .15s, border-color .15s;
+    }
+    .kk-mode:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--accent); }
+    .kk-mode-size { font-size: 28px; font-weight: 800; font-family: var(--font-mono); }
+    .kk-mode-name { font-size: 17px; font-weight: 700; }
+    .kk-mode-note { font-size: 13px; color: var(--ink-3); }
+    .kk-mode-best { font-size: 13px; color: var(--accent); margin-top: 4px; }
+    .kk-mode-key {
+      position: absolute; top: 12px; right: 14px; font-size: 12px;
+      color: var(--ink-4); font-family: var(--font-mono);
+    }
+    kbd {
+      display: inline-block; padding: 1px 6px; border: 1px solid var(--line-2);
+      border-radius: 5px; background: var(--paper-2); font-family: var(--font-mono); font-size: .9em;
+    }
+    .kk-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+    .kk-top-left, .kk-top-right { display: flex; align-items: center; gap: 12px; }
+    .kk-size-tag {
+      padding: 6px 14px; border-radius: var(--radius-pill); background: var(--accent-soft);
+      color: var(--accent); font-family: var(--font-mono); font-weight: 700; font-size: 14px;
+    }
+    .kk-stat { font-family: var(--font-mono); font-size: 15px; color: var(--ink-2); }
+    .kk-btn {
+      padding: 9px 16px; border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+      background: var(--paper-2); color: var(--ink); font-size: 14px; cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .kk-btn:hover { border-color: var(--accent); }
+    .kk-btn-ghost { background: transparent; }
+    .kk-btn-primary {
+      border: none; background: var(--grad); color: #fff; font-weight: 700;
+      box-shadow: var(--shadow);
+    }
+    .kk-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .kk-body { display: flex; gap: 28px; align-items: flex-start; flex-wrap: wrap; }
+    .kk-board-wrap { flex: 0 0 auto; }
+    .kk-board {
+      display: grid; grid-template-columns: repeat(var(--kk-n), var(--kk-cell));
+      border: 2px solid var(--ink); background: var(--paper); border-radius: 4px; overflow: hidden;
+    }
+    .kk-cell {
+      position: relative; width: var(--kk-cell); height: var(--kk-cell);
+      border: none; background: var(--paper); color: var(--ink); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: calc(var(--kk-cell) * .48); font-family: var(--font-mono); font-weight: 600;
+      padding: 0; transition: background .12s;
+    }
+    /* 笼边界用 JS 写入 style.boxShadow，可按四条边任意组合叠加 */
+    .kk-cell:hover { background: var(--paper-2); }
+    .kk-cell.is-selected { background: var(--accent-soft); }
+    .kk-cell.is-given .kk-val { color: var(--ink-4); }
+    .kk-cell.is-good { background: rgba(46, 160, 90, .16); }
+    .kk-cell.is-bad { background: rgba(220, 70, 70, .18); }
+    .kk-cage-label {
+      position: absolute; top: 2px; left: 4px; font-size: calc(var(--kk-cell) * .24);
+      color: var(--accent); font-family: var(--font-mono); font-weight: 700; line-height: 1;
+    }
+    .kk-val { line-height: 1; }
+    .kk-notes {
+      position: absolute; right: 2px; bottom: 1px; font-size: calc(var(--kk-cell) * .2);
+      color: var(--ink-3); font-family: var(--font-mono); letter-spacing: 1px; line-height: 1;
+    }
+    .kk-board-tip { color: var(--ink-3); font-size: 13px; margin-top: 10px; text-align: center; }
+    .kk-side { flex: 1 1 260px; min-width: 240px; max-width: 340px; display: flex; flex-direction: column; gap: 16px; }
+    .kk-panel { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--glass); }
+    .kk-panel-title { font-size: 13px; color: var(--ink-3); margin: 0 0 12px; font-weight: 600; }
+    .kk-numrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .kk-num {
+      padding: 12px 0; border: 1px solid var(--line-2); border-radius: var(--radius-sm);
+      background: var(--paper-2); color: var(--ink); font-size: 20px; font-family: var(--font-mono);
+      font-weight: 700; cursor: pointer;
+    }
+    .kk-num:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .kk-toolrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .kk-toolrow .kk-btn { flex: 1 1 auto; }
+    .kk-note { font-size: 13px; color: var(--ink-3); line-height: 1.6; margin: 12px 0 0; }
+    .kk-note-good { color: #2a9d5b; }
+    .kk-note-warn { color: #d07a20; }
+    .kk-win { position: fixed; inset: 0; z-index: 50; background: rgba(6, 9, 18, .6); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .kk-win-card {
+      background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--radius-lg);
+      padding: 36px; text-align: center; box-shadow: var(--shadow-lg); max-width: 420px;
+    }
+    .kk-win-kicker { color: var(--accent); font-size: 13px; letter-spacing: 2px; margin: 0 0 8px; }
+    .kk-win-title { font-size: 32px; margin: 0 0 10px; }
+    .kk-win-sub { color: var(--ink-2); font-size: 15px; margin: 0 0 24px; line-height: 1.7; }
+    .kk-win-actions { display: flex; gap: 10px; justify-content: center; }
+    @media (max-width: 640px) {
+      .kk-stage { --kk-cell: clamp(40px, 13vw, 60px); }
+      .kk-modes { grid-template-columns: 1fr; }
+      .kk-body { flex-direction: column; align-items: center; }
+      .kk-board-wrap { margin: 0 auto; }
+      .kk-side { max-width: none; width: 100%; }
+      .kk-numrow { grid-template-columns: repeat(5, 1fr); }
+    }
+  </style>
+</GamePage>
