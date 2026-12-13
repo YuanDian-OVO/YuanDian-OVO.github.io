@@ -147,37 +147,37 @@ int main() {
   <p class="tt-status" id="status" role="status" aria-live="polite"><span class="dot"></span>等待输入</p>
 </ToolPage>
 
-<style>
-  :global(.md-preview.prose) {
+<style is:inline>
+  .md-preview.prose {
     max-width: none;
     margin-top: 0;
     font-size: 17px;
     line-height: 1.85;
   }
-  :global(.md-preview.prose) > * + * { margin-top: .95em; }
-  :global(.md-preview.prose) :first-child { margin-top: 0; }
-  :global(.md-preview.prose) h2 {
+  .md-preview.prose > * + * { margin-top: .95em; }
+  .md-preview.prose :first-child { margin-top: 0; }
+  .md-preview.prose h2 {
     margin-top: 1.5em;
     font-size: 27px;
     color: var(--accent);
     border-bottom-color: color-mix(in srgb, var(--accent) 28%, transparent);
   }
-  :global(.md-preview.prose) h3 {
+  .md-preview.prose h3 {
     margin-top: 1.3em;
     font-size: 21px;
     color: var(--accent-3);
   }
 
   /* 元素分类配色 */
-  :global(.md-preview.prose) code {
+  .md-preview.prose code {
     font-size: 15px;
     background: var(--accent-soft);
     border-color: color-mix(in srgb, var(--accent) 22%, transparent);
     color: var(--accent-2);
   }
-  :global(.md-preview.prose) li::marker { color: var(--accent); }
-  :global(.md-preview.prose) a { color: var(--accent); }
-  :global(.md-preview.prose) blockquote {
+  .md-preview.prose li::marker { color: var(--accent); }
+  .md-preview.prose a { color: var(--accent); }
+  .md-preview.prose blockquote {
     border-left-color: var(--accent-3);
     border-image: none;
     color: var(--ink-2);
@@ -186,37 +186,37 @@ int main() {
     padding: .5em 0 .5em 1.2em;
     border-radius: 0 10px 10px 0;
   }
-  :global(.md-preview.prose) hr {
+  .md-preview.prose hr {
     border: 0;
     height: 2px;
     background: var(--grad-line);
     opacity: .5;
   }
-  :global(.md-preview.prose) thead th {
+  .md-preview.prose thead th {
     color: var(--accent-2);
     background: var(--accent-soft);
     padding-left: 10px;
     padding-right: 10px;
     border-radius: 6px 6px 0 0;
   }
-  :global(.md-preview.prose) tbody td { padding-left: 10px; padding-right: 10px; }
-  :global(.md-preview.prose) table,
-  :global(.md-preview.prose) pre { font-size: 15.5px; }
+  .md-preview.prose tbody td { padding-left: 10px; padding-right: 10px; }
+  .md-preview.prose table,
+  .md-preview.prose pre { font-size: 15.5px; }
 
   /* 代码块：行号 + 语法高亮 */
-  :global(.md-preview.prose) pre.md-code {
+  .md-preview.prose pre.md-code {
     padding: 14px 0;
     line-height: 1.7;
     border-left: 3px solid var(--accent-3);
   }
-  :global(.md-preview.prose) pre.md-code code { display: block; background: none; border: 0; padding: 0; font-size: 15.5px; }
-  :global(.md-preview.prose) pre.md-code code span { color: inherit; }
-  :global(.md-preview.prose) .code-line { display: block; padding: 0 16px; }
-  :global(.md-preview.prose) .code-line.hl {
+  .md-preview.prose pre.md-code code { display: block; background: none; border: 0; padding: 0; font-size: 15.5px; }
+  .md-preview.prose pre.md-code code span { color: inherit; }
+  .md-preview.prose .code-line { display: block; padding: 0 16px; }
+  .md-preview.prose .code-line.hl {
     background: color-mix(in srgb, var(--accent) 14%, transparent);
     box-shadow: inset 3px 0 0 var(--accent);
   }
-  :global(.md-preview.prose) .ln {
+  .md-preview.prose .ln {
     display: inline-block;
     width: 2.2em;
     margin-right: 1em;
@@ -225,22 +225,22 @@ int main() {
     user-select: none;
     opacity: .7;
   }
-  :global(.md-preview.prose) .lc { white-space: pre; }
-  :global(.md-preview.prose) .tok-kw { color: var(--accent-3) !important; font-weight: 600; }
-  :global(.md-preview.prose) .tok-str { color: var(--ok) !important; }
-  :global(.md-preview.prose) .tok-com { color: var(--ink-4) !important; font-style: italic; }
-  :global(.md-preview.prose) .tok-num { color: var(--warn) !important; }
-  :global(.md-preview.prose) .tok-pre { color: var(--err) !important; }
+  .md-preview.prose .lc { white-space: pre; }
+  .md-preview.prose .tok-kw { color: var(--accent-3) !important; font-weight: 600; }
+  .md-preview.prose .tok-str { color: var(--ok) !important; }
+  .md-preview.prose .tok-com { color: var(--ink-4) !important; font-style: italic; }
+  .md-preview.prose .tok-num { color: var(--warn) !important; }
+  .md-preview.prose .tok-pre { color: var(--err) !important; }
 
   /* 数学公式 */
-  :global(.md-preview.prose) .md-math-inline { color: var(--accent-3); }
-  :global(.md-preview.prose) .md-math-block {
+  .md-preview.prose .md-math-inline { color: var(--accent-3); }
+  .md-preview.prose .md-math-block {
     text-align: center;
     color: var(--accent-3);
     overflow-x: auto;
     padding: .4em 0;
   }
-  :global(.md-preview.prose) .math-fallback {
+  .md-preview.prose .math-fallback {
     font-family: var(--font-mono);
     background: var(--paper-2);
     padding: .1em .5em;
@@ -248,14 +248,14 @@ int main() {
   }
 
   /* 洛谷折叠框四色 */
-  :global(.md-preview.prose) .md-callout {
+  .md-preview.prose .md-callout {
     border-radius: 12px;
     border: 1px solid;
     border-left-width: 4px;
     overflow: hidden;
     margin-block: 1em;
   }
-  :global(.md-preview.prose) .callout-title {
+  .md-preview.prose .callout-title {
     padding: .5em .9em;
     font-weight: 700;
     font-size: 16px;
@@ -265,55 +265,55 @@ int main() {
     align-items: center;
     gap: .45em;
   }
-  :global(.md-preview.prose) .callout-title::before { content: '▾'; font-size: .85em; transition: transform .2s; }
-  :global(.md-preview.prose) .md-callout.collapsed .callout-title::before { transform: rotate(-90deg); }
-  :global(.md-preview.prose) .callout-body { padding: .1em .9em .7em; }
-  :global(.md-preview.prose) .md-callout.collapsed .callout-body { display: none; }
-  :global(.md-preview.prose) .callout-body > * + * { margin-top: .6em; }
-  :global(.md-preview.prose) .callout-body :first-child { margin-top: 0; }
+  .md-preview.prose .callout-title::before { content: '▾'; font-size: .85em; transition: transform .2s; }
+  .md-preview.prose .md-callout.collapsed .callout-title::before { transform: rotate(-90deg); }
+  .md-preview.prose .callout-body { padding: .1em .9em .7em; }
+  .md-preview.prose .md-callout.collapsed .callout-body { display: none; }
+  .md-preview.prose .callout-body > * + * { margin-top: .6em; }
+  .md-preview.prose .callout-body :first-child { margin-top: 0; }
 
-  :global(.md-preview.prose) .callout-info {
+  .md-preview.prose .callout-info {
     border-color: color-mix(in srgb, var(--accent) 35%, transparent);
     border-left-color: var(--accent);
     background: color-mix(in srgb, var(--accent) 7%, transparent);
   }
-  :global(.md-preview.prose) .callout-info .callout-title { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-  :global(.md-preview.prose) .callout-success {
+  .md-preview.prose .callout-info .callout-title { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  .md-preview.prose .callout-success {
     border-color: color-mix(in srgb, var(--ok) 35%, transparent);
     border-left-color: var(--ok);
     background: color-mix(in srgb, var(--ok) 7%, transparent);
   }
-  :global(.md-preview.prose) .callout-success .callout-title { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
-  :global(.md-preview.prose) .callout-warning {
+  .md-preview.prose .callout-success .callout-title { color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+  .md-preview.prose .callout-warning {
     border-color: color-mix(in srgb, var(--warn) 40%, transparent);
     border-left-color: var(--warn);
     background: color-mix(in srgb, var(--warn) 8%, transparent);
   }
-  :global(.md-preview.prose) .callout-warning .callout-title { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
-  :global(.md-preview.prose) .callout-error {
+  .md-preview.prose .callout-warning .callout-title { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+  .md-preview.prose .callout-error {
     border-color: color-mix(in srgb, var(--err) 35%, transparent);
     border-left-color: var(--err);
     background: color-mix(in srgb, var(--err) 7%, transparent);
   }
-  :global(.md-preview.prose) .callout-error .callout-title { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
-  :global(.md-preview.prose) .callout-note {
+  .md-preview.prose .callout-error .callout-title { color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent); }
+  .md-preview.prose .callout-note {
     border-color: color-mix(in srgb, var(--accent-3) 35%, transparent);
     border-left-color: var(--accent-3);
     background: color-mix(in srgb, var(--accent-3) 7%, transparent);
   }
-  :global(.md-preview.prose) .callout-note .callout-title { color: var(--accent-3); background: color-mix(in srgb, var(--accent-3) 10%, transparent); }
+  .md-preview.prose .callout-note .callout-title { color: var(--accent-3); background: color-mix(in srgb, var(--accent-3) 10%, transparent); }
 
   /* 排版容器 */
-  :global(.md-preview.prose) .align-center { text-align: center; }
-  :global(.md-preview.prose) .align-right { text-align: right; }
-  :global(.md-preview.prose) .md-epigraph {
+  .md-preview.prose .align-center { text-align: center; }
+  .md-preview.prose .align-right { text-align: right; }
+  .md-preview.prose .md-epigraph {
     font-family: var(--font-serif);
     font-style: italic;
     color: var(--ink-3);
     padding-left: 1em;
     border-left: 2px solid var(--grad-line);
   }
-  :global(.md-preview.prose) .epigraph-from {
+  .md-preview.prose .epigraph-from {
     display: block;
     margin-top: .5em;
     text-align: right;
@@ -322,7 +322,7 @@ int main() {
   }
 
   /* 任务列表复选框 */
-  :global(.md-preview.prose) .task-cb {
+  .md-preview.prose .task-cb {
     appearance: none;
     -webkit-appearance: none;
     width: 1em;
@@ -333,8 +333,8 @@ int main() {
     vertical-align: -.12em;
     position: relative;
   }
-  :global(.md-preview.prose) .task-cb:checked { background: var(--accent); }
-  :global(.md-preview.prose) .task-cb:checked::after {
+  .md-preview.prose .task-cb:checked { background: var(--accent); }
+  .md-preview.prose .task-cb:checked::after {
     content: '✓';
     position: absolute;
     inset: 0;
@@ -345,11 +345,11 @@ int main() {
     align-items: center;
     justify-content: center;
   }
-  :global(.md-preview.prose) li:has(.task-cb) { list-style: none; margin-left: -1.2em; }
+  .md-preview.prose li:has(.task-cb) { list-style: none; margin-left: -1.2em; }
 
   /* Tuack 风格表格 */
-  :global(.md-preview.prose) table.cute-table th,
-  :global(.md-preview.prose) table.cute-table td { text-align: center; }
+  .md-preview.prose table.cute-table th,
+  .md-preview.prose table.cute-table td { text-align: center; }
 
   .preview-scroll {
     min-height: 340px;
