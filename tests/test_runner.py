@@ -38,6 +38,20 @@ def payload(meta=None, input_data=b"", expected=b""):
     return struct.pack(">I", len(encoded)) + encoded + input_data + expected
 
 
+def batch_metadata(cases=None, **changes):
+    result = {key: value for key, value in metadata().items() if key not in ("inputSize", "expectedSize")}
+    result["cases"] = cases if cases is not None else [{"name": "case 1", "inputSize": 0, "expectedSize": 0}]
+    result.update(changes)
+    return result
+
+
+def batch_payload(cases, **changes):
+    meta = batch_metadata([{"name": name, "inputSize": len(data), "expectedSize": len(expected)}
+                           for name, data, expected in cases], **changes)
+    encoded = json.dumps(meta).encode("utf-8")
+    return struct.pack(">I", len(encoded)) + encoded + b"".join(data + expected for _, data, expected in cases)
+
+
 class BoundedReader(io.BytesIO):
     def read(self, size=-1):
         if not 0 <= size <= runner.CHUNK_SIZE:
@@ -103,6 +117,216 @@ class ValidationTests(unittest.TestCase):
                 runner.validate_metadata(value)
 
 
+class BatchValidationTests(unittest.TestCase):
+    def test_valid_boundaries(self):
+        case = {"name": "x" * 200, "inputSize": runner.MAX_FILE, "expectedSize": runner.MAX_FILE}
+        runner.validate_batch_metadata(batch_metadata([case, case]))
+        runner.validate_batch_metadata(batch_metadata([{"name": "", "inputSize": 0, "expectedSize": 0}] * 100))
+
+    def test_case_fields_counts_and_total(self):
+        invalid = [None, [], {}, batch_metadata([]), batch_metadata([{}] * 101),
+                   batch_metadata(cases="bad"), batch_metadata([None]),
+                   batch_metadata([{"name": 5, "inputSize": 0, "expectedSize": 0}]),
+                   batch_metadata([{"name": "x" * 201, "inputSize": 0, "expectedSize": 0}]),
+                   batch_metadata([{"name": "\ud800", "inputSize": 0, "expectedSize": 0}]),
+                   batch_metadata([{"name": "a", "inputSize": True, "expectedSize": 0}]),
+                   batch_metadata([{"name": "a", "inputSize": -1, "expectedSize": 0}]),
+                   batch_metadata([{"name": "a", "inputSize": 0, "expectedSize": runner.MAX_FILE + 1}]),
+                   batch_metadata([{"name": "a", "inputSize": runner.MAX_FILE, "expectedSize": runner.MAX_FILE}] * 3),
+                   batch_metadata(code=4), batch_metadata(timeLimit=float("nan"))]
+        for value in invalid:
+            with self.subTest(value=repr(value)[:100]), self.assertRaises(runner.APIError):
+                runner.validate_batch_metadata(value)
+
+
+class BatchExecutionTests(unittest.TestCase):
+    def run_batch(self, script, cases, mode="tokens", setup=None):
+        instance = runner.Runner()
+        self.assertTrue(instance.begin())
+        instance.begin_batch(len(cases))
+        actual_monitor = instance.monitor
+        counts = {"compile": 0, "run": 0}
+
+        def monitor(command, directory, stdin, output, errors, limit):
+            if "-O2" in command:
+                counts["compile"] += 1
+                Path(output).write_bytes(b"")
+                Path(errors).write_bytes(b"")
+                return None, 0, 0
+            counts["run"] += 1
+            return actual_monitor([sys.executable, "-c", script], directory, stdin, output, errors, limit)
+
+        try:
+            with tempfile.TemporaryDirectory() as directory, mock.patch.object(instance, "monitor", monitor):
+                for index, (_, data, expected) in enumerate(cases, 1):
+                    Path(directory, "input-%d.bin" % index).write_bytes(data)
+                    Path(directory, "expected-%d.bin" % index).write_bytes(expected)
+                meta = batch_metadata([{"name": name, "inputSize": len(data), "expectedSize": len(expected)}
+                                       for name, data, expected in cases], mode=mode)
+                if setup:
+                    setup(instance)
+                result = instance.execute_batch(meta, directory)
+                return result, counts
+        finally:
+            instance.finish()
+
+    def test_compile_once_mixed_results_and_continue_after_re(self):
+        script = "import sys; n=int(sys.stdin.read()); sys.exit(7) if n<0 else print(n*2)"
+        result, counts = self.run_batch(script, [("first", b"2", b"4"), ("wrong", b"3", b"7"),
+                                                  ("crash", b"-1", b""), ("last", b"4", b"8")])
+        self.assertEqual(counts, {"compile": 1, "run": 4})
+        self.assertEqual([item["verdict"] for item in result["results"]], ["AC", "WA", "RE", "AC"])
+        self.assertEqual([item["index"] for item in result["results"]], [1, 2, 3, 4])
+        self.assertEqual(result["completed"], 4)
+        self.assertEqual(result["passed"], 2)
+        self.assertFalse(result["cancelled"])
+        self.assertIsNone(result["compileResult"])
+
+    def test_tle_then_ac_and_ole_then_ac(self):
+        result, _ = self.run_batch("import sys,time; n=int(sys.stdin.read()); time.sleep(5) if n else print('ok')",
+                                   [("slow", b"1", b""), ("fast", b"0", b"ok")])
+        self.assertEqual([item["verdict"] for item in result["results"]], ["TLE", "AC"])
+        with mock.patch.object(runner, "MAX_STDOUT", 8192):
+            result, _ = self.run_batch("import sys,os; n=int(sys.stdin.read()); os.write(1,b'x'*65536) if n else print('ok')",
+                                       [("large", b"1", b""), ("small", b"0", b"ok")])
+        self.assertEqual([item["verdict"] for item in result["results"]], ["OLE", "AC"])
+
+    def test_each_case_has_empty_distinct_working_directory(self):
+        script = ("from pathlib import Path; p=Path('marker'); print('dirty' if p.exists() else 'clean'); "
+                  "p.write_text('created')")
+        result, counts = self.run_batch(script, [("a", b"", b"clean"), ("b", b"", b"clean")])
+        self.assertEqual([item["verdict"] for item in result["results"]], ["AC", "AC"])
+        self.assertEqual(counts["compile"], 1)
+
+    def test_ce_and_compile_cancel_have_zero_cases(self):
+        for reason, code, verdict in ((None, 1, "CE"), ("CANCELLED", 1, "CANCELLED")):
+            instance = runner.Runner()
+            instance.begin()
+            instance.begin_batch(2)
+            try:
+                def failed(command, directory, stdin, output, errors, limit):
+                    Path(errors).write_bytes(b"compiler failure")
+                    return reason, code, 1
+                with tempfile.TemporaryDirectory() as directory, mock.patch.object(instance, "monitor", failed) as monitor:
+                    result = instance.execute_batch(batch_metadata([{}] * 2), directory)
+                self.assertEqual(result["results"], [])
+                self.assertEqual(result["completed"], 0)
+                self.assertEqual(result["compileResult"]["verdict"], verdict)
+                self.assertEqual(result["cancelled"], verdict == "CANCELLED")
+            finally:
+                instance.finish()
+
+    def test_cancel_second_keeps_first_never_starts_third_and_snapshots(self):
+        entered = threading.Event()
+        instance = runner.Runner()
+        instance.begin()
+        instance.begin_batch(3)
+        response = []
+        calls = []
+        def execute_case(meta, directory, executable, input_path, expected_path):
+            calls.append(str(directory))
+            if len(calls) == 1:
+                return instance.result("AC")
+            entered.set()
+            instance.cancel.wait(5)
+            return instance.result("CANCELLED")
+        try:
+            with tempfile.TemporaryDirectory() as directory, \
+                    mock.patch.object(instance, "compile", return_value=(Path(directory) / "program", None)), \
+                    mock.patch.object(instance, "execute_case", execute_case):
+                meta = batch_metadata([{"name": name} for name in ("one", "two", "three")])
+                worker = threading.Thread(target=lambda: response.append(instance.execute_batch(meta, directory)))
+                worker.start()
+                try:
+                    self.assertTrue(entered.wait(5))
+                    snapshot = instance.status()
+                    self.assertEqual(snapshot["batch"]["completed"], 1)
+                    self.assertEqual(snapshot["batch"]["currentIndex"], 2)
+                    snapshot["batch"]["results"][0]["verdict"] = "corrupted"
+                    self.assertEqual(instance.status()["batch"]["results"][0]["verdict"], "AC")
+                finally:
+                    instance.request_cancel()
+                    worker.join(5)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(len(calls), 2)
+                self.assertEqual([item["verdict"] for item in response[0]["results"]], ["AC", "CANCELLED"])
+                self.assertEqual(response[0]["completed"], 2)
+                self.assertEqual(response[0]["passed"], 1)
+                self.assertTrue(response[0]["cancelled"])
+        finally:
+            instance.finish()
+
+    def test_real_process_second_case_cancel_retains_first_and_skips_third(self):
+        workers = []
+        def setup(instance):
+            def stop_second():
+                deadline = time.monotonic() + 5
+                while time.monotonic() < deadline:
+                    state = instance.status()
+                    if state.get("batch", {}).get("currentIndex") == 2 and state["phase"] == "running":
+                        instance.request_cancel()
+                        return
+                    threading.Event().wait(0.005)
+            worker = threading.Thread(target=stop_second)
+            worker.start()
+            workers.append(worker)
+        result, counts = self.run_batch("import sys,time; n=int(sys.stdin.read()); time.sleep(20) if n else print('ok')",
+                                       [("first", b"0", b"ok"), ("second", b"1", b""), ("third", b"0", b"ok")], setup=setup)
+        for worker in workers:
+            worker.join(5)
+            self.assertFalse(worker.is_alive())
+        self.assertEqual([item["verdict"] for item in result["results"]], ["AC", "CANCELLED"])
+        self.assertEqual(result["completed"], 2)
+        self.assertEqual(result["passed"], 1)
+        self.assertTrue(result["cancelled"])
+        self.assertLessEqual(counts["run"], 2)
+
+    def test_finished_case_files_removed_before_next_case(self):
+        instance = runner.Runner()
+        instance.begin()
+        instance.begin_batch(2)
+        observed = []
+        try:
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                for index in (1, 2):
+                    (root / ("input-%d.bin" % index)).write_bytes(b"data")
+                    (root / ("expected-%d.bin" % index)).write_bytes(b"answer")
+                def execute_case(meta, working, executable, input_path, expected_path):
+                    working = Path(working)
+                    self.assertEqual(list(working.iterdir()), [])
+                    if observed:
+                        self.assertFalse(observed[0].exists())
+                        self.assertFalse((root / "input-1.bin").exists())
+                        self.assertFalse((root / "expected-1.bin").exists())
+                    observed.append(working)
+                    (working / "stdout.bin").write_bytes(b"output")
+                    return instance.result("AC")
+                with mock.patch.object(instance, "compile", return_value=(root / "program", None)), \
+                        mock.patch.object(instance, "execute_case", execute_case):
+                    result = instance.execute_batch(batch_metadata([{"name": "a"}, {"name": "b"}]), directory)
+                self.assertEqual(result["passed"], 2)
+                self.assertTrue(all(not path.exists() for path in observed))
+                self.assertFalse((root / "input-2.bin").exists())
+                self.assertFalse((root / "expected-2.bin").exists())
+        finally:
+            instance.finish()
+
+    def test_cancel_during_compare(self):
+        def setup(instance):
+            original = runner.compare_streams
+            def cancel_compare(expected, actual, mode, cancel):
+                instance.request_cancel()
+                return original(expected, actual, mode, cancel)
+            self.compare_patch = mock.patch.object(runner, "compare_streams", cancel_compare)
+            self.compare_patch.start()
+            self.addCleanup(self.compare_patch.stop)
+        result, counts = self.run_batch("print('ok')", [("a", b"", b"ok"), ("b", b"", b"ok")], setup=setup)
+        self.assertEqual([item["verdict"] for item in result["results"]], ["CANCELLED"])
+        self.assertEqual(counts["run"], 1)
+        self.assertTrue(result["cancelled"])
+
+
 class ExecutionTests(unittest.TestCase):
     """Use Python programs to exercise real subprocesses without depending on G++."""
     def run_script(self, script, expected=b"", mode="tokens", timeout=1, cancel_after=None):
@@ -135,7 +359,7 @@ class ExecutionTests(unittest.TestCase):
                 timer.cancel()
                 timer.join()
             instance.finish()
-            self.assertEqual(instance.status(), {"version": 1, "busy": False, "phase": "idle"})
+            self.assertEqual(instance.status(), {"version": 1, "capabilities": ["batch-v1"], "busy": False, "phase": "idle"})
 
     def test_ac_wa_re_and_elapsed(self):
         result = self.run_script("print('1 2')", b"1\n2")
@@ -283,7 +507,7 @@ class HTTPTests(unittest.TestCase):
     def test_status_auth_cors_and_host(self):
         status, headers, data = self.request("GET", "/status")
         self.assertEqual(status, 200)
-        self.assertEqual(data, {"version": 1, "busy": False, "phase": "idle"})
+        self.assertEqual(data, {"version": 1, "capabilities": ["batch-v1"], "busy": False, "phase": "idle"})
         self.assertEqual(headers["Access-Control-Allow-Origin"], runner.SITE)
         self.assertEqual(headers["Access-Control-Allow-Private-Network"], "true")
         self.assertEqual(self.request("GET", "/status", auth=False)[0], 401)
@@ -419,6 +643,129 @@ class HTTPTests(unittest.TestCase):
         self.assertFalse(Path(directories[0]).exists())
         self.assertFalse(self.server.runner.status()["busy"])
 
+    @unittest.skipUnless(shutil.which("g++"), "g++ is not installed")
+    def test_real_http_batch_ac_wa_ac_and_ce(self):
+        source = '#include <cstdio>\nint main(){int n; scanf("%d",&n); printf("%d\\n",n*2);}'
+        body = batch_payload([("one", b"2", b"4"), ("two", b"3", b"7"), ("three", b"4", b"8")], code=source)
+        status, _, result = self.request("POST", "/batch", body)
+        self.assertEqual(status, 200, result)
+        self.assertEqual([item["verdict"] for item in result["results"]], ["AC", "WA", "AC"], result)
+        self.assertEqual((result["total"], result["completed"], result["passed"]), (3, 3, 2))
+        self.assertFalse(result["cancelled"])
+        self.assertIsNone(result["compileResult"])
+        status, _, result = self.request("POST", "/batch", batch_payload([("bad", b"", b"")], code="bad source"))
+        self.assertEqual(status, 200)
+        self.assertEqual(result["compileResult"]["verdict"], "CE")
+        self.assertEqual(result["results"], [])
+        self.assertFalse(result["cancelled"])
+
+    def test_batch_upload_layout_auth_lengths_and_cleanup(self):
+        directories = []
+        def execute(meta, directory):
+            directories.append(directory)
+            self.assertEqual([case["name"] for case in meta["cases"]], ["a", "b"])
+            for index, data, expected in ((1, b"one", b"1"), (2, b"two", b"22")):
+                self.assertEqual(Path(directory, "input-%d.bin" % index).read_bytes(), data)
+                self.assertEqual(Path(directory, "expected-%d.bin" % index).read_bytes(), expected)
+            return self.server.runner.batch_result()
+        body = batch_payload([("a", b"one", b"1"), ("b", b"two", b"22")])
+        self.assertEqual(self.request("POST", "/batch", body, auth=False)[0], 401)
+        with mock.patch.object(self.server.runner, "execute_batch", execute):
+            status, _, result = self.request("POST", "/batch", body)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["total"], 2)
+        self.assertFalse(Path(directories[0]).exists())
+        self.assertNotIn("batch", self.server.runner.status())
+        invalid = [batch_payload([]), batch_payload([("a" * 201, b"", b"")]),
+                   payload(batch_metadata([{"name": "a", "inputSize": 10, "expectedSize": 0}]))]
+        for value in invalid:
+            self.assertEqual(self.request("POST", "/batch", value)[0], 400)
+        for endpoint, maximum in (("/run", runner.MAX_REQUEST), ("/batch", runner.MAX_BATCH_REQUEST)):
+            self.assertEqual(self.request("POST", endpoint, b"", headers={"Content-Length": str(maximum + 1)})[0], 413)
+        self.assertEqual(self.request("OPTIONS", "/batch", auth=False)[0], 200)
+
+    def test_batch_status_cancel_retains_completed_result(self):
+        entered = threading.Event()
+        def execute(meta, directory):
+            with self.server.runner.state_lock:
+                self.server.runner.batch["results"].append({"index": 1, "name": "first", **self.server.runner.result("AC")})
+                self.server.runner.batch["completed"] = 1
+                self.server.runner.batch["currentIndex"] = 2
+            self.server.runner.set_phase("running")
+            entered.set()
+            self.server.runner.cancel.wait(5)
+            return self.server.runner.batch_result()
+        responses = []
+        body = batch_payload([("first", b"", b""), ("second", b"", b"")])
+        with mock.patch.object(self.server.runner, "execute_batch", execute):
+            worker = threading.Thread(target=lambda: responses.append(self.request("POST", "/batch", body)))
+            worker.start()
+            try:
+                self.assertTrue(entered.wait(5))
+                status, _, current = self.request("GET", "/status")
+                self.assertEqual(current["batch"]["completed"], 1)
+                self.assertEqual(current["batch"]["currentIndex"], 2)
+                self.assertEqual(current["batch"]["results"][0]["verdict"], "AC")
+                self.assertEqual(self.request("POST", "/run", payload())[0], 409)
+                self.request("POST", "/cancel")
+                worker.join(5)
+                self.assertFalse(worker.is_alive())
+                self.assertTrue(responses[0][2]["cancelled"])
+                self.assertEqual(responses[0][2]["completed"], 1)
+            finally:
+                self.server.runner.request_cancel()
+                worker.join(5)
+
+    def test_batch_cancel_during_upload_and_disconnect_cleanup(self):
+        for disconnect in (False, True):
+            meta = batch_metadata([{"name": "a", "inputSize": 1000, "expectedSize": 0}])
+            encoded = json.dumps(meta).encode()
+            prefix = struct.pack(">I", len(encoded)) + encoded
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as connection:
+                header = ("POST /batch HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer private-test-token\r\nContent-Length: %d\r\n\r\n" % (self.port, len(prefix) + 1000)).encode()
+                connection.sendall(header + prefix + b"partial")
+                deadline = time.monotonic() + 5
+                while "batch" not in self.server.runner.status() and time.monotonic() < deadline:
+                    threading.Event().wait(0.01)
+                self.assertIn("batch", self.server.runner.status())
+                if disconnect:
+                    connection.shutdown(socket.SHUT_WR)
+                else:
+                    self.request("POST", "/cancel")
+                response = http.client.HTTPResponse(connection)
+                response.begin()
+                result = json.loads(response.read())
+                self.assertEqual(response.status, 400 if disconnect else 200)
+                if not disconnect:
+                    self.assertTrue(result["cancelled"])
+                    self.assertEqual(result["results"], [])
+                    self.assertEqual(result["compileResult"]["verdict"], "CANCELLED")
+            self.assertFalse(self.server.runner.status()["busy"])
+
+    def test_batch_disconnect_cancels_execution(self):
+        entered = threading.Event()
+        completed = threading.Event()
+        directories = []
+        def execute(meta, directory):
+            directories.append(directory)
+            entered.set()
+            self.server.runner.cancel.wait(5)
+            completed.set()
+            return self.server.runner.batch_result()
+        with mock.patch.object(self.server.runner, "execute_batch", execute):
+            connection = socket.create_connection(("127.0.0.1", self.port), timeout=5)
+            body = batch_payload([("a", b"", b"")])
+            header = ("POST /batch HTTP/1.1\r\nHost: 127.0.0.1:%d\r\nAuthorization: Bearer private-test-token\r\nContent-Length: %d\r\n\r\n" % (self.port, len(body))).encode()
+            try:
+                connection.sendall(header + body)
+                self.assertTrue(entered.wait(5))
+            finally:
+                connection.close()
+            self.assertTrue(completed.wait(5))
+            self.assertTrue(self.server.runner.lock.acquire(timeout=5))
+            self.server.runner.lock.release()
+        self.assertFalse(Path(directories[0]).exists())
+
     def test_upload_timeout_recovers(self):
         with mock.patch.object(runner, "BODY_TIMEOUT", 0.1):
             with socket.create_connection(("127.0.0.1", self.port), timeout=5) as connection:
@@ -482,6 +829,32 @@ class CompilerIntegrationTests(unittest.TestCase):
         self.assertEqual(result["verdict"], "CE")
         self.assertTrue(result["diagnostics"])
         self.assertIsNone(result["elapsedMs"])
+
+    def test_real_gpp_batch_compiles_once_reuses_executable_and_isolates_cwd(self):
+        source = ('#include <cstdio>\nint main(){FILE* f=fopen("marker","r"); '
+                  'if(f){fclose(f); return 9;} f=fopen("marker","w"); fclose(f); '
+                  'int n; scanf("%d",&n); printf("%d\\n",n*2);}')
+        instance = runner.Runner(shutil.which("g++"))
+        instance.begin()
+        instance.begin_batch(3)
+        calls = []
+        original = instance.monitor
+        def monitor(command, *args):
+            calls.append(command)
+            return original(command, *args)
+        try:
+            with tempfile.TemporaryDirectory() as directory, mock.patch.object(instance, "monitor", monitor):
+                for index, data, expected in ((1, b"2", b"4"), (2, b"3", b"7"), (3, b"5", b"10")):
+                    Path(directory, "input-%d.bin" % index).write_bytes(data)
+                    Path(directory, "expected-%d.bin" % index).write_bytes(expected)
+                result = instance.execute_batch(batch_metadata([{"name": str(i)} for i in range(3)], code=source), directory)
+            self.assertEqual([item["verdict"] for item in result["results"]], ["AC", "WA", "AC"], result)
+            self.assertEqual(sum("-O2" in command for command in calls), 1)
+            self.assertEqual(len(calls), 4)
+            self.assertEqual(calls[1], calls[2])
+            self.assertEqual(calls[2], calls[3])
+        finally:
+            instance.finish()
 
     def test_real_gpp_standards_and_re(self):
         for standard in ("c++20", "c++23"):

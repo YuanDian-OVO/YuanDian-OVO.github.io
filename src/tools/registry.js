@@ -55,7 +55,7 @@ export const TOOLS = [
     slug: 'judge',
     title: '大样例测试器',
     en: 'OI SAMPLE TESTER',
-    desc: '放入 C++ 程序与样例文件，在本机运行并自动比对答案。',
+    desc: '放入 C++ 程序与多组样例，编译一次，批量运行并比对答案。',
     category: 'oi',
     icon: 'code',
     tags: ['OI', '大样例', '程序测试', '本地运行'],

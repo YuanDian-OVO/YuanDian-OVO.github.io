@@ -6,12 +6,17 @@ permissions. This runner is NOT a security sandbox. Large input, expected
 answers, output, and comparisons are streamed through temporary disk files.
 
 POST /run: uint32 big-endian metadata byte length, UTF-8 JSON metadata,
-inputSize raw bytes, expectedSize raw bytes. Every GET/POST needs the startup
-Bearer token; the token belongs in the URL fragment, never a request URL.
+inputSize raw bytes, expectedSize raw bytes. POST /batch uses the same prefix
+with cases:[{name,inputSize,expectedSize}], followed by each input/answer pair.
+It compiles once and runs up to 100 cases sequentially in fresh working dirs.
+GET /status advertises batch-v1 and returns completed results while active.
+Every GET/POST needs the startup Bearer token; the token belongs in the URL
+fragment, never a request URL.
 """
 
 import argparse
 import contextlib
+import copy
 import ctypes
 import hmac
 import http.server
@@ -41,6 +46,9 @@ MAX_METADATA = 2 * 1024 * 1024
 MAX_SOURCE = 1024 * 1024
 MAX_FILE = 512 * 1024 * 1024
 MAX_REQUEST = 4 + MAX_METADATA + 2 * MAX_FILE
+MAX_CASES = 100
+MAX_BATCH_BYTES = 2 * 1024 * 1024 * 1024
+MAX_BATCH_REQUEST = 4 + MAX_METADATA + MAX_BATCH_BYTES
 MAX_STDOUT = 256 * 1024 * 1024
 MAX_STDERR = 2 * 1024 * 1024
 MAX_DIAGNOSTICS = 16 * 1024
@@ -91,6 +99,37 @@ def validate_metadata(metadata):
             raise APIError(400, key + " must be a nonnegative integer.")
         if value > MAX_FILE:
             raise APIError(413, key + " exceeds 512 MiB.")
+    return metadata
+
+
+def validate_batch_metadata(metadata):
+    """Batch fields share /run limits; declared raw bytes are capped cumulatively."""
+    if not isinstance(metadata, dict):
+        raise APIError(400, "Metadata must be a JSON object.")
+    validate_metadata({**metadata, "inputSize": 0, "expectedSize": 0})
+    cases = metadata.get("cases")
+    if not isinstance(cases, list) or not 1 <= len(cases) <= MAX_CASES:
+        raise APIError(400, "cases must contain 1 to 100 cases.")
+    total = 0
+    for case in cases:
+        if not isinstance(case, dict):
+            raise APIError(400, "Every case must be an object.")
+        name = case.get("name")
+        if not isinstance(name, str) or len(name) > 200:
+            raise APIError(400, "Case name must be a string of at most 200 characters.")
+        try:
+            name.encode("utf-8")
+        except UnicodeError:
+            raise APIError(400, "Case name must contain valid Unicode.") from None
+        for key in ("inputSize", "expectedSize"):
+            value = case.get(key)
+            if type(value) is not int or value < 0:
+                raise APIError(400, "Case " + key + " must be a nonnegative integer.")
+            if value > MAX_FILE:
+                raise APIError(413, "Case " + key + " exceeds 512 MiB.")
+            total += value
+    if total > MAX_BATCH_BYTES:
+        raise APIError(413, "Batch input and expected answers exceed 2 GiB in total.")
     return metadata
 
 
@@ -313,6 +352,7 @@ class Runner:
         self.cancel = threading.Event()
         self.busy = False
         self.phase = "idle"
+        self.batch = None
 
     def begin(self):
         if not self.lock.acquire(blocking=False):
@@ -320,11 +360,13 @@ class Runner:
         with self.state_lock:
             self.cancel.clear()
             self.busy, self.phase = True, "uploading"
+            self.batch = None
         return True
 
     def finish(self):
         with self.state_lock:
             self.busy, self.phase = False, "idle"
+            self.batch = None
         self.lock.release()
 
     def set_phase(self, phase):
@@ -333,7 +375,24 @@ class Runner:
 
     def status(self):
         with self.state_lock:
-            return {"version": VERSION, "busy": self.busy, "phase": self.phase}
+            value = {"version": VERSION, "capabilities": ["batch-v1"],
+                     "busy": self.busy, "phase": self.phase}
+            if self.batch is not None:
+                value["batch"] = copy.deepcopy(self.batch)
+            return value
+
+    def begin_batch(self, total):
+        with self.state_lock:
+            self.batch = {"total": total, "completed": 0, "currentIndex": None, "results": []}
+
+    def batch_result(self, compile_result=None):
+        with self.state_lock:
+            results = copy.deepcopy(self.batch["results"])
+            return {"results": results, "total": self.batch["total"], "completed": len(results),
+                    "passed": sum(item["verdict"] == "AC" for item in results),
+                    "cancelled": self.cancel.is_set() or any(item["verdict"] == "CANCELLED" for item in results)
+                    or (compile_result is not None and compile_result["verdict"] == "CANCELLED"),
+                    "compileResult": compile_result}
 
     def request_cancel(self):
         with self.state_lock:
@@ -381,13 +440,11 @@ class Runner:
             # Re-encoding the replacement-decoded string never exceeds 16 KiB.
             return stream.read(MAX_DIAGNOSTICS).decode("utf-8", "replace").encode("utf-8")[:MAX_DIAGNOSTICS].decode("utf-8", "ignore")
 
-    def execute(self, metadata, directory):
-        """Execute already validated, disk-backed upload in an owned temp directory."""
+    def compile(self, metadata, directory):
+        """Return (executable, None) on success, otherwise a bounded compile result."""
         directory = Path(directory)
-        output, errors = directory / "stdout.bin", directory / "stderr.bin"
         compile_out, compile_err = directory / "compiler.out", directory / "compiler.err"
         executable = directory / ("program.exe" if os.name == "nt" else "program")
-        elapsed = None
         try:
             _check_cancel(self.cancel)
             (directory / "main.cpp").write_bytes(metadata["code"].encode("utf-8"))
@@ -396,13 +453,31 @@ class Runner:
                 [self.compiler, "-std=" + metadata["standard"], "-O2", "main.cpp", "-o", str(executable)],
                 str(directory), subprocess.DEVNULL, compile_out, compile_err, COMPILE_TIMEOUT)
             diagnostic = self.diagnostics(compile_err)
+            _check_cancel(self.cancel)
             if reason == "CANCELLED":
-                return self.result("CANCELLED", message="Compilation cancelled.", diagnostics=diagnostic)
+                return None, self.result("CANCELLED", message="Compilation cancelled.", diagnostics=diagnostic)
             if reason or code != 0:
                 message = "Compilation timed out (30 seconds)." if reason == "TLE" else "Compilation failed."
-                return self.result("CE", message=message, diagnostics=diagnostic)
+                return None, self.result("CE", message=message, diagnostics=diagnostic)
+            return executable, None
+        except Cancelled:
+            return None, self.result("CANCELLED", message="Compilation cancelled.")
+        except FileNotFoundError:
+            return None, self.result("ERROR", message="Compiler not found. Install G++ or use --compiler with its full path.")
+        except OSError as error:
+            return None, self.result("ERROR", message="Local compilation failed: " + type(error).__name__ + ".")
+
+    def execute_case(self, metadata, directory, executable, input_path=None, expected_path=None):
+        """Execute using an explicit working directory and streamed stdin/answer files."""
+        directory = Path(directory)
+        output, errors = directory / "stdout.bin", directory / "stderr.bin"
+        input_path = Path(input_path) if input_path is not None else directory / "input.bin"
+        expected_path = Path(expected_path) if expected_path is not None else directory / "expected.bin"
+        elapsed = None
+        try:
+            _check_cancel(self.cancel)
             self.set_phase("running")
-            with open(directory / "input.bin", "rb") as input_stream:
+            with open(input_path, "rb") as input_stream:
                 reason, code, elapsed = self.monitor([str(executable)], str(directory), input_stream,
                                                     output, errors, metadata["timeLimit"])
             size = output.stat().st_size
@@ -413,19 +488,51 @@ class Runner:
             if code != 0:
                 return self.result("RE", elapsed, size, "Program exited with code " + str(code) + ".", diagnostic)
             self.set_phase("comparing")
-            with open(directory / "expected.bin", "rb") as expected, open(output, "rb") as actual:
+            with open(expected_path, "rb") as expected, open(output, "rb") as actual:
                 difference = compare_streams(expected, actual, metadata["mode"], self.cancel)
+            _check_cancel(self.cancel)
             return self.result("WA" if difference else "AC", elapsed, size,
                                "Output differs." if difference else "Output matches.", diagnostic, difference)
         except Cancelled:
             return self.result("CANCELLED", elapsed, output.stat().st_size if output.exists() else 0,
                                "Task cancelled.")
         except FileNotFoundError:
-            if self.phase == "compiling":
-                return self.result("ERROR", message="Compiler not found. Install G++ or use --compiler with its full path.")
             return self.result("ERROR", elapsed, message="Local execution file was not found.")
         except OSError as error:
             return self.result("ERROR", elapsed, message="Local execution failed: " + type(error).__name__ + ".")
+
+    def execute(self, metadata, directory):
+        """Keep the version-1 single-case entry point and result shape."""
+        executable, failure = self.compile(metadata, directory)
+        return failure if failure is not None else self.execute_case(metadata, directory, executable)
+
+    def execute_batch(self, metadata, directory):
+        directory = Path(directory)
+        executable, failure = self.compile(metadata, directory)
+        if failure is not None:
+            return self.batch_result(failure)
+        for index, case in enumerate(metadata["cases"], 1):
+            # Cancellation and admission of the next case share the same lock.
+            with self.state_lock:
+                if self.cancel.is_set():
+                    break
+                self.batch["currentIndex"] = index
+            # Uploaded stdin/answers live outside the initially empty program cwd.
+            with tempfile.TemporaryDirectory(prefix="work-" + str(index) + "-", dir=directory) as working:
+                result = self.execute_case(metadata, working, executable,
+                                           directory / ("input-" + str(index) + ".bin"),
+                                           directory / ("expected-" + str(index) + ".bin"))
+            # Release this case's uploads and output before starting the next one.
+            # Otherwise 100 individually capped outputs could accumulate 25 GiB.
+            (directory / ("input-" + str(index) + ".bin")).unlink(missing_ok=True)
+            (directory / ("expected-" + str(index) + ".bin")).unlink(missing_ok=True)
+            with self.state_lock:
+                self.batch["results"].append({"index": index, "name": case["name"], **result})
+                self.batch["completed"] = len(self.batch["results"])
+                self.batch["currentIndex"] = None
+            if result["verdict"] == "CANCELLED":
+                break
+        return self.batch_result()
 
 
 class JudgeServer(http.server.ThreadingHTTPServer):
@@ -498,8 +605,8 @@ class JudgeHandler(http.server.BaseHTTPRequestHandler):
                 self._content_length(allow_missing=True, maximum=0)
                 self.server.runner.request_cancel()
                 self._json(200, {"message": "Cancellation requested."})
-            elif method == "POST" and self.path == "/run":
-                self._run()
+            elif method == "POST" and self.path in ("/run", "/batch"):
+                self._run(batch=self.path == "/batch")
             else:
                 raise APIError(404, "Unknown endpoint.")
         except APIError as error:
@@ -514,9 +621,9 @@ class JudgeHandler(http.server.BaseHTTPRequestHandler):
     def handle_expect_100(self):
         try:
             self._guard()
-            if self.path != "/run":
+            if self.path not in ("/run", "/batch"):
                 raise APIError(400, "Unexpected request body.")
-            self._content_length()
+            self._content_length(maximum=MAX_BATCH_REQUEST if self.path == "/batch" else MAX_REQUEST)
         except APIError as error:
             self._json(error.status, {"message": str(error)})
             return False
@@ -581,8 +688,8 @@ class JudgeHandler(http.server.BaseHTTPRequestHandler):
                 destination.write(chunk)
                 size -= len(chunk)
 
-    def _run(self):
-        length = self._content_length()
+    def _run(self, batch=False):
+        length = self._content_length(maximum=MAX_BATCH_REQUEST if batch else MAX_REQUEST)
         if length < 4:
             raise APIError(400, "Body must begin with a four-byte metadata length.")
         runner = self.server.runner
@@ -600,11 +707,23 @@ class JudgeHandler(http.server.BaseHTTPRequestHandler):
                     metadata = json.loads(self._read_exact(metadata_size, deadline).decode("utf-8"))
                 except (ValueError, UnicodeError, RecursionError):
                     raise APIError(400, "Metadata must be valid UTF-8 JSON.") from None
-                validate_metadata(metadata)
-                if length != 4 + metadata_size + metadata["inputSize"] + metadata["expectedSize"]:
+                if batch:
+                    validate_batch_metadata(metadata)
+                    cases = metadata["cases"]
+                    raw_size = sum(case["inputSize"] + case["expectedSize"] for case in cases)
+                else:
+                    validate_metadata(metadata)
+                    cases = [metadata]
+                    raw_size = metadata["inputSize"] + metadata["expectedSize"]
+                if length != 4 + metadata_size + raw_size:
                     raise APIError(400, "Content-Length does not match metadata sizes.")
-                self._copy(Path(directory) / "input.bin", metadata["inputSize"], deadline)
-                self._copy(Path(directory) / "expected.bin", metadata["expectedSize"], deadline)
+                if batch:
+                    runner.begin_batch(len(cases))
+                for index, case in enumerate(cases, 1):
+                    suffix = "-" + str(index) if batch else ""
+                    self._copy(Path(directory) / ("input" + suffix + ".bin"), case["inputSize"], deadline)
+                    self._copy(Path(directory) / ("expected" + suffix + ".bin"), case["expectedSize"], deadline)
+                _check_cancel(runner.cancel)
                 self.connection.settimeout(BODY_TIMEOUT)
                 stopped = threading.Event()
 
@@ -622,12 +741,18 @@ class JudgeHandler(http.server.BaseHTTPRequestHandler):
                 watcher = threading.Thread(target=watch_disconnect, daemon=True)
                 watcher.start()
                 try:
-                    result = runner.execute(metadata, directory)
+                    result = runner.execute_batch(metadata, directory) if batch else runner.execute(metadata, directory)
                 finally:
                     stopped.set()
                     watcher.join()
         except Cancelled:
-            result = runner.result("CANCELLED", message="Upload cancelled.")
+            cancelled = runner.result("CANCELLED", message="Upload cancelled.")
+            if batch:
+                if runner.batch is None:
+                    runner.begin_batch(0)  # Cancelled before metadata identified the cases.
+                result = runner.batch_result(cancelled)
+            else:
+                result = cancelled
         finally:
             runner.finish()
         self._json(200, result)
