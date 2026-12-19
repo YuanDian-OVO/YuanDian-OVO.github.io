@@ -1715,19 +1715,31 @@ html[data-density='compact'] .hall-foot {
 /* ---------- 18. Game studio polish ----------
    游戏页只在自己的命名空间内提升层次，棋盘和动态画布继续由各游戏掌控。 */
 .game-page-shell .tt {
-  gap: 26px;
-  margin-top: 30px;
+  gap: 20px;
+  margin-top: 38px;
 }
 .game-page-shell .tt-panel {
+  position: relative;
+  isolation: isolate;
   border-color: var(--line);
-  background: var(--paper);
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+  background: var(--glass);
+  box-shadow: var(--shadow-lg);
+}
+.game-page-shell .tt-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+  background: var(--line-2);
+  opacity: .65;
+  z-index: 0;
 }
 .game-page-shell .tt-head {
+  position: relative;
+  z-index: 1;
   padding: 14px 18px;
-  background: var(--paper-2);
+  background: var(--glass-2);
 }
 .game-page-shell .tt-label {
   color: var(--ink-2);
@@ -1737,15 +1749,12 @@ html[data-density='compact'] .hall-foot {
 .game-page-shell .tt-btn {
   min-height: 40px;
   border-color: var(--line-2);
-  border-radius: var(--radius-sm);
-  background: var(--paper);
+  background: var(--glass-2);
   box-shadow: none;
 }
 .game-page-shell .tt-btn:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2));
-  background: var(--paper-2);
   box-shadow: none;
-  transform: none;
 }
 .game-page-shell .tt-btn.primary {
   box-shadow: none;
@@ -1758,9 +1767,10 @@ html[data-density='compact'] .hall-foot {
   box-shadow: none;
 }
 .game-page-shell .tt-status {
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--glass-2);
 }
 .game-page-shell .prose-tool {
   padding: 30px 0 0;
@@ -1772,191 +1782,13 @@ html[data-density='compact'] .hall-foot {
 }
 
 @media (max-width: 680px) {
-  .game-page-shell .tt { margin-top: 22px; gap: 18px; }
+  .game-page-shell .tt { margin-top: 28px; gap: 14px; }
   .game-page-shell .tt-head { padding-inline: 14px; }
 }
 
-/* ---------- 19. Game-specific color system ----------
-   每款游戏只认自己的主色。结构仍由各游戏页面掌控，颜色负责告诉玩家「我正在什么桌面上」。 */
-.game-page-shell[data-game],
-.rule-page-shell[data-game],
-.hall-card[data-game] {
-  --grad: var(--accent);
-  --grad-soft: var(--accent-soft);
-  --grad-line: var(--accent);
-  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-
-/* 穿格：橙色粉笔线，像在纸上画函数。 */
-.game-page-shell[data-game="chuange"],
-.rule-page-shell[data-game="chuange"],
-.hall-card[data-game="chuange"] {
-  --accent: #c56a3b;
-  --accent-2: #9b4b2b;
-  --accent-3: #e3a05f;
-}
-
-/* 门路工坊：青绿色信号灯。 */
-.game-page-shell[data-game="gate-workshop"],
-.rule-page-shell[data-game="gate-workshop"],
-.hall-card[data-game="gate-workshop"] {
-  --accent: #2e8587;
-  --accent-2: #1d6268;
-  --accent-3: #72c8bd;
-}
-
-/* 进位：铜色芯片和散热片。 */
-.game-page-shell[data-game="carry"],
-.rule-page-shell[data-game="carry"],
-.hall-card[data-game="carry"] {
-  --accent: #bd6d32;
-  --accent-2: #8f481f;
-  --accent-3: #e0a354;
-}
-
-/* 磁带：旧磁带的铁锈红。 */
-.game-page-shell[data-game="tape"],
-.rule-page-shell[data-game="tape"],
-.hall-card[data-game="tape"] {
-  --accent: #a6543d;
-  --accent-2: #783c2f;
-  --accent-3: #d58958;
-}
-
-/* 24 点：牌桌上的朱砂红。 */
-.game-page-shell[data-game="twentyfour"],
-.rule-page-shell[data-game="twentyfour"],
-.hall-card[data-game="twentyfour"] {
-  --accent: #b23f59;
-  --accent-2: #822a42;
-  --accent-3: #e0927c;
-}
-
-/* 重力四子棋：红棋落下时的高对比红。 */
-.game-page-shell[data-game="connect-four"],
-.rule-page-shell[data-game="connect-four"],
-.hall-card[data-game="connect-four"] {
-  --accent: #d05243;
-  --accent-2: #9f332b;
-  --accent-3: #f0a65b;
-}
-
-/* 步步为营：木棋盘边缘的青黛色。 */
-.game-page-shell[data-game="quoridor"],
-.rule-page-shell[data-game="quoridor"],
-.hall-card[data-game="quoridor"] {
-  --accent: #3f7f70;
-  --accent-2: #2b5b53;
-  --accent-3: #8bbca1;
-}
-
-/* 五子棋：墨蓝棋盘配木色星位。 */
-.game-page-shell[data-game="gomoku"],
-.rule-page-shell[data-game="gomoku"],
-.hall-card[data-game="gomoku"] {
-  --accent: #596fa7;
-  --accent-2: #3d4e82;
-  --accent-3: #c4955d;
-}
-
-/* 算式数独：紫色铅笔标记。 */
-.game-page-shell[data-game="kenken"],
-.rule-page-shell[data-game="kenken"],
-.hall-card[data-game="kenken"] {
-  --accent: #7566a8;
-  --accent-2: #554782;
-  --accent-3: #d0a55d;
-}
-
-/* 暗箱交易：与交易桌一致的青绿主色，琥珀色继续只表示价格。 */
-.game-page-shell[data-game="dark-market"],
-.rule-page-shell[data-game="dark-market"],
-.hall-card[data-game="dark-market"] {
-  --accent: #1d9c91;
-  --accent-2: #127068;
-  --accent-3: #d7a14f;
-}
-
-.game-page-shell[data-game] .game-head-dot,
-.rule-page-shell[data-game] .rule-head-kicker,
-.game-page-shell[data-game] .game-head-meta b {
-  color: var(--accent);
-}
-.game-page-shell[data-game] .game-head-dot {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.game-page-shell[data-game] .tt-btn.primary,
-.game-page-shell[data-game] .tt-btn.primary:hover {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-.game-page-shell[data-game] .tt-btn:hover,
-.game-page-shell[data-game] .tt-input:focus,
-.game-page-shell[data-game] .tt-select:focus {
-  border-color: var(--accent);
-}
-.game-page-shell[data-game] .tt-input:focus,
-.game-page-shell[data-game] .tt-select:focus {
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-.game-page-shell[data-game] .tt-panel {
-  border-top: 2px solid color-mix(in srgb, var(--accent) 70%, var(--line));
-}
-.rule-page-shell[data-game] .rule-head-kicker {
-  border-left-color: var(--accent);
-}
-.rule-page-shell[data-game] .rule-toc a:hover,
-.rule-page-shell[data-game] .rule-toc a.is-active,
-.rule-page-shell[data-game] .rule-back,
-.rule-page-shell[data-game] .rule-body a {
-  color: var(--accent);
-}
-.hall-card[data-game] {
-  border-top: 2px solid color-mix(in srgb, var(--accent) 72%, var(--line));
-}
-.hall-card[data-game] .hall-tag,
-.hall-card[data-game] .hall-rules,
-.hall-card[data-game] .hall-play {
-  color: var(--accent);
-}
-
-/* ---------- 21. Quiet game shell ----------
-   减少重复的色条、厚重标题栏和留白，把注意力留给游戏本体。 */
-.game-page-shell .tt {
-  gap: 20px;
-  margin-top: 20px;
-}
-.game-page-shell .tt-panel {
-  border-top-width: 1px;
-  border-top-color: var(--line);
-  border-radius: 8px;
-}
-.game-page-shell .tt-head {
-  padding: 11px 14px;
-  background: transparent;
-  border-bottom: 1px solid var(--line);
-}
-.game-page-shell .prose-tool {
-  padding-top: 22px;
-}
-.game-page-shell .credit {
-  background: transparent;
-  box-shadow: none;
-}
-
-@media (max-width: 680px) {
-  .game-page-shell .tt {
-    gap: 16px;
-    margin-top: 16px;
-  }
-  .game-page-shell .tt-head {
-    padding-inline: 12px;
-  }
-}
-
-/* ---------- 20. Unified game palette ----------
-   游戏大厅、单机页和规则页共用一套深蓝 / 冷白 / 蓝紫色调；状态色只保留给反馈本身。 */
+/* ---------- 19. Calm blue violet game palette ----------
+   保留原有页面结构，只给游戏区域一套克制的蓝紫色。 */
+.games-catalog,
 .game-page-shell[data-game],
 .rule-page-shell[data-game],
 .hall-card[data-game] {
@@ -1967,6 +1799,15 @@ html[data-density='compact'] .hall-foot {
   --grad: #8179e8;
   --grad-soft: color-mix(in srgb, #8179e8 16%, transparent);
   --grad-line: #8179e8;
+}
+.games-catalog {
+  --paper: #17223c;
+  --paper-2: #1d2b49;
+  --ink: #f0efff;
+  --ink-2: #bdc0d7;
+  --ink-3: #9298b5;
+  --ink-4: #707796;
+  background: #0d1428;
 }
 html[data-theme='dark'] .game-page-shell[data-game],
 html[data-theme='dark'] .rule-page-shell[data-game] {
@@ -1979,6 +1820,7 @@ html[data-theme='dark'] .rule-page-shell[data-game] {
   --ink-3: #9298b5;
   --ink-4: #707796;
 }
+html[data-theme='light'] .games-catalog,
 html[data-theme='light'] .game-page-shell[data-game],
 html[data-theme='light'] .rule-page-shell[data-game] {
   --paper: #fbfbff;
@@ -1989,64 +1831,30 @@ html[data-theme='light'] .rule-page-shell[data-game] {
   --ink-2: #626783;
   --ink-3: #7d829e;
   --ink-4: #9da2bb;
-}
-.game-page-shell[data-game] .tt-panel {
-  border-top-color: color-mix(in srgb, var(--accent) 72%, var(--line));
-  box-shadow: none;
+  background: #f0f1fb;
 }
 .game-page-shell[data-game] .tt-btn.primary,
 .game-page-shell[data-game] .tt-btn.primary:hover {
   background: var(--accent);
   border-color: var(--accent);
-  color: #211a11;
 }
 .game-page-shell[data-game] .tt-btn:hover,
 .game-page-shell[data-game] .tt-input:focus,
 .game-page-shell[data-game] .tt-select:focus {
   border-color: var(--accent);
 }
-.game-page-shell[data-game] .tt-input:focus,
-.game-page-shell[data-game] .tt-select:focus {
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.rule-page-shell[data-game] .rule-head-kicker,
+.rule-page-shell[data-game] .rule-toc a[aria-current='true'] {
+  color: var(--accent);
 }
-.hall-card[data-game] .hall-play {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+.hall-card[data-game] {
+  color: var(--accent);
 }
-
-/* 游戏大厅：每张卡只保留自己的主色，装饰图不再混用全站状态色。 */
 .hall-card[data-game] .hall-svg {
   color: var(--accent);
   opacity: .92;
 }
-.hall-card[data-game] .hall-grid line {
-  stroke: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-.hall-card[data-game] .hall-target,
-.hall-card[data-game] .hall-danger,
-.hall-card[data-game] .hall-node circle,
-.hall-card[data-game] .hall-lamp,
-.hall-card[data-game] .hall-gate {
-  fill: color-mix(in srgb, var(--accent) 10%, var(--paper-2));
-  stroke: color-mix(in srgb, var(--accent) 72%, var(--paper-2));
-}
-.hall-card[data-game] .hall-danger {
-  fill: color-mix(in srgb, var(--accent) 18%, var(--paper-2));
-  stroke: var(--accent);
-}
-.hall-card[data-game] .hall-lamp {
-  fill: color-mix(in srgb, var(--accent) 24%, var(--paper-2));
-}
-.hall-card[data-game] .hall-curve {
-  filter: none;
-}
-.hall-card[data-game] .hall-wire path,
-.hall-card[data-game] .hall-gate-mark {
-  stroke: color-mix(in srgb, var(--accent) 66%, var(--paper-2));
-}
-.hall-card[data-game] .hall-tag,
-.hall-card[data-game] .hall-rules {
-  color: var(--ink-2);
-}
+.hall-card[data-game] .hall-rules,
 .hall-card[data-game] .hall-play {
   color: var(--accent);
 }

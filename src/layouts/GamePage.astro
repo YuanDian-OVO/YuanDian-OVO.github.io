@@ -17,12 +17,23 @@ const { game, howto, lede } = Astro.props;
         <a href="/games/">游戏</a><span>/</span>
         {game.title}
       </div>
+      <div class="game-head-kicker">
+        <span class="game-head-dot" aria-hidden="true"></span>
+        <span>{game.en}</span>
+        <span class="game-head-rule" aria-hidden="true"></span>
+        <span>{game.mode}</span>
+      </div>
       <h1>{game.title}</h1>
       <p class="lede">{lede || game.desc}</p>
+      <div class="game-head-meta" aria-label="游戏信息">
+        <span><b>节奏</b>{game.pace}</span>
+        <span><b>模式</b>{game.mode}</span>
+        <span><b>本地</b>无需注册</span>
+      </div>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 18px;">
+  <section class="section" style="padding-top: 28px;">
     <div class="wrap">
       <slot />
 
@@ -72,4 +83,38 @@ const { game, howto, lede } = Astro.props;
     font-size: 14px;
   }
   .game-page-shell { position: relative; }
+  .game-head-kicker {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 18px;
+    color: var(--ink-4);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+  .game-head-dot {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--accent);
+    background: transparent;
+  }
+  .game-head-rule { width: 34px; height: 1px; background: var(--line-2); }
+  .game-head-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 20px;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .02em;
+  }
+  .game-head-meta span { display: inline-flex; align-items: baseline; gap: 7px; }
+  .game-head-meta b { color: var(--ink-4); font-weight: 500; }
+  @media (max-width: 540px) {
+    .game-head-kicker { gap: 7px; letter-spacing: .08em; }
+    .game-head-meta { gap: 7px 12px; }
+  }
 </style>

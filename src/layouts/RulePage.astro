@@ -48,6 +48,7 @@ const gameSlug = (pagePath || Astro.url.pathname)?.match(/^\/games\/([^/]+)/)?.[
         <span>/</span>
         <span class="crumb-here">{crumbLabel}</span>
       </div>
+      <div class="rule-head-kicker">规则 / {crumbLabel}</div>
       <h1>{title}</h1>
       {lede && <p class="lede">{lede}</p>}
     </div>
@@ -112,6 +113,14 @@ const gameSlug = (pagePath || Astro.url.pathname)?.match(/^\/games\/([^/]+)/)?.[
   }
 
   .rule-page-shell { position: relative; }
+  .rule-head-kicker {
+    margin-bottom: 16px;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .04em;
+  }
+
   .rule-layout {
     display: grid;
     grid-template-columns: 210px minmax(0, 1fr);
@@ -126,7 +135,11 @@ const gameSlug = (pagePath || Astro.url.pathname)?.match(/^\/games\/([^/]+)/)?.[
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 4px 0;
+    padding: 20px 18px;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--glass);
+    box-shadow: var(--shadow);
   }
   .rule-toc-title {
     font-family: var(--font-mono);
@@ -188,7 +201,11 @@ const gameSlug = (pagePath || Astro.url.pathname)?.match(/^\/games\/([^/]+)/)?.[
   .rule-body {
     min-width: 0;
     max-width: 74ch;
-    padding: 0;
+    padding: clamp(22px, 3vw, 34px) clamp(20px, 4vw, 46px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--glass) 72%, transparent);
+    box-shadow: var(--shadow-lg);
   }
   .rule-sec + .rule-sec {
     margin-top: 46px;

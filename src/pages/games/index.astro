@@ -3,15 +3,16 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import GameArt from '../../components/GameArt.astro';
 import { GAMES, READY_GAMES } from '../../games/registry.js';
+import DensityToggle from '../../components/DensityToggle.astro';
 
 const upcoming = GAMES.filter((g) => !g.ready);
 
-const shelves = [
-  { id: 'puzzle', title: '解谜工作台', slugs: ['chuange', 'gate-workshop', 'tape', 'kenken'] },
-  { id: 'strategy', title: '策略棋桌', slugs: ['connect-four', 'quoridor', 'gomoku'] },
-  { id: 'math', title: '算数牌桌', slugs: ['twentyfour'] },
-  { id: 'social', title: '联机交易', slugs: ['dark-market'] },
-];
+// 从注册表汇总标签，按数量从多到少排，作为筛选按钮
+const tagCount = {};
+for (const g of READY_GAMES) for (const t of g.tags) tagCount[t] = (tagCount[t] || 0) + 1;
+const tags = Object.entries(tagCount).sort(
+  (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh')
+);
 ---
 
 <Base
@@ -23,10 +24,11 @@ const shelves = [
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
       <h1>游戏厅</h1>
+      <p class="lede">单机游戏直接在浏览器里运行，进度保存在本机。选择一款，马上开始。</p>
     </div>
   </section>
 
-  <section class="section games-catalog" style="padding-top: 24px;">
+  <section class="section games-catalog" style="padding-top: 32px;">
     <div class="wrap">
       <div class="hall-toolbar">
         <div class="search-box">
@@ -40,59 +42,78 @@ const shelves = [
             aria-label="搜索游戏"
           />
         </div>
+        <DensityToggle />
       </div>
 
+      <div class="chips" id="game-chips">
+        <button class="chip" data-tag="all" aria-pressed="true">全部 <b>{READY_GAMES.length}</b></button>
+        {tags.map(([t, c]) => (
+          <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
+        ))}
+      </div>
       <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
 
       <div class="hall" id="hall">
-        {shelves.map((shelf) => {
-          const games = READY_GAMES.filter((g) => shelf.slugs.includes(g.slug));
-          return (
-            <section class="game-shelf" data-shelf={shelf.id}>
-              <header class="shelf-head">
-                <div>
-                  <h2>{shelf.title}</h2>
-                </div>
-                <span class="shelf-count">{games.length} 款</span>
-              </header>
-              <div class="shelf-grid">
-                {games.map((g) => (
-                  <div
-                    class="hall-card reveal"
-                    data-game={g.slug}
-                    data-shelf={shelf.id}
-                    data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
-                    >
-                    <a class="hall-cover" href={`/games/${g.slug}/`} aria-label={`打开 ${g.title}`}></a>
-                    <div class="hall-art" aria-hidden="true"><GameArt slug={g.slug} cls="hall" /></div>
-                    <div class="hall-body">
-                      <h3 class="hall-title">{g.title}</h3>
-                      <p class="hall-desc">{g.desc}</p>
-                      <div class="hall-foot">
-                        <div class="hall-links">
-                          {g.rules && <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}><Icon name="info" size={12} /> 规则</a>}
-                          {g.arena && <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}><Icon name="link" size={12} /> 对战</a>}
-                          <span class="hall-play" aria-hidden="true"><Icon name="play" size={12} /> 开始</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-
-        {upcoming.length > 0 && (
-          <section class="game-shelf game-shelf-soon" data-shelf="soon">
-            <header class="shelf-head"><div><h2>筹备中的作品</h2></div></header>
-            <div class="shelf-grid">
-              {upcoming.map((g) => (
-                <div class="hall-card is-soon" data-soon="1"><div class="hall-body"><h3 class="hall-title">{g.title}</h3><p class="hall-desc">{g.desc}</p></div></div>
-              ))}
+        {READY_GAMES.map((g) => (
+          <div
+            class="hall-card reveal"
+            data-game={g.slug}
+            data-tags={g.tags.join(' ')}
+            data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
+          >
+            <a
+              class="hall-cover"
+              href={`/games/${g.slug}/`}
+              aria-label={`打开 ${g.title}`}
+            ></a>
+            <div class="hall-art" aria-hidden="true">
+              <GameArt slug={g.slug} cls="hall" />
             </div>
-          </section>
-        )}
+
+            <div class="hall-body">
+              <div class="hall-top">
+                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
+                <span class="hall-tag">{g.mode}</span>
+              </div>
+              <h2 class="hall-title">{g.title}</h2>
+              <p class="hall-desc">{g.desc}</p>
+              <div class="hall-foot">
+                <div class="tool-tags">
+                  {g.tags.map((t) => <span class="tag" data-tag={t}>{t}</span>)}
+                  <span class="tag tag-pace">{g.pace}</span>
+                </div>
+                <div class="hall-links">
+                  {g.rules && (
+                    <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>
+                      <Icon name="info" size={12} /> 规则
+                    </a>
+                  )}
+                  {g.arena && (
+                    <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>
+                      <Icon name="link" size={12} /> 对战
+                    </a>
+                  )}
+                  <span class="hall-play" aria-hidden="true">
+                    <Icon name="play" size={12} /> 开始
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+
+        {upcoming.map((g) => (
+          <div class="hall-card is-soon" data-soon="1">
+            <div class="hall-body">
+              <div class="hall-top">
+                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
+                <span class="hall-tag">筹备中</span>
+              </div>
+              <h2 class="hall-title">{g.title}</h2>
+              <p class="hall-desc">{g.desc}</p>
+            </div>
+          </div>
+        ))}
       </div>
 
     </div>
@@ -104,8 +125,8 @@ const shelves = [
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
+    gap: 16px;
+    margin-bottom: 18px;
     flex-wrap: wrap;
   }
   .hall-count {
@@ -114,89 +135,24 @@ const shelves = [
     letter-spacing: 0.04em;
     color: var(--ink-2);
   }
-  .games-catalog {
-    --catalog-bg: #0d1428;
-    --paper: #17223c;
-    --paper-2: #1d2b49;
-    --line: rgba(213, 215, 255, .14);
-    --line-2: rgba(213, 215, 255, .24);
-    --ink: #f0efff;
-    --ink-2: #bdc0d7;
-    --ink-3: #9298b5;
-    --ink-4: #707796;
-    --accent: #8179e8;
-    --accent-2: #5750b5;
-    --accent-3: #b2afff;
-    --accent-soft: rgba(129, 121, 232, .16);
-    position: relative;
-    margin-top: 18px;
-    padding-bottom: 32px;
-    background: var(--catalog-bg);
-    border-block: 1px solid rgba(235, 224, 201, .08);
-  }
-  html[data-theme='light'] .games-catalog {
-    --catalog-bg: #f0f1fb;
-    --paper: #fbfbff;
-    --paper-2: #f2f3fc;
-    --line: rgba(42, 44, 76, .14);
-    --line-2: rgba(42, 44, 76, .24);
-    --ink: #252743;
-    --ink-2: #626783;
-    --ink-3: #7d829e;
-    --ink-4: #9da2bb;
-  }
 
   .hall {
-    display: flex;
-    flex-direction: column;
-    gap: 26px;
-  }
-  .game-shelf { min-width: 0; }
-  .shelf-head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid var(--line-2);
-  }
-  .shelf-index {
-    color: var(--accent);
-    font: 600 13px/1 var(--font-mono);
-    letter-spacing: .12em;
-  }
-  .shelf-head h2 {
-    margin: 0;
-    color: var(--ink);
-    font-size: 17px;
-    letter-spacing: -.02em;
-  }
-  .shelf-head p {
-    margin: 4px 0 0;
-    color: var(--ink-3);
-    font-size: 13px;
-  }
-  .shelf-count {
-    color: var(--ink-3);
-    font: 13px var(--font-mono);
-    white-space: nowrap;
-  }
-  .shelf-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
   }
 
   .hall-card {
     position: relative;
-    display: grid;
-    grid-template-columns: minmax(112px, 31%) minmax(0, 1fr);
-    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 340px;
     border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--paper);
-    box-shadow: none;
+    border-radius: var(--radius-lg);
+    background: var(--glass);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: var(--shadow);
     overflow: hidden;
     transition:
       transform 0.4s var(--ease-out),
@@ -205,25 +161,31 @@ const shelves = [
     color: var(--accent);
   }
   .hall-card::before {
-    display: none;
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--ink) 2%, transparent);
+    opacity: .35;
+    z-index: 0;
   }
   .hall-card:hover {
-    transform: translateY(-1px);
+    transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: 0 8px 24px -20px color-mix(in srgb, var(--ink) 45%, transparent);
+    box-shadow: var(--shadow-lg);
   }
 
   .hall-art {
     position: relative;
-    min-height: 126px;
+    height: clamp(138px, 15vw, 170px);
     flex-shrink: 0;
-    background: var(--paper-2);
-    border-right: 1px solid var(--line);
+    background: var(--glass-2);
+    border-bottom: 1px solid var(--line);
     overflow: hidden;
   }
   .hall-body {
-    min-width: 0;
-    padding: 14px 16px 13px;
+    padding: 20px 22px 22px;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -245,26 +207,26 @@ const shelves = [
   }
   .hall-title {
     font-family: var(--font-display);
-    font-size: 19px;
+    font-size: 22px;
     font-weight: 750;
     letter-spacing: -0.02em;
     color: var(--ink);
-    margin-top: 0;
+    margin-top: 14px;
     display: flex;
     align-items: baseline;
     gap: 10px;
     flex-wrap: wrap;
   }
   .hall-desc {
-    margin-top: 5px;
-    font-size: 14px;
-    line-height: 1.5;
+    margin-top: 8px;
+    font-size: 16px;
+    line-height: 1.7;
     color: var(--ink-2);
     flex: 1;
   }
   .hall-foot {
-    margin-top: 12px;
-    padding-top: 9px;
+    margin-top: 20px;
+    padding-top: 16px;
     border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
@@ -330,22 +292,13 @@ const shelves = [
   }
 
   @media (max-width: 940px) {
-    .shelf-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .hall {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
   @media (max-width: 620px) {
-    .shelf-head {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-    .hall-card {
-      grid-template-columns: 94px minmax(0, 1fr);
-    }
-    .hall-art {
-      min-height: 112px;
-    }
-    .hall-body {
-      padding: 14px;
+    .hall {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   .hall-toolbar .search-box {
@@ -361,11 +314,13 @@ const shelves = [
 </style>
 
 <script>
+  const chips = document.getElementById('game-chips');
   const search = document.getElementById('game-search');
   const countLine = document.getElementById('game-count');
   const hall = document.getElementById('hall');
   const cards = [...hall.querySelectorAll('.hall-card:not([data-soon])')];
   const total = cards.length;
+  let tag = 'all';
   let q = '';
 
   let empty = hall.querySelector('.hall-empty');
@@ -380,16 +335,25 @@ const shelves = [
   function apply() {
     let shown = 0;
     for (const card of cards) {
+      const okTag = tag === 'all' || (card.dataset.tags || '').split(' ').includes(tag);
       const okQ = !q || (card.dataset.search || '').includes(q);
-      const ok = okQ;
+      const ok = okTag && okQ;
       card.hidden = !ok;
       if (ok) shown++;
     }
     empty.hidden = shown > 0;
-    countLine.textContent = q
+    countLine.textContent = q || tag !== 'all'
       ? `找到 ${shown} 款游戏`
       : `${total} 款小游戏`;
   }
+
+  chips.addEventListener('click', (e) => {
+    const btn = e.target.closest('.chip');
+    if (!btn) return;
+    tag = btn.dataset.tag;
+    chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+    apply();
+  });
 
   let timer;
   search.addEventListener('input', () => {
