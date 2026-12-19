@@ -26,6 +26,10 @@ const NAME_KEY = 'yuandian.generals.name';
 const ICE_SERVERS = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 const MAX_CHAT = 100;
 const NS = 'http://www.w3.org/2000/svg';
+const ZOOM_KEY = 'yuandian.generals.zoom';
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 1.2;
 
 const app = {
   role: null, // 'host' | 'guest'
@@ -45,6 +49,7 @@ const app = {
   chatSeq: 0,
   unread: 0,
   tab: 'log',
+  zoom: 1,
   host: blankHost(),
   guest: blankGuest(),
 };
@@ -57,6 +62,7 @@ let lastBoardView = null;
 let lastBoardSelected = null;
 let copyLabelTimer = 0;
 let visibilityHiddenAt = 0;
+let autoSelectedRound = null;
 
 function blankHost() {
   return {
@@ -630,6 +636,8 @@ function onHostData(peer, raw) {
     let result = { ok: false, error: '未知行动' };
     if (action.kind === 'queue') {
       result = app.engine.enqueue(peer.id, action.from, action.to);
+    } else if (action.kind === 'mark') {
+      result = app.engine.mark(peer.id, action.cell);
     } else if (action.kind === 'undo') {
       result = app.engine.cancelQueue(peer.id, false) ? { ok: true } : { ok: false, error: '当前不能撤回指令' };
     } else if (action.kind === 'clear') {
@@ -1077,6 +1085,7 @@ function leaveToLanding() {
   app.chatSeq = 0;
   app.tab = 'log';
   app.pendingRoom = '';
+  autoSelectedRound = null;
   lastLogKey = '';
   lastChatKey = '';
   lastBoardView = null;
@@ -1182,19 +1191,30 @@ function renderLobby() {
 
 function defaultCursorIndex(view) {
   if (!view || !view.w || !view.h || !Array.isArray(view.grid) || !view.me) return null;
-  let general = -1;
+  const general = findMyGeneralIndex(view);
   let own = -1;
   for (let i = 0; i < view.grid.length; i++) {
     const tile = view.grid[i];
     if (!Array.isArray(tile)) continue;
     const owner = tile[2] >= 0 ? view.players[tile[2]] : null;
     if (!owner || owner.id !== view.me.id) continue;
-    if (tile[0] === TILE.GENERAL) { general = i; break; }
     if (own < 0) own = i;
   }
-  if (general >= 0) return general;
+  if (general !== null) return general;
   if (own >= 0) return own;
   return Math.floor(view.h / 2) * view.w + Math.floor(view.w / 2);
+}
+
+/** 自己的主城格；Q / 空格与首次自动选中都找它。 */
+function findMyGeneralIndex(view) {
+  if (!view || !Array.isArray(view.grid) || !view.me) return null;
+  for (let i = 0; i < view.grid.length; i++) {
+    const tile = view.grid[i];
+    if (!Array.isArray(tile) || tile[0] !== TILE.GENERAL) continue;
+    const owner = tile[2] >= 0 ? view.players[tile[2]] : null;
+    if (owner && owner.id === view.me.id) return i;
+  }
+  return null;
 }
 
 function normalizeBoardCursor(view) {
@@ -1215,6 +1235,34 @@ function focusBoard() {
   if (canvas) canvas.focus({ preventScroll: true });
 }
 
+function updateZoomLabel() {
+  const label = $('zoomLabel');
+  if (label) label.textContent = `${Math.round(app.zoom * 100)}%`;
+  const out = $('zoomOutBtn');
+  const inn = $('zoomInBtn');
+  if (out) out.disabled = app.zoom <= ZOOM_MIN + 0.001;
+  if (inn) inn.disabled = app.zoom >= ZOOM_MAX - 0.001;
+}
+
+function applyZoom(keepView = false) {
+  app.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(app.zoom * 100) / 100));
+  try { localStorage.setItem(ZOOM_KEY, String(app.zoom)); } catch { /* 隐私模式仍可缩放 */ }
+  if (board) board.setZoom(app.zoom);
+  updateZoomLabel();
+  if (keepView && Number.isInteger(app.selected) && board) board.revealCell(app.selected, true);
+}
+
+function zoomStep(direction) {
+  const next = app.zoom * (direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+  app.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(next * 100) / 100));
+  applyZoom(true);
+}
+
+function zoomReset() {
+  app.zoom = 1;
+  applyZoom(true);
+}
+
 function arenaFrame() {
   if (app.screen !== 'arena' || !app.role) return null;
   const view = app.role === 'host' ? hostView() : app.view;
@@ -1233,12 +1281,7 @@ function normalizeSelection(view) {
     app.selected = null;
     return null;
   }
-  const tile = view.grid[s];
-  const ownerIdx = Array.isArray(tile) ? tile[2] : -1;
-  const owner = ownerIdx >= 0 ? view.players[ownerIdx] : null;
-  if (owner && owner.id === view.me.id) return s;
-  app.selected = null;
-  return null;
+  return s;
 }
 
 function guestOrHostElapsedMs() {
@@ -1254,10 +1297,19 @@ function updateArenaClock() {
   $('matchTime').textContent = formatClock(guestOrHostElapsedMs());
 }
 
-function tileSelectionText(tile) {
-  if (tile[0] === TILE.GENERAL) return '我方主城';
-  if (tile[0] === TILE.CITY) return '我方城市';
-  return '我方领地';
+function tileSelectionText(view, index) {
+  const tile = view.grid[index];
+  if (!Array.isArray(tile)) {
+    if (tile === TILE.FOG) return '未探明迷雾';
+    if (tile === TILE.SILHOUETTE) return '可疑城市';
+    if (tile === TILE.MOUNTAIN) return '山脉';
+    return '未知地形';
+  }
+  const owner = tile[2] >= 0 ? view.players[tile[2]] : null;
+  const mine = Boolean(owner && owner.id === view.me.id);
+  if (tile[0] === TILE.GENERAL) return mine ? '我方主城' : '敌方主城';
+  if (tile[0] === TILE.CITY) return mine ? '我方城市' : owner ? '敌方城市' : '中立城市';
+  return mine ? '我方领地' : owner ? '敌方领地' : '中立领地';
 }
 
 function queueTargetLabel(view, target) {
@@ -1278,7 +1330,7 @@ function renderQueue(view, me) {
   const frag = document.createDocumentFragment();
   if (!queue.length) {
     frag.append(h('p', 'empty-line', me.canAct
-      ? '队列为空。选一块 ≥2 兵的领地，再点相邻目标。'
+      ? '队列为空。点相邻格，或按方向键 / WASD 直接出兵。'
       : '本局已无法再下达新指令。'));
   } else {
     for (let i = 0; i < queue.length; i++) {
@@ -1338,22 +1390,30 @@ function renderSelection(view, me, myColor) {
   const sel = app.selected;
   const tile = Number.isInteger(sel) ? view.grid[sel] : null;
   box.style.setProperty('--pc', myColor);
-  if (!Array.isArray(tile)) {
+  if (!Number.isInteger(sel) || sel < 0 || sel >= view.grid.length) {
     box.className = 'selection-box empty';
     glyph.setAttribute('href', '#i-shield');
     title.textContent = '还没有选中领地';
     desc.textContent = me.canAct
-      ? '点选色块，或移动光标后按 Enter。'
+      ? '点击格子选中，或按 Q / 空格回到我方主城。'
       : (me.spectator ? '你正在观战，下一局会自动入场。' : '本局已无法下达新指令。');
     return;
   }
   box.className = 'selection-box filled';
   glyph.setAttribute('href', tile[0] === TILE.GENERAL ? '#i-crown' : '#i-shield');
-  title.textContent = `${tileSelectionText(tile)} · ${coordLabel(sel, view.w)}`;
+  title.textContent = `${tileSelectionText(view, sel)} · ${coordLabel(sel, view.w)}`;
+  if (!Array.isArray(tile)) {
+    desc.textContent = tile === TILE.MOUNTAIN
+      ? '山脉不可通行，也不能出兵。'
+      : (tile === TILE.SILHOUETTE ? '城市轮廓 · 尚未探明归属，仍可向这里出兵试探。' : '尚未探明 · 方向键 / WASD 或点相邻格仍可向这里出兵。');
+    return;
+  }
+  const owner = tile[2] >= 0 ? view.players[tile[2]] : null;
   const army = tile[1] || 0;
-  desc.textContent = army >= 2
-    ? `${army} 兵驻守 · 可派出 ${army - 1} 兵`
-    : `仅 ${army} 兵驻守 · 至少 2 兵才能出兵`;
+  box.style.setProperty('--pc', owner && owner.color ? safeHex(owner.color.hex) : myColor);
+  if (owner && owner.id === me.id) desc.textContent = `${army} 兵驻守 · 可派出 ${Math.max(0, army - 1)} 兵`;
+  else if (owner) desc.textContent = `${owner.name} 的领地 · ${army} 兵驻守`;
+  else desc.textContent = `中立${tile[0] === TILE.CITY ? '城市' : '领地'} · ${army} 兵驻守`;
 }
 
 function renderEndOverlay(view, me) {
@@ -1507,6 +1567,14 @@ function renderArena() {
   const v = app.role === 'host' ? hostView() : app.view;
   if (!v || !v.w || !Array.isArray(v.grid) || !v.me) return;
   app.view = v;
+  if (v.phase === 'playing' && v.me.canAct && autoSelectedRound !== v.round) {
+    const general = findMyGeneralIndex(v);
+    if (general !== null) {
+      app.selected = general;
+      app.cursor = general;
+      autoSelectedRound = v.round;
+    }
+  }
   normalizeSelection(v);
   normalizeBoardCursor(v);
   const me = v.me;
@@ -1552,14 +1620,14 @@ function renderArena() {
   else if (!me.alive) tipText = '你的主城已被攻占，正在观战本局。全图可见。';
   else if (Array.isArray(selectedTile)) {
     const army = selectedTile[1] || 0;
-    tipText = army < 2
-      ? '这块领地不足 2 兵，先攒兵或用方向键换一块领地。'
-      : `已选中 ${coordLabel(sel, v.w)} · ${army} 兵。点击相邻目标，或移动光标后按 Enter。`;
-  } else tipText = '先选一块我方领地：点击色块，或移动光标后按 Enter。';
+    tipText = `已选中 ${coordLabel(sel, v.w)} · ${army} 兵。点击相邻格，或按方向键 / WASD 直接出兵；Shift + 方向键只移动光标。`;
+  } else if (Number.isInteger(sel)) {
+    tipText = `已选中 ${coordLabel(sel, v.w)}（${tileSelectionText(v, sel)}）。点击相邻格，或按方向键 / WASD 直接出兵。`;
+  } else tipText = '点击任意格选中；方向键 / WASD 直接向相邻格出兵，Shift + 方向键只移动光标，Q / 空格回到主城。';
   $('boardTip').querySelector('span').textContent = tipText;
   const cursorCoord = Number.isInteger(app.cursor) ? coordLabel(app.cursor, v.w) : '—';
   $('boardCanvas').setAttribute('aria-label', me.canAct
-    ? `将军棋对战地图。键盘光标位于 ${cursorCoord}。方向键或 WASD 移动，Enter 选择我方领地或确认相邻目标出兵，Esc 取消选中。也可以用鼠标点击。`
+    ? `将军棋对战地图。当前选中 ${cursorCoord}。方向键或 WASD 向相邻格出兵并移动选中，Shift 加方向键只移动光标，Q 或空格回到我方主城，Esc 取消选中，右键标记 10 秒，Ctrl 滚轮缩放。也可以点击起点再点相邻目标。`
     : '将军棋对战地图。你正在观战或本局已无法行动，鼠标与键盘不能修改棋盘。');
 
   renderSelection(v, me, myColor);
@@ -1577,6 +1645,7 @@ function renderArena() {
     board.setState(v, app.selected, app.cursor);
   }
   updateArenaClock();
+  updateZoomLabel();
 }
 
 /* ================================= actions ================================= */
@@ -1585,6 +1654,7 @@ function hostAction(kind, extra = {}) {
   if (app.role !== 'host' || !app.engine) return { ok: false, error: '当前不是房主' };
   let result;
   if (kind === 'queue') result = app.engine.enqueue('host', extra.from, extra.to);
+  else if (kind === 'mark') result = app.engine.mark('host', extra.cell);
   else if (kind === 'undo') result = app.engine.cancelQueue('host', false) ? { ok: true } : { ok: false, error: '当前不能撤回指令' };
   else if (kind === 'clear') result = app.engine.cancelQueue('host', true) ? { ok: true } : { ok: false, error: '当前不能清空队列' };
   else result = { ok: false, error: '未知行动' };
@@ -1602,6 +1672,7 @@ function hostAction(kind, extra = {}) {
 function sendAction(action) {
   if (app.role === 'host') {
     if (action.kind === 'queue') hostAction('queue', action);
+    else if (action.kind === 'mark') hostAction('mark', action);
     else if (action.kind === 'undo' || action.kind === 'clear') hostAction(action.kind);
     return;
   }
@@ -1620,83 +1691,87 @@ function sendAction(action) {
   }
 }
 
-function handleTileClick(index) {
-  if (app.screen !== 'arena' || !app.role) return;
-  const v = app.role === 'host' ? hostView() : app.view;
-  if (!v || !v.w || !Array.isArray(v.grid) || !v.me) return;
-  app.view = v;
-  const me = v.me;
-  if (!Number.isInteger(index) || index < 0 || index >= v.grid.length) return;
-  app.cursor = index;
-  if (!me.canAct) {
-    app.localAlert = v.phase === 'ended'
-      ? '本局已结束，等待房主开启下一局。'
-      : (me.spectator ? '你正在观战，下一局会自动入场。' : '你已出局，正在观战本局。');
-    renderArena();
-    return;
-  }
-
-  const tile = v.grid[index];
-  if (!Array.isArray(tile)) {
-    app.localAlert = '战争迷雾里看不真切，暂时不能把这里选作目标。';
-    renderArena();
-    return;
-  }
-  const ownerIdx = tile[2];
-  const owner = ownerIdx >= 0 ? v.players[ownerIdx] : null;
-  const own = Boolean(owner && owner.id === me.id);
-  if (own) {
-    app.selected = index;
-    app.localAlert = (tile[1] || 0) < 2 ? '这块领地不足 2 兵，先等它增长或换一块。' : '';
-    renderArena();
-    return;
-  }
-
-  if (!Number.isInteger(app.selected)) {
-    app.localAlert = '请先选择一块我方领地，再指定相邻目标。';
-    renderArena();
-    return;
-  }
-  const source = v.grid[app.selected];
-  if (!Array.isArray(source) || source[1] < 2) {
-    app.localAlert = '出发领地不足 2 兵，先等它增长或换一块领地。';
-    renderArena();
-    return;
-  }
-  const sx = app.selected % v.w, sy = Math.floor(app.selected / v.w);
-  const tx = index % v.w, ty = Math.floor(index / v.w);
-  if (sx + sy * v.w === index || Math.abs(sx - tx) + Math.abs(sy - ty) !== 1) {
-    app.localAlert = '只能向上下左右相邻的一格出兵。';
-    renderArena();
-    return;
-  }
-  if ((me.queue || []).some((op) => op.from === app.selected)) {
-    app.localAlert = '这块领地已经有一条待执行指令。等下一拍再出兵。';
-    renderArena();
-    return;
-  }
-  if ((me.queue || []).length >= MAX_MOVE_QUEUE) {
-    app.localAlert = `出兵队列已满（最多 ${MAX_MOVE_QUEUE} 步）。先撤回或清空一些。`;
-    renderArena();
-    return;
-  }
-  app.localAlert = '';
-  sendAction({ kind: 'queue', from: app.selected, to: index });
-  if (app.role === 'guest') renderArena();
+function isAdjacentCell(a, b, w) {
+  if (!Number.isInteger(a) || !Number.isInteger(b) || !Number.isInteger(w) || w <= 0) return false;
+  return Math.abs((a % w) - (b % w)) + Math.abs(Math.floor(a / w) - Math.floor(b / w)) === 1;
 }
 
-function moveBoardCursor(dx, dy) {
+/**
+ * 恢复原版鼠标操作：左键点任意非山脉格都会把选中格移过去（包括迷雾/敌格）；
+ * 若上一选中格与它是相邻格且未按 Shift，就把「上一步 → 这一步」加入队列。
+ * 是否真的能出兵（归属/兵力/山）留给每拍结算裁决，因此支持连续路径排队。
+ */
+function handleTileClick(index, event) {
+  if (app.screen !== 'arena' || !app.role) return;
+  const v = arenaFrame();
+  if (!v) return;
+  if (!Number.isInteger(index) || index < 0 || index >= v.grid.length) return;
+  if (!v.me.canAct) return;
+  if (v.grid[index] === TILE.MOUNTAIN) return;
+  app.cursor = index;
+  const prev = app.selected;
+  app.selected = index;
+  app.localAlert = '';
+  if (!(event && event.shiftKey) && Number.isInteger(prev) && prev !== index && isAdjacentCell(prev, index, v.w)) {
+    sendAction({ kind: 'queue', from: prev, to: index });
+  }
+  renderArena();
+  focusBoard();
+}
+
+/**
+ * 恢复原版键盘操作：方向键 / WASD 把选中格移到相邻格（默认同时出兵），
+ * Shift + 方向键只移光标。不再需要 Enter 确认。
+ */
+function moveBoardCursor(dx, dy, cursorOnly = false) {
   const view = arenaFrame();
   if (!view || !view.me.canAct) return false;
-  const cursor = normalizeBoardCursor(view);
-  if (!Number.isInteger(cursor)) return false;
-  const col = cursor % view.w;
-  const row = Math.floor(cursor / view.w);
-  const nextCol = Math.max(0, Math.min(view.w - 1, col + dx));
-  const nextRow = Math.max(0, Math.min(view.h - 1, row + dy));
-  app.cursor = nextRow * view.w + nextCol;
+  let current = app.selected;
+  if (!Number.isInteger(current) || current < 0 || current >= view.grid.length) {
+    current = findMyGeneralIndex(view);
+    if (current === null) return false;
+  }
+  const col = current % view.w;
+  const row = Math.floor(current / view.w);
+  const nx = col + dx;
+  const ny = row + dy;
+  if (nx < 0 || nx >= view.w || ny < 0 || ny >= view.h) return false;
+  const next = ny * view.w + nx;
+  if (view.grid[next] === TILE.MOUNTAIN) return false;
+  app.selected = next;
+  app.cursor = next;
+  app.localAlert = '';
+  if (!cursorOnly) sendAction({ kind: 'queue', from: current, to: next });
   renderArena();
   return true;
+}
+
+function findMyGeneral() {
+  const view = arenaFrame();
+  if (!view || !view.me.canAct) return;
+  const gi = findMyGeneralIndex(view);
+  if (gi === null) {
+    app.localAlert = '地图上暂时找不到你的主城。';
+    renderArena();
+    return;
+  }
+  app.selected = gi;
+  app.cursor = gi;
+  app.localAlert = '';
+  renderArena();
+  if (board) board.revealCell(gi, true);
+  focusBoard();
+}
+
+function handleBoardContextMenu(event) {
+  if (app.screen !== 'arena' || !app.role || !board) return;
+  const view = arenaFrame();
+  if (!view) return;
+  const index = board.indexAtClient(event.clientX, event.clientY);
+  if (index < 0) return;
+  event.preventDefault();
+  if (view.phase !== 'playing' || !view.me.alive || view.me.spectator) return;
+  sendAction({ kind: 'mark', cell: index });
 }
 
 function isTextEntryTarget(target) {
@@ -1744,11 +1819,11 @@ function handleBoardKeyboard(event) {
     else if (event.key === 'ArrowDown' || code === 'KeyS') dy = 1;
   }
   if (dx || dy) {
+    event.preventDefault();
     const view = arenaFrame();
     if (!view || !view.me.canAct) return;
-    event.preventDefault();
     // 到达棋盘边缘仍吞掉方向键，页面不会突然滚动。
-    moveBoardCursor(dx, dy);
+    moveBoardCursor(dx, dy, event.shiftKey);
     focusBoard();
     return;
   }
@@ -1756,12 +1831,11 @@ function handleBoardKeyboard(event) {
   const view = arenaFrame();
   if (!view || !view.me.canAct) return;
 
-  if (event.key === 'Enter' || event.key === ' ') {
-    if (event.repeat || isNativeControl(target)) return;
+  if (plain && (event.key === 'q' || event.key === 'Q' || event.key === ' ')) {
+    if (isNativeControl(target)) return;
     event.preventDefault();
-    normalizeBoardCursor(view);
-    handleTileClick(app.cursor);
-    focusBoard();
+    if (event.repeat) return;
+    findMyGeneral();
     return;
   }
 
@@ -1852,6 +1926,9 @@ function bindEvents() {
   $('inviteLink').addEventListener('click', () => $('inviteLink').select());
   $('undoQueueBtn').addEventListener('click', () => sendAction({ kind: 'undo' }));
   $('clearQueueBtn').addEventListener('click', () => sendAction({ kind: 'clear' }));
+  $('zoomOutBtn').addEventListener('click', () => zoomStep(-1));
+  $('zoomInBtn').addEventListener('click', () => zoomStep(1));
+  $('zoomResetBtn').addEventListener('click', zoomReset);
   $('tabLogBtn').addEventListener('click', () => switchTab('log'));
   $('tabChatBtn').addEventListener('click', () => switchTab('chat'));
   $('chatForm').addEventListener('submit', (event) => {
@@ -1859,6 +1936,67 @@ function bindEvents() {
     sendChat();
   });
   document.addEventListener('keydown', handleBoardKeyboard);
+
+  // 原版缩放/平移：Ctrl（或 ⌘）+ 滚轮缩放；放大后可在棋盘内按住左键/中键拖动。
+  const viewport = $('boardViewport');
+  viewport.addEventListener('wheel', (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    zoomStep(event.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  viewport.addEventListener('contextmenu', handleBoardContextMenu);
+  let panning = false;
+  let moved = false;
+  let swallowClick = false;
+  let panActiveId = null;
+  let panX = 0;
+  let panY = 0;
+  let panLeft = 0;
+  let panTop = 0;
+  const canPan = () => viewport.scrollWidth > viewport.clientWidth + 1 || viewport.scrollHeight > viewport.clientHeight + 1;
+  viewport.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') return;
+    if (event.button !== 0 && event.button !== 1) return;
+    if (!canPan()) return;
+    panning = true;
+    moved = false;
+    panActiveId = event.pointerId;
+    panX = event.clientX;
+    panY = event.clientY;
+    panLeft = viewport.scrollLeft;
+    panTop = viewport.scrollTop;
+    if (event.button === 1 && event.cancelable) event.preventDefault();
+  });
+  window.addEventListener('pointermove', (event) => {
+    if (!panning || event.pointerId !== panActiveId) return;
+    const dx = event.clientX - panX;
+    const dy = event.clientY - panY;
+    if (!moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+    if (!moved) {
+      moved = true;
+      viewport.classList.add('grabbing');
+    }
+    viewport.scrollLeft = panLeft - dx;
+    viewport.scrollTop = panTop - dy;
+    if (event.cancelable) event.preventDefault();
+  });
+  const endPan = (event) => {
+    if (!panning || (event && event.pointerId !== undefined && event.pointerId !== panActiveId)) return;
+    panning = false;
+    panActiveId = null;
+    viewport.classList.remove('grabbing');
+    if (moved) swallowClick = true;
+  };
+  window.addEventListener('pointerup', endPan);
+  window.addEventListener('pointercancel', endPan);
+  window.addEventListener('blur', () => endPan(null));
+  viewport.addEventListener('click', (event) => {
+    if (swallowClick) {
+      swallowClick = false;
+      event.stopPropagation();
+      event.preventDefault();
+    }
+  }, true);
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -1900,6 +2038,12 @@ export function initGenerals() {
   updateNameCount($('hostName'));
   updateNameCount($('guestName'));
   board = createBoard($('boardCanvas'), { onPick: handleTileClick });
+  try {
+    const savedZoom = Number.parseFloat(localStorage.getItem(ZOOM_KEY));
+    if (Number.isFinite(savedZoom) && savedZoom >= ZOOM_MIN && savedZoom <= ZOOM_MAX) app.zoom = savedZoom;
+  } catch { /* 无存储时按适应显示 */ }
+  board.setZoom(app.zoom);
+  updateZoomLabel();
   // 轻量验收钩子：只读状态与棋盘实例，方便自动化检查，不参与游戏逻辑。
   window.__generalsLab = { app, board };
   bindEvents();

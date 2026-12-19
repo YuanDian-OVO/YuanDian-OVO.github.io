@@ -112,7 +112,7 @@ function drawMountain(ctx, x, y, w, h) {
 
 /**
  * @param {HTMLCanvasElement} canvas
- * @param {{onPick:(index:number)=>void}} options
+ * @param {{onPick:(index:number, event:MouseEvent)=>void}} options
  */
 export function createBoard(canvas, { onPick }) {
   let view = null;
@@ -122,6 +122,7 @@ export function createBoard(canvas, { onPick }) {
   let metrics = null;
   let raf = 0;
   let lastKey = '';
+  let zoom = 1;
 
   function queueDraw() {
     if (raf) return;
@@ -168,7 +169,7 @@ export function createBoard(canvas, { onPick }) {
   canvas.addEventListener('click', (event) => {
     if (!view) return;
     const index = indexAt(event.clientX, event.clientY);
-    if (index >= 0) onPick(index);
+    if (index >= 0) onPick(index, event);
   });
   window.addEventListener('resize', queueDraw);
 
@@ -184,7 +185,8 @@ export function createBoard(canvas, { onPick }) {
     if (view) {
       const ratio = `${view.w} / ${view.h}`;
       if (canvas.style.aspectRatio !== ratio) canvas.style.aspectRatio = ratio;
-      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${selected}|${cursor}`;
+      const markKey = Array.isArray(view.marks) ? view.marks.map((m) => `${m.cell}:${m.color}`).join(',') : '';
+      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${selected}|${cursor}|${markKey}`;
       // 同一张快照（例如聊天或窗口事件）不重复渲染整张棋盘。
       if (lastKey === prevKey && view.phase !== 'playing') return;
     } else {
@@ -198,12 +200,49 @@ export function createBoard(canvas, { onPick }) {
     queueDraw();
   }
 
+  /** zoom=1 为「适应」整幅铺满；放大后由外层滚动容器承担滚动与拖动平移。 */
+  function setZoom(next) {
+    const value = Number(next);
+    if (!Number.isFinite(value)) return;
+    zoom = Math.max(0.5, Math.min(4, value));
+    canvas.style.width = Math.abs(zoom - 1) < 0.001 ? '100%' : `${Math.round(zoom * 10000) / 100}%`;
+    lastKey = '';
+    queueDraw();
+  }
+
+  /** 把某格滚到滚动容器中央（键盘找主城 / 缩放后保持视野）。 */
+  function revealCell(index, smooth = false) {
+    if (!view || !Number.isInteger(index) || index < 0 || index >= view.w * view.h) return;
+    const scroller = canvas.parentElement;
+    if (!scroller) return;
+    requestAnimationFrame(() => {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (!w || !h) return;
+      const cr = canvas.getBoundingClientRect();
+      const sr = scroller.getBoundingClientRect();
+      const pad = Math.max(6, Math.min(12, w * 0.012));
+      const cw = (w - pad * 2) / view.w;
+      const ch = (h - pad * 2) / view.h;
+      const col = index % view.w;
+      const row = Math.floor(index / view.w);
+      const left = scroller.scrollLeft + (cr.left - sr.left) + pad + (col + 0.5) * cw;
+      const top = scroller.scrollTop + (cr.top - sr.top) + pad + (row + 0.5) * ch;
+      scroller.scrollTo({
+        left: Math.max(0, left - scroller.clientWidth / 2),
+        top: Math.max(0, top - scroller.clientHeight / 2),
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    });
+  }
+
   function draw() {
     const rect = canvas.getBoundingClientRect();
     if (rect.width < 2) return;
     const ctx = canvas.getContext('2d');
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = rect.width;
+    // 放大到 4 倍时 CSS 画布可达数千像素；限制背板最长边，避免高分屏上分配过大的位图。
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.5, 4096 / Math.max(1, cssW)));
 
     if (!view) {
       const h = Math.max(140, cssW / 1.875);
@@ -420,6 +459,35 @@ export function createBoard(canvas, { onPick }) {
       ctx.stroke();
     }
 
+    // 原版右键标记：上右角的小圆点，带同色光晕，10 秒后自动消失。
+    const marks = Array.isArray(view.marks) ? view.marks : [];
+    for (const mark of marks) {
+      if (!mark || !Number.isInteger(mark.cell) || mark.cell < 0 || mark.cell >= view.grid.length) continue;
+      const m = tileMetrics(mark.cell);
+      if (!m) continue;
+      const tx = m.x + gap / 2;
+      const ty = m.y + gap / 2;
+      const tw = cw - gap;
+      const th = ch - gap;
+      const color = /^#[0-9a-f]{6}$/i.test(String(mark.color || '')) ? mark.color : '#f8fbff';
+      const radius = Math.max(1.6, Math.min(3.2, Math.min(tw, th) * 0.115));
+      const cx = tx + tw - Math.min(5, tw * 0.2);
+      const cy = ty + Math.min(5, th * 0.2);
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = Math.max(6, Math.min(14, tw * 0.22));
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(5, 12, 24, 0.75)';
+      ctx.lineWidth = Math.max(0.8, radius * 0.35);
+      ctx.stroke();
+    }
+
     // 鼠标悬停描边；不改变任何格的可见信息。
     if (hovered >= 0 && hovered < view.grid.length && hovered !== selected) {
       const m = tileMetrics(hovered);
@@ -476,5 +544,5 @@ export function createBoard(canvas, { onPick }) {
     }
   }
 
-  return { setState, refresh, queueDraw };
+  return { setState, refresh, queueDraw, setZoom, revealCell, indexAtClient: indexAt };
 }

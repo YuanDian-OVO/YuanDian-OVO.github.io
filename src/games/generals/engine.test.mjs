@@ -239,26 +239,46 @@ test('invalid moves are rejected without changing any army', () => {
   assert.equal(e.executeMove('g1', 2, 3).ok, true); // 对手自己的合法出兵
 });
 
-test('one queued move runs per tick, in FIFO order, without leaking authority', () => {
+test('queued paths are accepted before resolution and run one step per tick', () => {
   const e = sandbox();
   Object.assign(e.grid[0], { owner: 'host', army: 10 });
   Object.assign(e.grid[1], { owner: 'host', army: 5 });
   Object.assign(e.grid[2], { owner: 'host', army: 1 });
+  // 与原版一致：入队不预判相邻/归属/兵力，留到结算时裁决。
   assert.equal(e.enqueue('host', 0, 1).ok, true);
   assert.equal(e.enqueue('host', 1, 2).ok, true);
-  assert.equal(e.enqueue('host', 2, 7).ok, false); // 1 兵不足以出兵
-  assert.equal(e.enqueue('g1', 0, 1).ok, false);
-  assert.equal(e.enqueue('host', 0, 2).ok, false); // 不越格、不宣示不属于自己的源头
-  assert.equal(e.players.get('host').moveQueue.length, 2);
+  assert.equal(e.enqueue('host', 2, 12).ok, true);
+  assert.equal(e.enqueue('host', 12, 13).ok, true);
+  assert.equal(e.enqueue('host', 0, 2).ok, true);
+  assert.equal(e.players.get('host').moveQueue.length, 5);
+  e.cancelQueue('host', true);
+  assert.equal(e.enqueue('host', 0, 1).ok, true);
+  assert.equal(e.enqueue('host', 1, 2).ok, true);
+  assert.equal(e.enqueue('host', 2, 12).ok, true);
   e.tickOnce();
   assert.equal(e.grid[0].army, 1);
   assert.equal(e.grid[1].army, 14);
   assert.equal(e.grid[2].army, 1);
-  assert.equal(e.players.get('host').moveQueue.length, 1);
+  assert.equal(e.players.get('host').moveQueue.length, 2);
   e.tickOnce();
   assert.equal(e.grid[1].army, 1);
   assert.equal(e.grid[2].army, 14);
+  assert.equal(e.players.get('host').moveQueue.length, 1);
+  e.tickOnce();
   assert.equal(e.players.get('host').moveQueue.length, 0);
+  assert.match(e.players.get('host').lastError, /队列中断：只能走相邻的一格/);
+});
+
+test('an invalid queued move fails at resolution and clears the queue', () => {
+  const e = sandbox();
+  Object.assign(e.grid[0], { owner: 'host', army: 1 });
+  Object.assign(e.grid[1], { owner: 'g1', army: 4 });
+  const before = JSON.stringify(e.grid);
+  assert.equal(e.enqueue('host', 0, 1).ok, true); // 1 兵先入队，结算时才失败
+  e.tickOnce();
+  assert.equal(JSON.stringify(e.grid), before);
+  assert.equal(e.players.get('host').moveQueue.length, 0);
+  assert.match(e.players.get('host').lastError, /队列中断：至少要有 2 兵/);
 });
 
 test('a failed queued move clears the remaining queue and reports to its owner', () => {
@@ -268,7 +288,6 @@ test('a failed queued move clears the remaining queue and reports to its owner',
   Object.assign(e.grid[2], { owner: 'host', army: 1 });
   e.enqueue('host', 0, 1);
   e.enqueue('host', 1, 2);
-  e.enqueue('host', 2, 3); // 2 初始 1 兵，本来就不该被接收
   assert.equal(e.players.get('host').moveQueue.length, 2);
   e.tickOnce(); // 第一步成功，1 号现在 14 兵
   e.grid[1].owner = 'g1'; // 模拟下一拍前对手把 1 号夺走
@@ -278,6 +297,25 @@ test('a failed queued move clears the remaining queue and reports to its owner',
   assert.equal(p.moveQueue.length, 0);
   assert.match(p.lastError, /队列中断/);
   assert.equal(e.view('host').me.lastError, p.lastError);
+});
+
+test('right-click marks stay personal, refresh the same cell, and expire after 10s', () => {
+  const e = sandbox();
+  let clock = 50000;
+  e.now = () => clock;
+  const host = e.players.get('host');
+  assert.equal(e.mark('host', 3).ok, true);
+  assert.equal(e.mark('host', 4).ok, true);
+  assert.equal(e.mark('host', 3).ok, true);
+  const hv = e.view('host');
+  assert.equal(hv.marks.length, 2);
+  assert.deepEqual(hv.marks.map((m) => m.cell).sort(), [3, 4]);
+  assert.ok(hv.marks.every((m) => m.color === host.color.hex));
+  assert.deepEqual(e.view('g1').marks, []);
+  clock += 6000;
+  assert.deepEqual(e.view('host').marks.map((m) => m.cell).sort(), [3, 4]);
+  clock += 4500;
+  assert.deepEqual(e.view('host').marks, []);
 });
 
 test('capturing a general inherits half the victim land and ends a duel', () => {

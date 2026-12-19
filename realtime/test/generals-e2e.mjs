@@ -162,6 +162,13 @@ const SNAPSHOT = `(() => {
     winner: v?.winner || null,
     selected: a.selected, localAlert: a.localAlert || '',
     cursor: a.cursor, activeElement: document.activeElement?.id || document.activeElement?.tagName || '',
+    zoom: typeof a.zoom === 'number' ? a.zoom : null,
+    zoomLabel: document.getElementById('zoomLabel')?.textContent || '',
+    marks: Array.isArray(v?.marks) ? v.marks.map((m) => ({ cell: m.cell, color: m.color })) : [],
+    viewport: (() => {
+      const el = document.getElementById('boardViewport');
+      return el ? { scrollWidth: el.scrollWidth, scrollHeight: el.scrollHeight, clientWidth: el.clientWidth, clientHeight: el.clientHeight, scrollLeft: el.scrollLeft, scrollTop: el.scrollTop } : null;
+    })(),
     tab: a.tab || '',
     keyHints: document.getElementById('keyHints')?.innerText.replace(/\\s+/g, ' ').trim() || '',
     chat: Array.isArray(a.chat) ? a.chat.map((m) => ({ from: m.from, name: m.name, text: m.text })) : [],
@@ -260,7 +267,26 @@ async function justAfterTick(browser) {
 }
 
 /** 计算并派发一次落在真实画布内的合成点击，走与鼠标相同的 canvas click 监听器。 */
-async function clickTile(browser, index) {
+async function clickTile(browser, index, shiftKey = false) {
+  return pageFn(browser, (idx, shift) => {
+    const a = window.__generalsLab.app;
+    const v = a.view;
+    const c = document.getElementById('boardCanvas');
+    const r = c.getBoundingClientRect();
+    const pad = Math.max(6, Math.min(12, r.width * 0.012));
+    const cssH = r.width * v.h / v.w;
+    const cw = (r.width - pad * 2) / v.w;
+    const ch = (cssH - pad * 2) / v.h;
+    const col = idx % v.w, row = Math.floor(idx / v.w);
+    const x = r.left + pad + (col + 0.5) * cw;
+    const y = r.top + pad + (row + 0.5) * ch;
+    c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, shiftKey: shift }));
+    return { x, y, selected: a.selected, localAlert: a.localAlert, screen: a.screen };
+  }, index, shiftKey);
+}
+
+/** 对画布上的某一格发右键事件，走真实的 contextmenu 监听链。 */
+async function contextTile(browser, index) {
   return pageFn(browser, (idx) => {
     const a = window.__generalsLab.app;
     const v = a.view;
@@ -273,9 +299,16 @@ async function clickTile(browser, index) {
     const col = idx % v.w, row = Math.floor(idx / v.w);
     const x = r.left + pad + (col + 0.5) * cw;
     const y = r.top + pad + (row + 0.5) * ch;
-    c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y }));
-    return { x, y, selected: a.selected, localAlert: a.localAlert, screen: a.screen };
+    c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
+    return { x, y };
   }, index);
+}
+
+/** 从 from 到相邻的 to 应按下哪个方向键。 */
+function stepKeyBetween(from, to, w, style = 'arrows') {
+  const dx = (to % w) - (from % w), dy = Math.floor(to / w) - Math.floor(from / w);
+  if (style === 'wasd') return dx === 1 ? 'd' : dx === -1 ? 'a' : dy === 1 ? 's' : 'w';
+  return dx === 1 ? 'ArrowRight' : dx === -1 ? 'ArrowLeft' : dy === 1 ? 'ArrowDown' : 'ArrowUp';
 }
 
 const KEY_DEFS = {
@@ -287,8 +320,10 @@ const KEY_DEFS = {
   d: { key: 'd', code: 'KeyD', vk: 68 },
   s: { key: 's', code: 'KeyS', vk: 83 },
   w: { key: 'w', code: 'KeyW', vk: 87 },
+  q: { key: 'q', code: 'KeyQ', vk: 81 },
   t: { key: 't', code: 'KeyT', vk: 84 },
   z: { key: 'z', code: 'KeyZ', vk: 90 },
+  Space: { key: ' ', code: 'Space', vk: 32, text: ' ' },
   Enter: { key: 'Enter', code: 'Enter', vk: 13, text: '\r' },
   Escape: { key: 'Escape', code: 'Escape', vk: 27 },
 };
@@ -307,22 +342,23 @@ async function pressKey(browser, name, { modifiers = 0, text = false } = {}) {
 }
 
 /** 只通过方向键/WASD 把键盘光标移到目标格，并核对光标确实落点正确。 */
-async function moveCursorWithKeys(browser, target, style = 'arrows') {
+async function moveCursorWithKeys(browser, target, style = 'arrows', { shift = true } = {}) {
   const start = await snap(browser);
   if (!Number.isInteger(start.cursor)) throw new Error('键盘光标尚未初始化');
   const w = start.w, h = start.h;
   let col = start.cursor % w, row = Math.floor(start.cursor / w);
   const tc = target % w, tr = Math.floor(target / w);
   let presses = 0;
+  const modifiers = shift ? 8 : 0;
   while (col !== tc) {
     const goRight = tc > col;
-    await pressKey(browser, style === 'wasd' ? (goRight ? 'd' : 'a') : (goRight ? 'ArrowRight' : 'ArrowLeft'));
+    await pressKey(browser, style === 'wasd' ? (goRight ? 'd' : 'a') : (goRight ? 'ArrowRight' : 'ArrowLeft'), { modifiers });
     col += goRight ? 1 : -1;
     presses++;
   }
   while (row !== tr) {
     const goDown = tr > row;
-    await pressKey(browser, style === 'wasd' ? (goDown ? 's' : 'w') : (goDown ? 'ArrowDown' : 'ArrowUp'));
+    await pressKey(browser, style === 'wasd' ? (goDown ? 's' : 'w') : (goDown ? 'ArrowDown' : 'ArrowUp'), { modifiers });
     row += goDown ? 1 : -1;
     presses++;
   }
@@ -340,15 +376,14 @@ async function verifyCancelKey(browser, key, modifiers, label) {
       return m && m.candidates.length ? m : null;
     }, { timeout: 9000, interval: 80, label: label + '准备合法走子' });
     const pick = moves.candidates[0];
-    await moveCursorWithKeys(browser, pick.from);
-    await pressKey(browser, 'Enter');
+    const q0 = await snap(browser);
+    const picked = await clickTile(browser, pick.from, true);
     const selected = await snap(browser);
-    if (selected.selected !== pick.from) { last = { stage: 'select', selected }; continue; }
-    await moveCursorWithKeys(browser, pick.to);
+    if (selected.selected !== pick.from || selected.me.queue !== q0.me.queue) { last = { stage: 'select', selected }; continue; }
     await justAfterTick(browser);
-    await pressKey(browser, 'Enter');
+    await pressKey(browser, stepKeyBetween(pick.from, pick.to, selected.w));
     const queued = await snap(browser);
-    if (queued.me.queue < 1 || queued.queueItems < 1) { last = { stage: 'queue', queued }; continue; }
+    if (queued.me.queue < 1 || queued.queueItems < 1 || queued.selected !== pick.to) { last = { stage: 'queue', queued, picked }; continue; }
     await pressKey(browser, key, { modifiers });
     const after = await snap(browser);
     if (after.tick !== queued.tick || after.me.queue !== 0 || after.queueItems !== 0 || after.me.lastError) {
@@ -524,11 +559,13 @@ try {
     await sleep(80);
     const beforeBad = await snap(host);
     check('source selected after clicking own general', beforeBad.selected === (hostMoves.startGeneral ?? pick.from));
+    const farQueueBefore = beforeBad.me.queue;
     await clickTile(host, hostMoves.far.index);
     await sleep(120);
     const afterBad = await snap(host);
-    check('non-adjacent target explains refusal', /相邻|邻接|只能.*相邻|邻格/.test(afterBad.localAlert + afterBad.alertText + afterBad.me.lastError));
-    report.badMove = { target: hostMoves.far.index, alert: afterBad.localAlert, alertText: afterBad.alertText };
+    check('clicking a non-adjacent tile moves the selection instead of issuing a move',
+      afterBad.selected === hostMoves.far.index && afterBad.me.queue === farQueueBefore && !afterBad.localAlert);
+    report.badMove = { target: hostMoves.far.index, selected: afterBad.selected, queue: afterBad.me.queue };
   }
   await clickTile(host, pick.from);
   await sleep(100);
@@ -631,35 +668,102 @@ try {
   report.layouts.push({ name: 'host-round-two', ...(await host.cdp.eval(LAYOUT_AUDIT)) });
   report.snapshots.push({ name: 'rematch-playing', at: new Date().toISOString(), host: rematch.h, guest: rematch.g, spectator: rematch.s });
 
-  // ---------- 4b. 键盘操控：真实 CDP 按键穿过页面监听器与房主权威校验 ----------
-  report.keyboard = { wasd: [], arrows: [], hostMove: null, guestMove: null, undo: null, clear: null };
+  // ---------- 4b. 键盘/鼠标操控：对齐原版，不依赖 Enter 确认 ----------
+  report.keyboard = { wasd: [], arrows: [], shiftCursorOnly: [], hostMove: null, guestMove: null, undo: null, clear: null };
   const keyboardStartH = await snap(host), keyboardStartG = await snap(guest);
   report.keyboard.legend = keyboardStartH.keyHints;
-  check('keyboard legend lists movement, confirm, cancel, queue and chat keys',
-    ['方向键', 'WASD', 'Enter', 'Esc', 'Z', 'Shift+Z', '清空队列', 'T', '聊天'].every((t) => keyboardStartH.keyHints.includes(t)));
+  check('keyboard legend lists the original movement, cursor, mouse, zoom, cancel and chat keys',
+    ['方向键', 'WASD', '移动并出兵', 'Shift', '只移光标', 'Q', '空格', '回到主城', '右键', '标记', 'Ctrl', '滚轮', '缩放', 'Esc', 'Z', 'Shift+Z', '清空队列', 'T', '聊天'].every((t) => keyboardStartH.keyHints.includes(t)));
   check('boards own keyboard focus after entering the new round',
     keyboardStartH.activeElement === 'boardCanvas' && keyboardStartG.activeElement === 'boardCanvas');
 
   const keyW = keyboardStartH.w, keyH = keyboardStartH.h;
-  const centerKey = Math.floor(keyH / 2) * keyW + Math.floor(keyW / 2);
-  await moveCursorWithKeys(host, centerKey);
-  report.keyboard.center = centerKey;
+  // 找一个上下左右都不是山的中心格，确保八个方向键都能检查。
+  const safeCenter = await host.cdp.eval(`(() => {
+    const a = window.__generalsLab.app, e = a.engine, w = e.w, h = e.h;
+    for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
+      const i = r * w + c;
+      if (!e.grid[i].mountain && !e.grid[i - 1].mountain && !e.grid[i + 1].mountain && !e.grid[i - w].mountain && !e.grid[i + w].mountain) return i;
+    }
+    return -1;
+  })()`);
+  check('there is a safe cross of non-mountain tiles for keyboard checks', safeCenter >= 0);
+  report.keyboard.center = safeCenter;
+
+  // 先腾空队列，再用 Shift+左键把选中格放到安全中心。Shift 只移光标，不出兵。
+  if ((await snap(host)).me.queue > 0) await clickId(host, 'clearQueueBtn');
+  await waitFor(async () => (await snap(host)).me.queue === 0, { timeout: 2000, interval: 20, label: '键盘测试前清空队列' });
+  await clickTile(host, safeCenter, true);
+  await sleep(60);
+  const centerSnap = await snap(host);
+  check('Shift+click selects a tile without enqueueing a move', centerSnap.selected === safeCenter && centerSnap.me.queue === 0);
+
+  // Shift + 方向键只移动光标 / 选中格，不入队（原版 cursorOnly）。
   for (const [key, dx, dy] of [['d', 1, 0], ['a', -1, 0], ['s', 0, 1], ['w', 0, -1]]) {
+    await clickTile(host, safeCenter, true);
+    await sleep(20);
     const before = await snap(host);
-    const expected = (Math.floor(before.cursor / keyW) + dy) * keyW + (before.cursor % keyW) + dx;
-    await pressKey(host, key);
+    const expected = (Math.floor(safeCenter / keyW) + dy) * keyW + (safeCenter % keyW) + dx;
+    await pressKey(host, key, { modifiers: 8 });
     const after = await snap(host);
-    report.keyboard.wasd.push({ key, from: before.cursor, expected, actual: after.cursor });
-    check(`WASD ${key} moves the keyboard cursor one tile`, after.cursor === expected && after.cursor !== before.cursor);
+    report.keyboard.shiftCursorOnly.push({ key, from: before.selected, expected, actual: after.selected, queue: after.me.queue });
+    check(`Shift+WASD ${key} moves only the cursor`, after.selected === expected && after.selected !== before.selected && after.me.queue === 0);
   }
   for (const [key, dx, dy] of [['ArrowRight', 1, 0], ['ArrowLeft', -1, 0], ['ArrowDown', 0, 1], ['ArrowUp', 0, -1]]) {
+    await clickTile(host, safeCenter, true);
+    await sleep(20);
     const before = await snap(host);
-    const expected = (Math.floor(before.cursor / keyW) + dy) * keyW + (before.cursor % keyW) + dx;
+    const expected = (Math.floor(safeCenter / keyW) + dy) * keyW + (safeCenter % keyW) + dx;
+    await pressKey(host, key, { modifiers: 8 });
+    const after = await snap(host);
+    report.keyboard.shiftCursorOnly.push({ key, from: before.selected, expected, actual: after.selected, queue: after.me.queue });
+    check(`Shift+${key} moves only the cursor`, after.selected === expected && after.selected !== before.selected && after.me.queue === 0);
+  }
+
+  // 方向键 / WASD 默认就是「移动到相邻格 + 出兵」，不需要 Enter。
+  for (const [key, dx, dy] of [['d', 1, 0], ['a', -1, 0], ['s', 0, 1], ['w', 0, -1]]) {
+    await waitFor(async () => (await snap(host)).me.queue === 0, { timeout: 2000, interval: 20, label: 'WASD 测试前队列为空' });
+    await justAfterTick(host);
+    await clickTile(host, safeCenter, true);
+    await sleep(10);
+    const before = await snap(host);
+    const expected = (Math.floor(safeCenter / keyW) + dy) * keyW + (safeCenter % keyW) + dx;
     await pressKey(host, key);
     const after = await snap(host);
-    report.keyboard.arrows.push({ key, from: before.cursor, expected, actual: after.cursor });
-    check(`${key} moves the keyboard cursor one tile`, after.cursor === expected && after.cursor !== before.cursor);
+    report.keyboard.wasd.push({ key, from: before.selected, expected, actual: after.selected, queued: after.me.queue });
+    check(`WASD ${key} moves the cursor one tile and enqueues directly`, after.selected === expected && after.selected !== before.selected && after.me.queue >= 1);
   }
+  for (const [key, dx, dy] of [['ArrowRight', 1, 0], ['ArrowLeft', -1, 0], ['ArrowDown', 0, 1], ['ArrowUp', 0, -1]]) {
+    await waitFor(async () => (await snap(host)).me.queue === 0, { timeout: 2000, interval: 20, label: '方向键测试前队列为空' });
+    await justAfterTick(host);
+    await clickTile(host, safeCenter, true);
+    await sleep(10);
+    const before = await snap(host);
+    const expected = (Math.floor(safeCenter / keyW) + dy) * keyW + (safeCenter % keyW) + dx;
+    await pressKey(host, key);
+    const after = await snap(host);
+    report.keyboard.arrows.push({ key, from: before.selected, expected, actual: after.selected, queued: after.me.queue });
+    check(`${key} moves the cursor one tile and enqueues directly`, after.selected === expected && after.selected !== before.selected && after.me.queue >= 1);
+  }
+  await waitFor(async () => (await snap(host)).me.queue === 0, { timeout: 2000, interval: 20, label: '方向键测试后队列结算' });
+
+  // Q / 空格回到自己的主城；Esc 取消选中。
+  const ownGeneral = await host.cdp.eval(`(() => {
+    const v = window.__generalsLab.app.view, me = v.me.id;
+    for (let i = 0; i < v.grid.length; i++) { const t = v.grid[i]; if (Array.isArray(t) && t[0] === 3 && v.players[t[2]]?.id === me) return i; }
+    return -1;
+  })()`);
+  check('host can find its own general in the view', ownGeneral >= 0);
+  await clickTile(host, safeCenter, true);
+  await pressKey(host, 'q');
+  let afterQ = await snap(host);
+  check('Q jumps the selection back to own general', afterQ.selected === ownGeneral);
+  await clickTile(host, safeCenter, true);
+  await pressKey(host, 'Space');
+  afterQ = await snap(host);
+  check('Space jumps the selection back to own general', afterQ.selected === ownGeneral);
+  await pressKey(host, 'Escape');
+  check('Escape clears the selection and keeps the board focused', (await snap(host)).selected === null);
 
   await clickId(host, 'tabLogBtn');
   const beforeChatKey = await snap(host);
@@ -691,25 +795,16 @@ try {
   }, { timeout: 12000, interval: 100, label: '找到键盘可走的房主合法目标' });
   const khp = kHostMoves.candidates[0];
   report.keyboard.hostMove = khp;
-  await moveCursorWithKeys(host, khp.from);
-  await pressKey(host, 'Enter');
+  await clickTile(host, khp.from, true);
   const keySelectedHost = await snap(host);
-  check('Enter selects the source under the keyboard cursor', keySelectedHost.selected === khp.from && keySelectedHost.cursor === khp.from);
-  await pressKey(host, 'Escape');
-  const keyClearedSelection = await snap(host);
-  check('Escape clears the selection and keeps the board focused', keyClearedSelection.selected === null && keyClearedSelection.activeElement === 'boardCanvas');
-  await pressKey(host, 'Enter');
-  const keyReselected = await snap(host);
-  check('Enter selects the source again after Escape', keyReselected.selected === khp.from);
-
-  const hostLandBeforeKey = landOf(keyReselected);
-  await moveCursorWithKeys(host, khp.to);
+  check('Shift+click selects the keyboard source without queueing', keySelectedHost.selected === khp.from && keySelectedHost.me.queue === 0 && keySelectedHost.activeElement === 'boardCanvas');
+  const hostLandBeforeKey = landOf(keySelectedHost);
   await justAfterTick(host);
-  await pressKey(host, 'Enter');
+  await pressKey(host, stepKeyBetween(khp.from, khp.to, keyW));
   const keyHostQueued = await snap(host);
   report.keyboard.hostQueued = keyHostQueued;
-  check('Enter on an adjacent target queues the host move before the next tick',
-    keyHostQueued.me.queue >= 1 && keyHostQueued.queueItems >= 1 && keyHostQueued.cursor === khp.to && keyHostQueued.queueCount.trim().startsWith('1'));
+  check('a direction key on the selected source queues the host move without Enter',
+    keyHostQueued.me.queue >= 1 && keyHostQueued.queueItems >= 1 && keyHostQueued.selected === khp.to && keyHostQueued.queueCount.trim().startsWith('1'));
   report.screenshots.hostKeyboardQueued = await screenshot(host, path.join(SHOTS, 'generals-host-keyboard-queued.png'));
   report.snapshots.push({ name: 'keyboard-host-queued', at: new Date().toISOString(), host: keyHostQueued, guest: await snap(guest) });
   const keyHostChanged = await waitFor(async () => {
@@ -727,19 +822,17 @@ try {
   }, { timeout: 12000, interval: 100, label: '找到键盘可走的来客合法目标' });
   const kgp = kGuestMoves.candidates[0];
   report.keyboard.guestMove = kgp;
-  await moveCursorWithKeys(guest, kgp.from, 'wasd');
-  await pressKey(guest, 'Enter');
+  await clickTile(guest, kgp.from, true);
   const keySelectedGuest = await snap(guest);
-  check('keyboard selection works for a guest through the room authority', keySelectedGuest.selected === kgp.from);
+  check('Shift+click selects the keyboard source for a guest too', keySelectedGuest.selected === kgp.from && keySelectedGuest.me.queue === 0);
   const guestLandBeforeKey = landOf(keySelectedGuest);
-  await moveCursorWithKeys(guest, kgp.to, 'wasd');
   await justAfterTick(guest);
-  await pressKey(guest, 'Enter');
+  await pressKey(guest, stepKeyBetween(kgp.from, kgp.to, keyboardStartG.w, 'wasd'));
   const keyGuestQueued = await waitFor(async () => {
     const g = await snap(guest);
     return g.me.queue >= 1 ? g : null;
   }, { timeout: 2000, interval: 20, label: '来客键盘指令送到房主并回传排队状态' });
-  check('guest keyboard command is visible in the queue before execution', keyGuestQueued.me.queue >= 1 && keyGuestQueued.queueItems >= 1);
+  check('guest WASD command is queued directly and visible before execution', keyGuestQueued.me.queue >= 1 && keyGuestQueued.queueItems >= 1 && keyGuestQueued.selected === kgp.to);
   report.snapshots.push({ name: 'keyboard-guest-queued', at: new Date().toISOString(), host: await snap(host), guest: keyGuestQueued });
   const keyGuestId = keyGuestQueued.me.id;
   const keyGuestChanged = await waitFor(async () => {
@@ -758,6 +851,70 @@ try {
   const clearResult = report.keyboard.clear;
   check('Shift+Z clears the queued host move before the next tick', clearResult.after.me.queue === 0 && clearResult.after.queueItems === 0 && clearResult.after.tick === clearResult.queued.tick);
   check('cleared move does not execute on the next tick', landOf(clearResult.next) === clearResult.landBefore);
+
+  // ---------- 4c. 右键私人标记、Ctrl+滚轮缩放、拖动平移（对齐原版） ----------
+  const markCell = await host.cdp.eval(`(() => {
+    const v = window.__generalsLab.app.view;
+    for (let i = 0; i < v.grid.length; i++) { const t = v.grid[i]; if (Array.isArray(t) && t[0] !== 2) return i; }
+    return -1;
+  })()`);
+  check('a visible non-mountain tile is available for the mark test', markCell >= 0);
+  await contextTile(host, markCell);
+  const marked = await waitFor(async () => {
+    const [h, g] = await Promise.all([snap(host), snap(guest)]);
+    return h.marks.some((m) => m.cell === markCell) && g.marks.length === 0 ? { h, g } : null;
+  }, { timeout: 3000, interval: 50, label: '右键标记在房主界面出现且来客看不到' });
+  check('right-click creates a private mark only on the host view', marked.h.marks.some((m) => m.cell === markCell) && marked.g.marks.every((m) => m.cell !== markCell));
+  report.mark = { cell: markCell, hostMarks: marked.h.marks, guestMarks: marked.g.marks };
+  report.snapshots.push({ name: 'right-click-private-mark', at: new Date().toISOString(), host: marked.h, guest: marked.g });
+
+  const zoomInitial = await snap(host);
+  await clickId(host, 'zoomInBtn');
+  await sleep(40);
+  await clickId(host, 'zoomInBtn');
+  await sleep(80);
+  const zoomed = await snap(host);
+  report.zoom = { initial: zoomInitial.zoom, zoomed: zoomed.zoom, zoomLabel: zoomed.zoomLabel, viewport: zoomed.viewport };
+  check('zoom in button enlarges the board and the label shows a percentage',
+    zoomed.zoom > zoomInitial.zoom && /^\d+%$/.test(zoomed.zoomLabel.trim()));
+  check('zoomed board is scrollable inside the board viewport',
+    zoomed.viewport.scrollWidth > zoomed.viewport.clientWidth || zoomed.viewport.scrollHeight > zoomed.viewport.clientHeight);
+  const wheelBefore = await host.cdp.eval(`(() => {
+    const v = document.getElementById('boardViewport'), a = window.__generalsLab.app;
+    const before = a.zoom;
+    const e = new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, bubbles: true, cancelable: true });
+    v.dispatchEvent(e);
+    return { before, prevented: e.defaultPrevented };
+  })()`);
+  await sleep(40);
+  const wheelAfter = await snap(host);
+  report.zoom.wheelBefore = wheelBefore.before; report.zoom.wheelAfter = wheelAfter.zoom;
+  check('Ctrl + wheel zooms the board and keeps the page from zooming', wheelBefore.prevented && wheelAfter.zoom > wheelBefore.before);
+
+  // 把棋盘滚进可见窗口，再用真实鼠标拖动平移（拖动超过 5px 不应误触发落子点击）。
+  await host.cdp.eval(`document.getElementById('boardViewport').scrollIntoView({ block: 'center' })`);
+  await sleep(80);
+  const panRect = await host.cdp.eval(`(() => { const r = document.getElementById('boardViewport').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const panBefore = await snap(host);
+  const panMoveX = panRect.x + (panBefore.viewport.scrollLeft > 20 ? 90 : -90);
+  const panMoveY = panRect.y + (panBefore.viewport.scrollTop > 20 ? 50 : -50);
+  await host.cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: panRect.x, y: panRect.y, button: 'left', buttons: 1, clickCount: 1 });
+  await host.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: (panRect.x + panMoveX) / 2, y: (panRect.y + panMoveY) / 2, button: 'left', buttons: 1 });
+  await host.cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: panMoveX, y: panMoveY, button: 'left', buttons: 1 });
+  await host.cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: panMoveX, y: panMoveY, button: 'left', buttons: 0, clickCount: 1 });
+  await sleep(120);
+  const panAfter = await snap(host);
+  report.zoom.panBefore = panBefore.viewport; report.zoom.panAfter = panAfter.viewport;
+  check('dragging the zoomed board pans its viewport',
+    (panAfter.viewport.scrollLeft !== panBefore.viewport.scrollLeft || panAfter.viewport.scrollTop !== panBefore.viewport.scrollTop));
+  check('dragging the board does not queue a move', panAfter.me.queue === panBefore.me.queue && panAfter.selected === panBefore.selected);
+
+  await clickId(host, 'zoomResetBtn');
+  await sleep(80);
+  const zoomReset = await snap(host);
+  report.zoom.reset = zoomReset.zoom; report.zoom.resetLabel = zoomReset.zoomLabel;
+  check('zoom reset returns the board to the fitted 100% view', zoomReset.zoom === 1 && zoomReset.zoomLabel.trim() === '100%' && zoomReset.viewport.scrollWidth <= zoomReset.viewport.clientWidth + 1 && zoomReset.viewport.scrollHeight <= zoomReset.viewport.clientHeight + 1);
+  report.snapshots.push({ name: 'after-zoom-and-mark-tests', at: new Date().toISOString(), host: zoomReset, guest: await snap(guest) });
 
   // ---------- 5. 对局中一人掉线：移出棋盘、其余玩家继续；房主离开时来客收到提示 ----------
   const beforeLeave = await snap(host);

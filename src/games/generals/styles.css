@@ -398,12 +398,36 @@
   border: 1px solid rgba(162, 187, 241, 0.2);
   box-shadow: 0 30px 64px -35px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
+.ga .board-viewport {
+  width: 100%; aspect-ratio: 1.875; overflow: auto; border-radius: 15px;
+  background: #09111f; overscroll-behavior: contain; scrollbar-width: thin;
+  scrollbar-color: rgba(147, 170, 215, 0.3) transparent;
+}
 .ga #boardCanvas {
-  display: block; width: 100%; aspect-ratio: 1.875; border-radius: 15px;
+  display: block; width: 100%; max-width: none; aspect-ratio: 1.875; border-radius: 15px;
   touch-action: none; user-select: none; cursor: crosshair; outline: none;
   background: #09111f;
 }
 .ga #boardCanvas:focus-visible { box-shadow: 0 0 0 2px var(--lime); }
+.ga .board-viewport.grabbing #boardCanvas { cursor: grabbing; }
+.ga .board-zoom {
+  position: absolute; z-index: 4; top: 17px; right: 17px; display: flex; align-items: center; gap: 3px;
+  padding: 4px; border-radius: 11px; border: 1px solid rgba(158, 180, 226, 0.2);
+  background: rgba(7, 15, 29, 0.88); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(8px);
+}
+.ga .zoom-btn, .ga .zoom-reset {
+  height: 27px; border: 1px solid rgba(158, 180, 226, 0.13); border-radius: 7px;
+  background: rgba(21, 38, 63, 0.76); color: #c7d5ef; cursor: pointer;
+  font-family: var(--mono); font-size: 10px; line-height: 1;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.ga .zoom-btn { width: 27px; font-size: 16px; }
+.ga .zoom-reset { padding: 0 8px; color: #a9bce1; }
+.ga .zoom-label { min-width: 40px; text-align: center; color: #dfe9ff; font-family: var(--mono); font-size: 10px; }
+.ga .zoom-btn:hover:not(:disabled), .ga .zoom-reset:hover { color: var(--lime); border-color: rgba(215, 255, 122, 0.32); background: rgba(36, 58, 84, 0.86); }
+.ga .zoom-btn:focus-visible, .ga .zoom-reset:focus-visible { outline: 2px solid var(--lime); outline-offset: 1px; }
+.ga .zoom-btn:disabled { opacity: 0.32; cursor: not-allowed; }
 .ga .board-footer { min-height: 40px; padding: 12px 5px 0; }
 .ga .board-tip { display: flex; align-items: center; gap: 8px; margin: 0; color: #7e8da7; font-size: 11px; line-height: 1.6; }
 .ga .board-tip i { width: 5px; height: 5px; border-radius: 50%; background: var(--lime); flex: none; opacity: 0.8; }

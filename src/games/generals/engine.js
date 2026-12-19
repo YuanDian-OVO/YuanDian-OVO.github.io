@@ -16,6 +16,7 @@ export const TICK_INTERVAL = 200;
 export const CITY_GROWTH_INTERVAL = 3;
 export const PLAIN_GROWTH_INTERVAL = 38;
 export const MAX_MOVE_QUEUE = 60;
+export const MARK_DURATION_MS = 10000;
 export const START_ARMY_GENERAL = 10;
 export const CITY_MIN_ARMY = 20;
 export const CITY_MAX_ARMY = 40;
@@ -70,8 +71,9 @@ export class GeneralsEngine {
   /**
    * @param {{rng?: () => number}} options rng 仅供确定性测试，返回 [0,1)
    */
-  constructor({ rng = Math.random } = {}) {
+  constructor({ rng = Math.random, now = Date.now } = {}) {
     this.rng = rng;
+    this.now = typeof now === 'function' ? now : Date.now;
     this.phase = 'waiting';
     this.players = new Map();
     this.order = [];
@@ -82,6 +84,7 @@ export class GeneralsEngine {
     this.round = 0;
     this.winner = null;
     this.log = [];
+    this.marks = [];
     this._logSeq = 0;
     this._nextNumber = 1;
   }
@@ -201,6 +204,7 @@ export class GeneralsEngine {
       p.spectator = !this.order.includes(p.id);
       p.alive = !p.spectator;
     }
+    this.marks = [];
     const { w, h } = mapSizeFor(participants.length);
     this.generateMap(w, h);
     this.updateStats();
@@ -544,7 +548,9 @@ export class GeneralsEngine {
   }
 
   /**
-   * 校验并入队。只接受当前真实领地，不能凭空声明所有权。
+   * 入队。与原版相同，这里只检查玩家状态、位置类型和队列上限；领地归属、
+   * 兵力和相邻关系要等每拍真正结算 executeMove 时才裁决。这样才允许
+   * 「A → B → C」这种连续路径排队：前一步刚把兵推进到 B，后一步就能从 B 继续出发。
    * @returns {{ok:boolean,error?:string}}
    */
   enqueue(pid, from, to) {
@@ -554,24 +560,24 @@ export class GeneralsEngine {
     if (this.phase === 'ended') return { ok: false, error: '对局已结束' };
     if (p.spectator) return { ok: false, error: '观战者不能行动，下一局再入场' };
     if (!p.alive) return { ok: false, error: '你已出局，正在观战' };
-    const total = this.grid.length;
-    if (!isIndex(from) || !isIndex(to) || from >= total || to >= total) return { ok: false, error: '位置无效' };
-    const fx = from % this.w;
-    const fy = Math.floor(from / this.w);
-    const tx = to % this.w;
-    const ty = Math.floor(to / this.w);
-    if (Math.abs(fx - tx) + Math.abs(fy - ty) !== 1) return { ok: false, error: '请选择相邻的一格作为目标' };
-    const src = this.grid[from];
-    const dst = this.grid[to];
-    if (src.mountain || dst.mountain) return { ok: false, error: '山不可通行' };
-    if (src.owner !== pid) return { ok: false, error: '请从我方领地出兵' };
-    if (src.army < 2) return { ok: false, error: '这片领地至少要有 2 兵才能出兵' };
+    if (!Number.isInteger(from) || !Number.isInteger(to)) return { ok: false, error: '位置无效' };
     if (p.moveQueue.length >= MAX_MOVE_QUEUE) return { ok: false, error: `队列已满（最多 ${MAX_MOVE_QUEUE} 步）` };
-    if (p.moveQueue.some((op) => op.from === from)) {
-      return { ok: false, error: '这里已有待执行的出兵，等下一拍再继续' };
-    }
     p.moveQueue.push({ from, to });
     p.lastError = '';
+    return { ok: true };
+  }
+
+  /** 原版右键标记：只保留标记者自己的、同格旧标记会被刷新，10 秒后过期。 */
+  mark(pid, cell) {
+    const p = this.players.get(pid);
+    if (!p || !p.alive || p.spectator) return { ok: false, error: '无法标记' };
+    if (this.phase !== 'playing') return { ok: false, error: '游戏未进行' };
+    if (!Number.isInteger(cell) || cell < 0 || cell >= this.grid.length) {
+      return { ok: false, error: '位置无效' };
+    }
+    this.marks = this.marks.filter((m) => !(m.pid === pid && m.cell === cell));
+    this.marks.push({ pid, cell, color: p.color.hex, time: this.now() });
+    if (this.marks.length > 200) this.marks = this.marks.slice(-200);
     return { ok: true };
   }
 
@@ -613,6 +619,8 @@ export class GeneralsEngine {
   view(pid) {
     const me = this.players.get(pid);
     if (!me) return null;
+    const markNow = this.now();
+    if (this.marks.length) this.marks = this.marks.filter((m) => markNow - m.time < MARK_DURATION_MS);
     const players = this.connectedPlayers().map((p) => ({
       id: p.id,
       name: p.name,
@@ -671,6 +679,9 @@ export class GeneralsEngine {
         lastError: me.lastError,
         canAct: this.phase === 'playing' && me.alive && !me.spectator,
       },
+      marks: this.marks
+        .filter((m) => m.pid === pid && this.phase === 'playing' && me.alive && !me.spectator)
+        .map((m) => ({ cell: m.cell, color: m.color })),
       tickInterval: TICK_INTERVAL,
       cityGrowthInterval: CITY_GROWTH_INTERVAL,
       plainGrowthInterval: PLAIN_GROWTH_INTERVAL,

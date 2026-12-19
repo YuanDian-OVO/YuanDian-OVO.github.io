@@ -5,7 +5,7 @@ import '../../games/generals/styles.css';
 import '../../games/generals/theme.css';
 
 const game = getGame('generals');
-const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即时策略对弈。不需要下载客户端，也不需要注册账号：开一间房，把链接发给朋友。</p><ul><li><strong>实时节奏：</strong>游戏每 200ms 结算一拍。先点击或移动光标选中自己的领地，再选择相邻的目标格，把这步加入出兵队列。</li><li><strong>扩张与攻防：</strong>只有相邻格才能出兵，每次移动会留在原地 1 兵；普通领地每 38 拍增长，城市每 3 拍增长。攻下敌方主城后可以接管对方的领地。</li><li><strong>规则边界：</strong>支持 2–8 人对战与战争迷雾，不包含特殊城、强化药水、组队或 AI。房主浏览器负责权威结算，请在对局中保持房主页面在前台。</li><li><strong>网络说明：</strong>这是房主电脑当服务器的 WebRTC 直连联机。信令只负责牵线，不保存棋盘；目前只配置了 STUN，没有 TURN 中继。</li></ul><p>完整键位、操作规则和联机边界见 <a href=\"/games/generals/rules/\">将军棋规则手册</a>。</p>";
+const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即时策略对弈。不需要下载客户端，也不需要注册账号：开一间房，把链接发给朋友。</p><ul><li><strong>实时节奏：</strong>游戏每 200ms 结算一拍。鼠标先点一格、再点相邻格，或直接按方向键 / WASD，就会把这一步加入出兵队列；按住 Shift 再按方向键只移动光标。</li><li><strong>扩张与攻防：</strong>每次移动会留在原地 1 兵；普通领地每 38 拍增长，城市每 3 拍增长。攻下敌方主城后可以接管对方的领地。右键可标记格子 10 秒（仅自己可见），Ctrl + 滚轮缩放地图，放大后可按住拖动。</li><li><strong>规则边界：</strong>支持 2–8 人对战与战争迷雾，不包含特殊城、强化药水、组队或 AI。房主浏览器负责权威结算，请在对局中保持房主页面在前台。</li><li><strong>网络说明：</strong>这是房主电脑当服务器的 WebRTC 直连联机。信令只负责牵线，不保存棋盘；目前只配置了 STUN，没有 TURN 中继。</li></ul><p>完整键位、操作规则和联机边界见 <a href=\"/games/generals/rules/\">将军棋规则手册</a>。</p>";
 ---
 
 <GamePage game={game} lede="将军棋 · 直连战线：在浏览器里开一间房，用桌面键盘与朋友实时对弈。" howto={howto}>
@@ -198,7 +198,15 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
               <div class="turn-indicator" id="turnIndicator"><i></i><span>你的回合</span></div>
             </div>
             <div class="board-card" id="boardCard">
-              <canvas id="boardCanvas" tabindex="0" aria-label="将军棋对战地图。点击或使用键盘选择我方领地，再选择相邻目标出兵。" aria-describedby="boardTip keyHints" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Enter Space Escape Z Shift+Z T"></canvas>
+              <div class="board-viewport" id="boardViewport">
+                <canvas id="boardCanvas" tabindex="0" aria-label="将军棋对战地图。点击任意格选中，再点相邻格出兵；方向键或 WASD 直接向相邻格出兵，Shift 加方向键只移动光标。" aria-describedby="boardTip keyHints" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Space Q Escape Z Shift+Z T"></canvas>
+              </div>
+              <div class="board-zoom" aria-label="地图缩放">
+                <button id="zoomOutBtn" class="zoom-btn" type="button" aria-label="缩小地图">−</button>
+                <span id="zoomLabel" class="zoom-label" aria-live="polite">100%</span>
+                <button id="zoomInBtn" class="zoom-btn" type="button" aria-label="放大地图">+</button>
+                <button id="zoomResetBtn" class="zoom-reset" type="button" aria-label="恢复地图到适应窗口">适应</button>
+              </div>
               <div id="endOverlay" class="end-overlay" hidden>
                 <div class="end-card">
                   <p class="eyebrow centered"><span class="eyebrow-line"></span> <span id="endKicker">BATTLE OVER</span> <span class="eyebrow-line"></span></p>
@@ -213,10 +221,13 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
             </div>
             <div class="board-footer">
               <div id="boardAlert" class="board-alert" role="status" hidden></div>
-              <p id="boardTip" class="board-tip"><i></i><span>先选一块我方领地，再点相邻的目标格，把这步加入队列。</span></p>
+              <p id="boardTip" class="board-tip"><i></i><span>点击任意格选中；方向键 / WASD 直接向相邻格出兵，Shift + 方向键只移动光标，Q / 空格回主城。</span></p>
               <div id="keyHints" class="key-hints" aria-label="键盘操作">
-                <span class="key-hint"><kbd>方向键</kbd><kbd>WASD</kbd> 移动光标</span>
-                <span class="key-hint"><kbd>Enter</kbd> 选格 / 出兵</span>
+                <span class="key-hint"><kbd>方向键</kbd><kbd>WASD</kbd> 移动并出兵</span>
+                <span class="key-hint"><kbd>Shift</kbd>+方向键 只移光标</span>
+                <span class="key-hint"><kbd>Q</kbd><kbd>空格</kbd> 回到主城</span>
+                <span class="key-hint">右键 标记</span>
+                <span class="key-hint"><kbd>Ctrl</kbd>+滚轮 缩放</span>
                 <span class="key-hint"><kbd>Esc</kbd> 取消 / 返回棋盘</span>
                 <span class="key-hint"><kbd>Z</kbd> 撤回</span>
                 <span class="key-hint"><kbd>Shift+Z</kbd> 清空队列</span>
@@ -231,10 +242,10 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
               <h2 class="panel-title">行动指令</h2>
               <div id="selectionBox" class="selection-box empty">
                 <div class="tile-glyph"><svg class="icon"><use href="#i-shield"></use></svg></div>
-                <div><b>还没有选中领地</b><span>点击棋盘上属于你的格子开始。</span></div>
+                <div><b>还没有选中领地</b><span>点击任意格选中，或按 Q / 空格回到主城。</span></div>
               </div>
               <div class="queue-head"><span>出兵队列</span><b id="queueCount">0 / 60</b></div>
-              <div id="queueList" class="queue-list"><p class="empty-line">队列为空。选一块 ≥2 兵的领地，再点相邻目标。</p></div>
+              <div id="queueList" class="queue-list"><p class="empty-line">队列为空。点相邻格，或按方向键 / WASD 直接出兵。</p></div>
               <div class="queue-actions">
                 <button id="undoQueueBtn" class="btn btn-ghost btn-s" type="button" aria-keyshortcuts="Z" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤回一步</button>
                 <button id="clearQueueBtn" class="btn btn-quiet btn-s" type="button" aria-keyshortcuts="Shift+Z" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空</button>
