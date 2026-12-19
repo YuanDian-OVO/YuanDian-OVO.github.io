@@ -83,14 +83,23 @@ const howto = `
    .game-page-shell[data-game="dark-market"] .dm {
      --dm-bg: #10182e;
      --dm-panel: #182743;
-     --dm-line: rgba(213,215,255,.17);
-     --dm-text: #f0efff;
-     --dm-muted: #b6bad2;
-     --dm-amber: #8179e8;
-     --dm-teal: #9b96ff;
+      --dm-line: rgba(225,228,255,.28);
+      --dm-text: #f0efff;
+      --dm-muted: #d0d5e8;
+      --dm-amber: #8179e8;
+      --dm-teal: #9b96ff;
+      --dm-input: #101a33;
      border: 1px solid var(--dm-line);
      border-radius: 8px;
      background: var(--dm-bg);
-     box-shadow: none;
-   }
-</style>
+      box-shadow: none;
+    }
+    .game-page-shell[data-game="dark-market"] .dm input,
+    .game-page-shell[data-game="dark-market"] .dm select {
+      border-color: #7883ad;
+      background: var(--dm-input);
+    }
+    .game-page-shell[data-game="dark-market"] .dm input::placeholder { color: #bfc5db; }
+    .game-page-shell[data-game="dark-market"] .dm-button { background: #2a3860; border-color: #7b86b5; }
+    .game-page-shell[data-game="dark-market"] .dm-primary { color: #fff; }
+ </style>

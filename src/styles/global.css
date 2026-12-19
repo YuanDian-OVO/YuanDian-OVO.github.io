@@ -1804,33 +1804,35 @@ html[data-density='compact'] .hall-foot {
   --paper: #17223c;
   --paper-2: #1d2b49;
   --ink: #f0efff;
-  --ink-2: #bdc0d7;
-  --ink-3: #9298b5;
-  --ink-4: #707796;
+  --ink-2: #d5d7ef;
+  --ink-3: #b7bddb;
+  --ink-4: #9ca4c5;
+  --line: rgba(225, 228, 255, .2);
+  --line-2: rgba(225, 228, 255, .32);
   background: #0d1428;
 }
 html[data-theme='dark'] .game-page-shell[data-game],
 html[data-theme='dark'] .rule-page-shell[data-game] {
   --paper: #17223c;
   --paper-2: #1d2b49;
-  --line: rgba(213, 215, 255, .14);
-  --line-2: rgba(213, 215, 255, .24);
+  --line: rgba(225, 228, 255, .2);
+  --line-2: rgba(225, 228, 255, .32);
   --ink: #f0efff;
-  --ink-2: #bdc0d7;
-  --ink-3: #9298b5;
-  --ink-4: #707796;
+  --ink-2: #d5d7ef;
+  --ink-3: #b7bddb;
+  --ink-4: #9ca4c5;
 }
 html[data-theme='light'] .games-catalog,
 html[data-theme='light'] .game-page-shell[data-game],
 html[data-theme='light'] .rule-page-shell[data-game] {
   --paper: #fbfbff;
   --paper-2: #f2f3fc;
-  --line: rgba(42, 44, 76, .14);
-  --line-2: rgba(42, 44, 76, .24);
+  --line: rgba(42, 44, 76, .2);
+  --line-2: rgba(42, 44, 76, .32);
   --ink: #252743;
-  --ink-2: #626783;
-  --ink-3: #7d829e;
-  --ink-4: #9da2bb;
+  --ink-2: #4a4f70;
+  --ink-3: #626a8d;
+  --ink-4: #7e86aa;
   background: #f0f1fb;
 }
 .game-page-shell[data-game] .tt-btn.primary,
@@ -1842,6 +1844,11 @@ html[data-theme='light'] .rule-page-shell[data-game] {
 .game-page-shell[data-game] .tt-input:focus,
 .game-page-shell[data-game] .tt-select:focus {
   border-color: var(--accent);
+}
+.game-page-shell[data-game] .tt-label,
+.game-page-shell[data-game] .tt-status,
+.game-page-shell[data-game] .tt-note {
+  color: var(--ink-2);
 }
 .rule-page-shell[data-game] .rule-head-kicker,
 .rule-page-shell[data-game] .rule-toc a[aria-current='true'] {
