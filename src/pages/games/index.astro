@@ -24,7 +24,7 @@ const tags = Object.entries(tagCount).sort(
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
       <h1>游戏厅</h1>
-      <p class="lede">精选一组无需注册的互动作品。每一局都在本机即时运行，打开就能进入状态。</p>
+      <p class="lede">单机游戏直接在浏览器里运行，进度保存在本机。选择一款，马上开始。</p>
     </div>
   </section>
 
@@ -92,7 +92,7 @@ const tags = Object.entries(tagCount).sort(
                       <Icon name="link" size={12} /> 对战
                     </a>
                   )}
-                  <span class="hall-play">
+                  <span class="hall-play" aria-hidden="true">
                     <Icon name="play" size={12} /> 开始
                   </span>
                 </div>
@@ -149,8 +149,8 @@ const tags = Object.entries(tagCount).sort(
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     box-shadow: var(--shadow);
     overflow: hidden;
     transition:
@@ -165,21 +165,21 @@ const tags = Object.entries(tagCount).sort(
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(145deg, rgba(255,255,255,.08), transparent 34%, transparent 72%, color-mix(in srgb, var(--accent) 5%, transparent));
-    opacity: .8;
+    background: color-mix(in srgb, var(--ink) 2%, transparent);
+    opacity: .35;
     z-index: 0;
   }
   .hall-card:hover {
-    transform: translateY(-4px);
+    transform: translateY(-2px);
     border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg), 0 24px 50px -26px rgba(79, 123, 255, 0.55);
+    box-shadow: var(--shadow-lg);
   }
 
   .hall-art {
     position: relative;
     height: clamp(138px, 15vw, 170px);
     flex-shrink: 0;
-    background: var(--grad-soft);
+    background: var(--glass-2);
     border-bottom: 1px solid var(--line);
     overflow: hidden;
   }
@@ -188,8 +188,6 @@ const tags = Object.entries(tagCount).sort(
     display: flex;
     flex-direction: column;
     flex: 1;
-    position: relative;
-    z-index: 2;
   }
   .hall-top {
     display: flex;
@@ -203,10 +201,8 @@ const tags = Object.entries(tagCount).sort(
     letter-spacing: 0;
     text-transform: uppercase;
     color: var(--ink-2);
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-    border: 1px solid transparent;
-    border-radius: var(--radius-pill);
-    padding: 5px 13px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line-2);
   }
   .hall-title {
     font-family: var(--font-display);
@@ -274,18 +270,15 @@ const tags = Object.entries(tagCount).sort(
     font-size: 14px;
     font-weight: 600;
     color: var(--accent);
-    padding: 7px 11px;
-    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    padding: 4px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+    pointer-events: none;
     white-space: nowrap;
-    transition: gap .25s var(--ease), background-color .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease-out);
+    transition: gap .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease);
   }
   .hall-card:hover .hall-play {
     gap: 10px;
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    transform: translateY(-1px);
+    border-color: var(--accent);
   }
 
   .hall-card.is-soon {

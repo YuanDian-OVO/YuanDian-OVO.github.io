@@ -82,19 +82,7 @@ const { game, howto, lede } = Astro.props;
   .prose-tool :global(code) {
     font-size: 14px;
   }
-  .game-page-shell { position: relative; isolation: isolate; }
-  .game-page-shell::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 560px;
-    pointer-events: none;
-    z-index: -1;
-    background:
-      radial-gradient(42rem 22rem at 12% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
-      radial-gradient(36rem 20rem at 90% 4%, color-mix(in srgb, var(--accent-3) 12%, transparent), transparent 74%);
-    opacity: .85;
-  }
+  .game-page-shell { position: relative; }
   .game-head-kicker {
     display: flex;
     align-items: center;
@@ -107,11 +95,10 @@ const { game, howto, lede } = Astro.props;
     text-transform: uppercase;
   }
   .game-head-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--grad);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--accent);
+    background: transparent;
   }
   .game-head-rule { width: 34px; height: 1px; background: var(--line-2); }
   .game-head-meta {

@@ -47,7 +47,7 @@ const {
         <span>/</span>
         <span class="crumb-here">{crumbLabel}</span>
       </div>
-      <div class="rule-head-kicker">FIELD NOTES · {crumbLabel.toUpperCase()}</div>
+      <div class="rule-head-kicker">规则 / {crumbLabel}</div>
       <h1>{title}</h1>
       {lede && <p class="lede">{lede}</p>}
     </div>
@@ -111,22 +111,13 @@ const {
     color: var(--ink);
   }
 
-  .rule-page-shell { position: relative; isolation: isolate; }
-  .rule-page-shell::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    height: 430px;
-    pointer-events: none;
-    z-index: -1;
-    background: radial-gradient(40rem 22rem at 12% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%);
-  }
+  .rule-page-shell { position: relative; }
   .rule-head-kicker {
     margin-bottom: 16px;
-    color: var(--accent);
+    color: var(--ink-3);
     font-family: var(--font-mono);
     font-size: 12px;
-    letter-spacing: .16em;
+    letter-spacing: .04em;
   }
 
   .rule-layout {
@@ -147,10 +138,7 @@ const {
     border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
-    background: linear-gradient(160deg, color-mix(in srgb, var(--glass) 88%, var(--accent) 12%), var(--glass));
+    box-shadow: var(--shadow);
   }
   .rule-toc-title {
     font-family: var(--font-mono);
@@ -216,9 +204,7 @@ const {
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: color-mix(in srgb, var(--glass) 72%, transparent);
-    box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.05);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--shadow-lg);
   }
   .rule-sec + .rule-sec {
     margin-top: 46px;
@@ -246,8 +232,10 @@ const {
     height: 24px;
     display: grid;
     place-items: center;
-    border-radius: 8px;
-    background: var(--grad);
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    background: transparent;
     flex-shrink: 0;
   }
   .rule-sec {
@@ -302,9 +290,9 @@ const {
       font-size: 14px;
     }
     .rule-toc a[aria-current='true'] {
-      border-color: transparent;
-      background: var(--grad);
-      color: #fff;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
     }
     .rule-toc-no {
       display: none;
