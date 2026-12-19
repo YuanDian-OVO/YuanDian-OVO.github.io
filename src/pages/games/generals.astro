@@ -9,7 +9,8 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
 ---
 
 <GamePage game={game} lede="将军棋 · 直连战线：在浏览器里开一间房，用桌面键盘与朋友实时对弈。" howto={howto}>
-  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <div class="ga">
+    <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol id="i-mark" viewBox="0 0 32 32"><path d="M7 7h18v5H13v4h10v5H13v5H7z" fill="currentColor"/><circle cx="23.5" cy="24.5" r="2.5" fill="currentColor"/></symbol>
       <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm4 13h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
       <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
@@ -261,6 +262,7 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
       <div class="desktop-gate" role="note"><div><svg class="icon"><use href="#i-shield"></use></svg><b>请用电脑打开这张战场</b><p>将军棋需要至少 1100px 宽的桌面窗口。请在电脑上或把浏览器窗口拉宽。</p></div></div>
     </div>
+  </div>
 </GamePage>
 
 <script>

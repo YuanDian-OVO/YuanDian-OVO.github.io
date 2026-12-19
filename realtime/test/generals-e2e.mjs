@@ -786,6 +786,8 @@ try {
   report.checks['no visible controls leave viewport'] = report.layouts.every((x) => x.outsideInteractive.length === 0);
   report.checks['no document-level horizontal overflow in any screen'] = report.layouts.every((x) => !x.horizontalOverflow);
   report.checks['no clipped text in active screens'] = report.layouts.every((x) => x.clipped.length === 0);
+  report.checks['board uses at least 40% of desktop viewport width'] = report.layouts
+    .filter((x) => x.canvas).every((x) => x.canvas.width >= x.viewportWidth * 0.4);
   report.checks['no browser errors logged'] = report.console.every((x) => x.events.length === 0);
   report.layout = await Promise.all(browsers.filter((b) => b.name !== 'guest').map(async (b) => {
     const metrics = await snap(b);
