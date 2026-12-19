@@ -30,10 +30,11 @@ const {
   aside = null,
   crumbLabel = '规则',
 } = Astro.props;
+const gameSlug = (pagePath || Astro.url.pathname)?.match(/^\/games\/([^/]+)/)?.[1] || '';
 ---
 
 <Base title={title} description={description || lede} path={pagePath}>
-  <div class="rule-page-shell">
+  <div class="rule-page-shell" data-game={gameSlug}>
   <section class="page-head">
     <div class="wrap">
       <div class="crumb">

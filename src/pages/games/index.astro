@@ -57,6 +57,7 @@ const tags = Object.entries(tagCount).sort(
         {READY_GAMES.map((g) => (
           <div
             class="hall-card reveal"
+            data-game={g.slug}
             data-tags={g.tags.join(' ')}
             data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
           >

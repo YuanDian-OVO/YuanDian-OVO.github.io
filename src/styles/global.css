@@ -1785,3 +1785,151 @@ html[data-density='compact'] .hall-foot {
   .game-page-shell .tt { margin-top: 28px; gap: 14px; }
   .game-page-shell .tt-head { padding-inline: 14px; }
 }
+
+/* ---------- 19. Game-specific color system ----------
+   每款游戏只认自己的主色。结构仍由各游戏页面掌控，颜色负责告诉玩家「我正在什么桌面上」。 */
+.game-page-shell[data-game],
+.rule-page-shell[data-game],
+.hall-card[data-game] {
+  --grad: var(--accent);
+  --grad-soft: var(--accent-soft);
+  --grad-line: var(--accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+/* 穿格：橙色粉笔线，像在纸上画函数。 */
+.game-page-shell[data-game="chuange"],
+.rule-page-shell[data-game="chuange"],
+.hall-card[data-game="chuange"] {
+  --accent: #c56a3b;
+  --accent-2: #9b4b2b;
+  --accent-3: #e3a05f;
+}
+
+/* 门路工坊：青绿色信号灯。 */
+.game-page-shell[data-game="gate-workshop"],
+.rule-page-shell[data-game="gate-workshop"],
+.hall-card[data-game="gate-workshop"] {
+  --accent: #2e8587;
+  --accent-2: #1d6268;
+  --accent-3: #72c8bd;
+}
+
+/* 进位：铜色芯片和散热片。 */
+.game-page-shell[data-game="carry"],
+.rule-page-shell[data-game="carry"],
+.hall-card[data-game="carry"] {
+  --accent: #bd6d32;
+  --accent-2: #8f481f;
+  --accent-3: #e0a354;
+}
+
+/* 磁带：旧磁带的铁锈红。 */
+.game-page-shell[data-game="tape"],
+.rule-page-shell[data-game="tape"],
+.hall-card[data-game="tape"] {
+  --accent: #a6543d;
+  --accent-2: #783c2f;
+  --accent-3: #d58958;
+}
+
+/* 24 点：牌桌上的朱砂红。 */
+.game-page-shell[data-game="twentyfour"],
+.rule-page-shell[data-game="twentyfour"],
+.hall-card[data-game="twentyfour"] {
+  --accent: #b23f59;
+  --accent-2: #822a42;
+  --accent-3: #e0927c;
+}
+
+/* 重力四子棋：红棋落下时的高对比红。 */
+.game-page-shell[data-game="connect-four"],
+.rule-page-shell[data-game="connect-four"],
+.hall-card[data-game="connect-four"] {
+  --accent: #d05243;
+  --accent-2: #9f332b;
+  --accent-3: #f0a65b;
+}
+
+/* 步步为营：木棋盘边缘的青黛色。 */
+.game-page-shell[data-game="quoridor"],
+.rule-page-shell[data-game="quoridor"],
+.hall-card[data-game="quoridor"] {
+  --accent: #3f7f70;
+  --accent-2: #2b5b53;
+  --accent-3: #8bbca1;
+}
+
+/* 五子棋：墨蓝棋盘配木色星位。 */
+.game-page-shell[data-game="gomoku"],
+.rule-page-shell[data-game="gomoku"],
+.hall-card[data-game="gomoku"] {
+  --accent: #596fa7;
+  --accent-2: #3d4e82;
+  --accent-3: #c4955d;
+}
+
+/* 算式数独：紫色铅笔标记。 */
+.game-page-shell[data-game="kenken"],
+.rule-page-shell[data-game="kenken"],
+.hall-card[data-game="kenken"] {
+  --accent: #7566a8;
+  --accent-2: #554782;
+  --accent-3: #d0a55d;
+}
+
+/* 暗箱交易：与交易桌一致的青绿主色，琥珀色继续只表示价格。 */
+.game-page-shell[data-game="dark-market"],
+.rule-page-shell[data-game="dark-market"],
+.hall-card[data-game="dark-market"] {
+  --accent: #1d9c91;
+  --accent-2: #127068;
+  --accent-3: #d7a14f;
+}
+
+.game-page-shell[data-game] .game-head-dot,
+.rule-page-shell[data-game] .rule-head-kicker,
+.game-page-shell[data-game] .game-head-meta b {
+  color: var(--accent);
+}
+.game-page-shell[data-game] .game-head-dot {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.game-page-shell[data-game] .tt-btn.primary,
+.game-page-shell[data-game] .tt-btn.primary:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.game-page-shell[data-game] .tt-btn:hover,
+.game-page-shell[data-game] .tt-input:focus,
+.game-page-shell[data-game] .tt-select:focus {
+  border-color: var(--accent);
+}
+.game-page-shell[data-game] .tt-input:focus,
+.game-page-shell[data-game] .tt-select:focus {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.game-page-shell[data-game] .tt-panel {
+  border-top: 2px solid color-mix(in srgb, var(--accent) 70%, var(--line));
+}
+.rule-page-shell[data-game] .rule-head-kicker {
+  border-left-color: var(--accent);
+}
+.rule-page-shell[data-game] .rule-toc a:hover,
+.rule-page-shell[data-game] .rule-toc a.is-active,
+.rule-page-shell[data-game] .rule-back,
+.rule-page-shell[data-game] .rule-body a {
+  color: var(--accent);
+}
+.hall-card[data-game] {
+  border-top: 2px solid color-mix(in srgb, var(--accent) 72%, var(--line));
+}
+.hall-card[data-game] .hall-tag,
+.hall-card[data-game] .hall-rules,
+.hall-card[data-game] .hall-play {
+  color: var(--accent);
+}
+.hall-card[data-game] .hall-play {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
