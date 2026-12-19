@@ -1,0 +1,350 @@
+/* 将军棋 · 主站外观
+   Base lab styles live in styles.css (scoped to .ga). This file only layers the
+   main-site frame, stronger typography and the landing/command-centre finish. */
+
+.game-page-shell[data-game="generals"] .page-head { display: none; }
+.game-page-shell[data-game="generals"] > .section { padding-top: 18px !important; }
+.game-page-shell[data-game="generals"] > .section > .wrap {
+  width: 100%;
+  max-width: 1520px;
+  padding-inline: clamp(12px, 1.6vw, 24px);
+}
+
+.ga {
+  --panel: #0d172a;
+  --panel-solid: #101c33;
+  --line: rgba(158, 180, 226, 0.16);
+  --line-strong: rgba(171, 194, 240, 0.28);
+  --dim: #a8b7d0;
+  --faint: #8495b2;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 6px auto 42px;
+  border: 1px solid rgba(166, 190, 240, 0.2);
+  border-radius: 30px;
+  color: var(--text);
+  background:
+    radial-gradient(880px 480px at 82% -6%, rgba(92, 113, 255, 0.24), transparent 65%),
+    radial-gradient(680px 540px at 0% 58%, rgba(25, 172, 176, 0.11), transparent 68%),
+    radial-gradient(620px 480px at 96% 96%, rgba(215, 255, 122, 0.07), transparent 72%),
+    linear-gradient(145deg, #080e1b 0%, #070c16 58%, #09101d 100%);
+  box-shadow:
+    0 40px 90px -52px rgba(0, 0, 0, 0.95),
+    0 0 0 1px rgba(255, 255, 255, 0.025) inset,
+    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.ga::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.34;
+  background-image:
+    linear-gradient(rgba(151, 173, 220, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(151, 173, 220, 0.09) 1px, transparent 1px);
+  background-size: 56px 56px;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 24%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse at 50% 24%, #000 0%, transparent 75%);
+}
+.ga > .svg-defs { z-index: 0; }
+.ga > .app {
+  min-height: 0;
+  z-index: 1;
+  background: transparent;
+}
+.ga .screen { width: auto; max-width: none; padding-inline: clamp(18px, 2.4vw, 34px); }
+.ga .topbar {
+  width: auto;
+  height: 68px;
+  margin: 0 clamp(18px, 2.4vw, 32px);
+  padding: 0 2px;
+  border-bottom: 1px solid rgba(158, 180, 226, 0.1);
+}
+.ga .brand-copy strong { font-size: 17px; letter-spacing: 0.04em; }
+.ga .brand-copy small { color: #8c9cf1; font-size: 11px; letter-spacing: 0.12em; }
+.ga .brand-mark {
+  width: 37px; height: 37px; border-radius: 12px;
+  background: linear-gradient(145deg, #e6ff9d, #c4ed61);
+  box-shadow: 0 10px 28px -12px rgba(215, 255, 122, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.ga .ga-rules-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: #c5d1e9; text-decoration: none; white-space: nowrap;
+  font-size: 12px; font-weight: 560; letter-spacing: 0.01em;
+  padding: 8px 11px; border-radius: 99px;
+  border: 1px solid transparent;
+  transition: color 0.18s, background 0.18s, border-color 0.18s;
+}
+.ga .ga-rules-link::after { content: "↗"; font-size: 12px; color: #9fb3e8; }
+.ga .ga-rules-link:hover { color: #fff; background: rgba(148, 174, 228, 0.09); border-color: var(--line); }
+.ga #app > main { z-index: 1; }
+
+/* --------------------------------------------------------------------------
+   Legibility & controls
+   The original lab deliberately used tiny captions. On a full page, give the
+   body copy and small labels enough weight and contrast to read at a glance.
+   -------------------------------------------------------------------------- */
+.ga .eyebrow { font-size: 12px; letter-spacing: 0.12em; color: #aebcff; }
+.ga .eyebrow.compact { font-size: 11px; color: #a1b2ff; margin-bottom: 9px; }
+.ga .card-topline { font-size: 11px; color: #91a1ba; letter-spacing: 0.09em; line-height: 1.45; }
+.ga .tiny { font-size: 11.5px; color: #98a6bf; }
+.ga .card { border-color: rgba(158, 180, 226, 0.17); }
+.ga .btn { font-weight: 650; letter-spacing: 0.01em; }
+.ga .btn-primary {
+  background: linear-gradient(115deg, #e9ffac 0%, #d4f876 48%, #c5ee64 100%);
+  box-shadow: 0 18px 38px -18px rgba(200, 241, 103, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.ga .btn-xl { min-height: 58px; border-radius: 15px; font-size: 16px; }
+.ga .btn-l { min-height: 48px; border-radius: 14px; }
+.ga .btn:focus-visible, .ga .icon-btn:focus-visible, .ga .feed-tab:focus-visible,
+.ga .ga-rules-link:focus-visible, .ga .brand:focus-visible {
+  outline: 2px solid var(--lime); outline-offset: 3px;
+}
+.ga .text-input {
+  height: 56px; padding-left: 18px;
+  border-radius: 15px; border-color: rgba(158, 180, 226, 0.22);
+  background: rgba(4, 9, 18, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+.ga .text-input:focus {
+  border-color: rgba(215, 255, 122, 0.62);
+  box-shadow: 0 0 0 4px rgba(215, 255, 122, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.ga .field-label { font-size: 12px; color: #b7c4dc; letter-spacing: 0.04em; }
+.ga .inline-error { font-size: 13px; }
+
+/* --------------------------------------------------------------------------
+   Landing · the command dossier
+   -------------------------------------------------------------------------- */
+.ga .landing {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.08fr) minmax(390px, 0.72fr);
+  align-items: center;
+  gap: clamp(30px, 4.5vw, 72px);
+  padding-top: clamp(26px, 4vw, 58px);
+  padding-bottom: clamp(36px, 5vw, 64px);
+}
+.ga .landing-copy { position: relative; padding-left: clamp(0px, 1.6vw, 22px); }
+.ga .landing .eyebrow {
+  display: inline-flex;
+  gap: 9px;
+  margin-bottom: 25px;
+  padding: 8px 13px 8px 11px;
+  border: 1px solid rgba(169, 189, 255, 0.24);
+  border-radius: 99px;
+  background: rgba(122, 147, 255, 0.07);
+  color: #c5d0ff;
+  font-size: 11px;
+  letter-spacing: 0.11em;
+}
+.ga .landing .eyebrow-line { width: 6px; height: 6px; border-radius: 50%; opacity: 1; background: var(--lime); box-shadow: 0 0 12px rgba(215, 255, 122, 0.75); }
+.ga .landing h1 {
+  max-width: 780px;
+  margin: 0;
+  font-size: clamp(54px, 5.45vw, 94px);
+  line-height: 1.025;
+  letter-spacing: -0.05em;
+  font-weight: 760;
+  color: #f3f6ff;
+  text-wrap: balance;
+}
+.ga .landing h1 span {
+  color: transparent;
+  background: linear-gradient(100deg, #c0d0ff 0%, #8ba9ff 48%, #d9ff83 108%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.ga .landing-lede {
+  max-width: 620px;
+  margin: 26px 0 0;
+  color: #b5c3da;
+  font-size: clamp(15px, 1.12vw, 17.5px);
+  line-height: 1.9;
+}
+.ga .feature-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 590px;
+  margin-top: 32px;
+}
+.ga .feature {
+  padding: 15px 17px 14px;
+  border: 1px solid rgba(158, 180, 226, 0.15);
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(24, 39, 68, 0.62), rgba(9, 17, 32, 0.56));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.ga .feature:first-child { padding-left: 17px; border-left: 1px solid rgba(158, 180, 226, 0.15); }
+.ga .feature b { font-size: 27px; line-height: 1.2; color: #f3f7ff; }
+.ga .feature b small { font-size: 14px; color: var(--lime); }
+.ga .feature span { margin-top: 5px; color: #a8b7ce; font-size: 12px; letter-spacing: 0.03em; line-height: 1.5; }
+.ga .landing-note {
+  max-width: 620px;
+  margin-top: 26px;
+  padding: 16px 18px;
+  gap: 13px;
+  border: 1px solid rgba(158, 180, 226, 0.13);
+  border-radius: 16px;
+  background: rgba(10, 18, 33, 0.46);
+}
+.ga .note-mark { width: 34px; height: 34px; border-radius: 11px; font-size: 13px; }
+.ga .landing-note p { color: #aab9d0; font-size: 12.5px; line-height: 1.8; }
+.ga .landing-note b { color: #e8eefb; font-weight: 620; }
+.ga .landing-note br { display: none; }
+.ga .landing-note p b + * { display: inline; }
+.ga .landing-side { max-width: 500px; gap: 12px; }
+.ga .command-card {
+  padding: clamp(26px, 2.5vw, 36px);
+  border-radius: 28px;
+  border-color: rgba(164, 188, 240, 0.26);
+  background:
+    radial-gradient(520px 250px at 100% 0%, rgba(110, 135, 255, 0.25), transparent 66%),
+    radial-gradient(360px 220px at 0% 100%, rgba(215, 255, 122, 0.055), transparent 70%),
+    linear-gradient(154deg, rgba(24, 39, 68, 0.985), rgba(11, 19, 35, 0.99));
+  box-shadow: 0 38px 80px -40px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.ga .command-card > * { position: relative; z-index: 1; }
+.ga .command-card::before {
+  left: 36px; width: 120px; height: 2px;
+  background: linear-gradient(90deg, var(--lime), rgba(215, 255, 122, 0.12));
+  box-shadow: 0 0 20px rgba(215, 255, 122, 0.38);
+}
+.ga .command-card::after {
+  content: "01";
+  position: absolute; right: -8px; bottom: -37px; z-index: 0;
+  color: rgba(138, 163, 255, 0.055);
+  font-family: var(--mono); font-size: 172px; font-weight: 600; line-height: 1;
+  letter-spacing: -0.09em; pointer-events: none;
+}
+.ga .command-card .card-topline { color: #94a6c5; }
+.ga .mini-state { color: #a9b8cf; font-size: 11px; }
+.ga .command-card h2 {
+  margin-top: 24px;
+  font-size: clamp(32px, 2.75vw, 42px);
+  line-height: 1.18;
+  letter-spacing: -0.045em;
+  font-weight: 730;
+  color: #f4f7ff;
+}
+.ga .command-card > p { margin-top: 14px; color: #afbfd7; font-size: 14px; line-height: 1.85; }
+.ga .command-card .field-label { display: flex; margin-top: 23px; margin-bottom: 9px; }
+.ga .command-foot { gap: 12px 18px; padding-top: 16px; margin-top: 17px; border-top: 1px dashed rgba(158, 180, 226, 0.16); color: #94a5bf; font-size: 11.5px; line-height: 1.6; }
+.ga .command-foot .icon { width: 15px; height: 15px; color: #a4b7e7; }
+.ga .limit-strip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  padding: 14px 18px 14px;
+  border: 1px solid rgba(158, 180, 226, 0.12);
+  border-radius: 19px;
+  background: rgba(9, 16, 30, 0.52);
+  color: #9eafc8; font-size: 11.5px; line-height: 1.6;
+}
+.ga .limit-strip b { width: 100%; margin-bottom: 3px; color: #dee7f8; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
+.ga .limit-strip span { padding: 2px 8px; border: 1px solid rgba(158, 180, 226, 0.14); border-radius: 99px; background: rgba(158, 180, 226, 0.035); }
+.ga .limit-strip em { width: 100%; margin-top: 4px; color: #7e8fa9; font-size: 11px; font-style: normal; }
+
+/* --------------------------------------------------------------------------
+   Invite, connection & lobby
+   -------------------------------------------------------------------------- */
+.ga .join, .ga .connect, .ga .lobby { padding-top: clamp(24px, 3.4vw, 42px); }
+.ga .join h1, .ga .lobby h1 { letter-spacing: -0.045em; color: #f2f6ff; }
+.ga .join h1 { font-size: clamp(44px, 4.9vw, 74px); line-height: 1.08; }
+.ga .lobby h1 { font-size: clamp(36px, 3.6vw, 58px); line-height: 1.12; }
+.ga .join-lede { color: #aebdd6; font-size: 15px; line-height: 1.9; }
+.ga .join .command-card::after, .ga .join-card::after { content: "02"; }
+.ga .invite-card, .ga .roster-panel {
+  border-radius: 25px;
+  border-color: rgba(158, 180, 226, 0.17);
+  background: linear-gradient(155deg, rgba(20, 34, 58, 0.94), rgba(9, 16, 30, 0.94));
+}
+.ga .invite-card::after {
+  content: ""; position: absolute; right: -75px; top: -95px; width: 300px; height: 300px;
+  border-radius: 50%; background: radial-gradient(circle, rgba(111, 140, 255, 0.15), transparent 68%);
+  pointer-events: none;
+}
+.ga .room-code {
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  color: transparent;
+  background: linear-gradient(105deg, #f7faff 15%, #b9caff 62%, #dcff85 115%);
+  -webkit-background-clip: text; background-clip: text;
+  text-shadow: none;
+}
+.ga .invite-label { color: #c3d0e7; font-size: 12px; }
+.ga .invite-label span { color: #91a1bb; font-size: 11.5px; }
+.ga .invite-input { color: #b7c5dd; background: rgba(4, 9, 18, 0.58); border-radius: 12px; }
+.ga .roster-panel { padding: 24px 25px; }
+.ga .lobby-orbit { opacity: 0.82; }
+.ga .lobby-quote { color: #99aac4; font-size: 12px; }
+.ga .connect-card { border-color: rgba(164, 188, 240, 0.22); }
+.ga .connect-desc, .ga .join-steps span, .ga .room-tag { color: #a9b8d0; }
+.ga .connect-card h1 { letter-spacing: -0.04em; }
+
+/* --------------------------------------------------------------------------
+   Arena · make the board the brightest thing in the room
+   -------------------------------------------------------------------------- */
+.ga .arena { max-width: none; gap: 14px; padding-top: 18px; padding-bottom: 26px; }
+.ga .left-rail .card, .ga .right-rail .card { padding: 16px; border-radius: 20px; }
+.ga .match-card { background: linear-gradient(155deg, rgba(23, 39, 67, 0.94), rgba(10, 18, 33, 0.94)); }
+.ga .phase-tag { font-size: 11px; }
+.ga .board-meta { margin-bottom: 11px; }
+.ga .board-meta h2 { letter-spacing: -0.035em; }
+.ga .board-card {
+  padding: 10px; border-radius: 24px;
+  border-color: rgba(170, 194, 245, 0.26);
+  background: linear-gradient(155deg, #101a2c, #08101c);
+  box-shadow: 0 36px 74px -38px rgba(0, 0, 0, 0.98), 0 0 0 1px rgba(0, 0, 0, 0.3), 0 0 46px -27px rgba(100, 137, 255, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.ga #boardCanvas { border-radius: 16px; }
+.ga .board-tip { color: #acbbd3; font-size: 12px; }
+.ga .key-hints { color: #95a5be; }
+.ga .panel-title { letter-spacing: -0.03em; }
+.ga .selection-box b { color: #e8eefb; font-size: 12.5px; }
+.ga .selection-box span { color: #99aac3; font-size: 11px; line-height: 1.55; }
+.ga .selection-box.filled span { color: #a9b8d0; }
+.ga .queue-head { color: #a3b3cc; font-size: 11.5px; }
+.ga .feed-tab { font-size: 12.5px; color: #8f9fb9; }
+.ga .feed-tab.active { color: #f1f5ff; }
+.ga .feed-card { border-radius: 20px; }
+.ga .toast {
+  border-color: rgba(171, 194, 240, 0.3);
+  background: #14223b;
+  box-shadow: 0 18px 44px -20px rgba(0, 0, 0, 0.88);
+  font-size: 13px;
+}
+.ga .toast[data-tone="error"] { background: #311926; }
+.ga .toast[data-tone="ok"] { background: #15251b; }
+
+/* How-to below the game stays on the site's own surface; tidy it into a card. */
+.game-page-shell[data-game="generals"] .prose-tool {
+  margin-top: 30px;
+  padding: clamp(20px, 2.4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper-2);
+}
+.game-page-shell[data-game="generals"] .prose-tool h2 { margin-top: 0; }
+
+@media (max-width: 1180px) {
+  .ga .landing { grid-template-columns: minmax(0, 1.02fr) minmax(360px, 0.74fr); gap: 28px; }
+  .ga .landing h1 { font-size: clamp(50px, 5.2vw, 76px); }
+  .ga .feature { padding-inline: 13px; }
+  .ga .feature:first-child { padding-left: 13px; }
+}
+@media (max-width: 1099px) {
+  .ga { margin-bottom: 26px; border-radius: 24px; }
+  .ga .topbar { margin-inline: 14px; }
+  .game-page-shell[data-game="generals"] > .section > .wrap { padding-inline: 10px; }
+  .ga .desktop-gate { position: absolute; border-radius: 23px; background: rgba(6, 10, 19, 0.975); }
+}
+@media (max-width: 620px) {
+  .game-page-shell[data-game="generals"] > .section > .wrap { padding-inline: 0; }
+  .ga { margin-inline: 0; border-radius: 0; border-inline: 0; }
+}

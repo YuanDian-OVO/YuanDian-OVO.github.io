@@ -1,0 +1,269 @@
+---
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+import '../../games/generals/styles.css';
+import '../../games/generals/theme.css';
+
+const game = getGame('generals');
+const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即时策略对弈。不需要下载客户端，也不需要注册账号：开一间房，把链接发给朋友。</p><ul><li><strong>实时节奏：</strong>游戏每 200ms 结算一拍。先点击或移动光标选中自己的领地，再选择相邻的目标格，把这步加入出兵队列。</li><li><strong>扩张与攻防：</strong>只有相邻格才能出兵，每次移动会留在原地 1 兵；普通领地每 38 拍增长，城市每 3 拍增长。攻下敌方主城后可以接管对方的领地。</li><li><strong>规则边界：</strong>支持 2–8 人对战与战争迷雾，不包含特殊城、强化药水、组队或 AI。房主浏览器负责权威结算，请在对局中保持房主页面在前台。</li><li><strong>网络说明：</strong>这是房主电脑当服务器的 WebRTC 直连联机。信令只负责牵线，不保存棋盘；目前只配置了 STUN，没有 TURN 中继。</li></ul><p>完整键位、操作规则和联机边界见 <a href=\"/games/generals/rules/\">将军棋规则手册</a>。</p>";
+---
+
+<GamePage game={game} lede="将军棋 · 直连战线：在浏览器里开一间房，用桌面键盘与朋友实时对弈。" howto={howto}>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-mark" viewBox="0 0 32 32"><path d="M7 7h18v5H13v4h10v5H13v5H7z" fill="currentColor"/><circle cx="23.5" cy="24.5" r="2.5" fill="currentColor"/></symbol>
+      <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm4 13h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.8 20c.2-4 2.4-6.2 6.2-6.2s6 2.2 6.2 6.2M16 5.2a3.2 3.2 0 0 1 0 6.2M17.5 14c2.4.5 3.7 2.4 3.8 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M4 11h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 .7 13h8.6L17 7M10 11v5m4-5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4m-5-4h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="m3 11 18-8-7 18-2.8-7.2L3 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m11.2 13.8 4.2-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+      <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19 8V3l-3 2.2A8 8 0 1 0 20 12M19 3v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.4 3 7.7 7.5 9 4.5-1.3 7.5-4.6 7.5-9V6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-1 8 10-13h-7l.5-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    </svg>
+
+    <div id="app" class="app" data-screen="landing">
+      <header class="topbar">
+        <a class="brand" href="/games/" aria-label="返回原点游戏厅">
+          <span class="brand-mark"><svg viewBox="0 0 32 32"><use href="#i-mark"></use></svg></span>
+          <span class="brand-copy"><strong>原点游戏厅</strong><small>/ 战场实验室</small></span>
+        </a>
+        <div class="top-center" aria-live="polite">
+          <span id="topRoom" class="top-room" hidden><span>ROOM</span><b id="topRoomCode">······</b></span>
+        </div>
+        <div class="top-actions">
+          <a class="ga-rules-link" href="/games/generals/rules/">规则手册</a>
+          <span id="connBadge" class="conn-badge"><i></i><span id="connText">本地待命</span></span>
+          <button id="exitBtn" class="btn btn-ghost btn-s" type="button" hidden><svg class="icon"><use href="#i-exit"></use></svg><span id="exitLabel">退出房间</span></button>
+        </div>
+      </header>
+
+      <main>
+        <!-- ============================== 入口 ============================== -->
+        <section id="landingView" class="screen landing" data-screen="landing">
+          <div class="landing-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> HOST · BROWSER · P2P</p>
+            <h1>这一局，<br><span>你的浏览器</span><br>就是主机。</h1>
+            <p class="landing-lede">将军棋，一款关于扩张、佯攻与主城攻防的即时策略对弈。<br>不需要下载客户端，不需要注册账号 —— 开一间房，把链接发给朋友。</p>
+            <div class="feature-row">
+              <div class="feature"><b>2–8</b><span>位指挥官</span></div>
+              <div class="feature"><b>0.2<small>s</small></b><span>一拍决策</span></div>
+              <div class="feature"><b>P2P</b><span>WebRTC 直连</span></div>
+            </div>
+            <div class="landing-note">
+              <span class="note-mark">桌</span>
+              <p><b>为电脑而做。</b>请使用桌面浏览器，并让房主页面保持在前台。<br>信令只负责牵线；对局状态在房主浏览器里计算，再经直连发给每位玩家。</p>
+            </div>
+          </div>
+          <div class="landing-side">
+            <div class="command-card">
+              <div class="card-topline"><span>01 / 建立指挥部</span><span class="mini-state"><i></i>直连版 · 1.0</span></div>
+              <h2>开一间房，<br>等朋友来敲门。</h2>
+              <p>先给自己起个战场上用的名字。房间开好后，把邀请链接发给想一起下棋的人。</p>
+              <label class="field-label" for="hostName">指挥官名</label>
+              <div class="input-wrap">
+                <input id="hostName" class="text-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：北辰" value="">
+                <span class="input-count" id="hostNameCount">0 / 12</span>
+              </div>
+              <button id="createBtn" class="btn btn-primary btn-xl" type="button">
+                <span id="createBtnText">创建房间</span>
+                <svg class="icon"><use href="#i-arrow"></use></svg>
+              </button>
+              <p id="landingError" class="inline-error" role="alert" hidden></p>
+              <div class="command-foot">
+                <span><svg class="icon"><use href="#i-shield"></use></svg>房主权威裁决</span>
+                <span><svg class="icon"><use href="#i-bolt"></use></svg>开局无需服务器</span>
+              </div>
+            </div>
+            <div class="limit-strip">
+              <b>核心玩法</b>
+              <span>基础对战规则</span><span>战争迷雾</span><span>出兵队列</span><span>重赛</span>
+              <em>未含：特殊城 / 强化药水 / 组队 / AI</em>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== 入房连接中 ============================== -->
+        <section id="connectView" class="screen connect" data-screen="connect" hidden>
+          <div class="connect-card">
+            <div class="radar" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
+            <p class="eyebrow centered"><span class="eyebrow-line"></span> FINDING THE HOST <span class="eyebrow-line"></span></p>
+            <h1 id="connectTitle">正在敲房主的门</h1>
+            <p id="connectDesc" class="connect-desc">先接入信令室，再和房主交换一条加密直连。</p>
+            <div class="join-steps">
+              <div class="join-step" data-step="signal"><i></i><b>信令牵线</b><span>请稍候</span></div>
+              <div class="join-step" data-step="offer"><i></i><b>交换握手</b><span>请稍候</span></div>
+              <div class="join-step" data-step="direct"><i></i><b>打开直连</b><span>请稍候</span></div>
+            </div>
+            <p class="room-tag">房间 <b id="connectCode">······</b></p>
+            <button id="retryJoinBtn" class="btn btn-ghost btn-m" type="button" hidden><svg class="icon"><use href="#i-retry"></use></svg>再试一次</button>
+            <button id="connectBackBtn" class="btn btn-quiet btn-m" type="button">换个房间</button>
+          </div>
+        </section>
+
+        <!-- ============================== 入房表单（访客） ============================== -->
+        <section id="joinView" class="screen join" data-screen="join" hidden>
+          <div class="join-shell">
+            <div class="join-copy">
+              <p class="eyebrow"><span class="eyebrow-line"></span> YOU'RE INVITED</p>
+              <h1>有人把战场，<br>递到了你手里。</h1>
+              <p class="join-lede">房间已开门，只差一位指挥官。取一个战场上的名字，和房主建立直连，就能看到这一局的战局。</p>
+              <div class="invited-room"><span>房间暗号</span><b id="joinCode">······</b></div>
+            </div>
+            <div class="command-card join-card">
+              <div class="card-topline"><span>02 / 加入战局</span><span class="mini-state"><i></i>桌面端</span></div>
+              <h2>报上名号。</h2>
+              <p>对局中仍可进入，不过会先坐在观战席，下一局一起上场。</p>
+              <label class="field-label" for="guestName">指挥官名</label>
+              <div class="input-wrap">
+                <input id="guestName" class="text-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：听澜" value="">
+                <span class="input-count" id="guestNameCount">0 / 12</span>
+              </div>
+              <button id="joinBtn" class="btn btn-primary btn-xl" type="button"><span>加入房间</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+              <p id="joinError" class="inline-error" role="alert" hidden></p>
+              <div class="command-foot"><span><svg class="icon"><use href="#i-users"></use></svg>2–8 人最佳</span><span><svg class="icon"><use href="#i-shield"></use></svg>无需安装</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============================== 候场大厅 ============================== -->
+        <section id="lobbyView" class="screen lobby" data-screen="lobby" hidden>
+          <div class="lobby-head">
+            <div>
+              <p class="eyebrow"><span class="eyebrow-line"></span> STAGING ROOM</p>
+              <h1>人齐之前，<br>先晒晒战书。</h1>
+            </div>
+            <div class="lobby-step"><span>01</span><b>建好房间</b><i></i><span class="active">02</span><b class="active">等待集结</b><i></i><span>03</span><b>开战</b></div>
+          </div>
+          <div class="lobby-grid">
+            <div class="invite-card">
+              <div class="card-topline"><span>作战口令 / ROOM CODE</span><span class="live-tag"><i></i>信令在线</span></div>
+              <div class="code-row"><div id="codeLarge" class="room-code" aria-label="房间代码"></div><button id="copyCodeBtn" class="icon-btn" type="button" aria-label="复制房间代码" title="复制房间代码"><svg class="icon"><use href="#i-copy"></use></svg></button></div>
+              <p class="invite-label">邀请链接 <span>把这个链接发给朋友，对方打开就可以加入</span></p>
+              <div class="invite-row"><input id="inviteLink" class="invite-input" type="text" readonly aria-label="邀请链接"><button id="copyLinkBtn" class="btn btn-lime btn-m" type="button"><svg class="icon"><use href="#i-copy"></use></svg><span>复制邀请链接</span></button></div>
+              <div class="lobby-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="orbit-center"><svg class="icon"><use href="#i-crown"></use></svg></span></div>
+              <div class="lobby-quote"><span>提示</span><p>先让朋友打开链接。对方到齐后会出现在右侧名单里；房主页面保持在前台，对局才不会被浏览器降速。</p></div>
+            </div>
+            <div class="roster-panel">
+              <div class="card-topline"><span>集结名单 / COMMANDERS</span><span id="lobbyCount" class="count-badge">1 / 8</span></div>
+              <ul id="lobbyPlayers" class="lobby-players" aria-live="polite"></ul>
+              <div class="roster-bottom">
+                <div class="map-preview">
+                  <span class="map-dot"></span>
+                  <div><b>地图随人数生成</b><small>2 人 30×16 · 4 人 36×19 · 8 人 48×25</small></div>
+                </div>
+                <button id="lobbyStartBtn" class="btn btn-primary btn-l" type="button" disabled><span>开始对局</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+                <p id="lobbyHint" class="lobby-hint">还差 1 位指挥官</p>
+              </div>
+            </div>
+          </div>
+          <div class="lobby-rules">
+            <span><i class="lg-dot own"></i>你的领地</span><span><i class="lg-dot enemies"></i>其他指挥官</span><span><i class="lg-dot neutral"></i>中立城市</span><span><i class="lg-peak"></i>不可通行的山</span><span class="rule-tail">只能向相邻格出兵 · 每拍只执行队列里的一步</span>
+          </div>
+        </section>
+
+        <!-- ============================== 对局 ============================== -->
+        <section id="arenaView" class="screen arena" data-screen="arena" hidden>
+          <aside class="left-rail">
+            <section class="card match-card">
+              <div class="card-topline"><span>MATCH</span><span id="phaseLabel" class="phase-tag">进行中</span></div>
+              <div class="round-line"><span>第 <b id="roundNumber">1</b> 局</span><span class="tick-chip" id="tickChip">TICK 0</span></div>
+              <div class="clock-row"><span>对局时间</span><b id="matchTime">00:00</b></div>
+              <div class="tick-meter" id="tickMeter"><i></i></div>
+              <div class="match-facts">
+                <div><span>房主</span><b id="hostNameLabel">—</b></div>
+                <div><span>裁决</span><b>房主浏览器</b></div>
+              </div>
+            </section>
+            <section class="card roster-card">
+              <div class="card-topline"><span>战况 / ARMIES</span><span class="tiny">按兵力排行</span></div>
+              <ol id="leaderboard" class="leaderboard"></ol>
+            </section>
+            <section class="card legend-card" aria-label="图例">
+              <div class="card-topline"><span>图例</span><span class="tiny">战争迷雾已开启</span></div>
+              <div class="legend-items">
+                <span><i class="lg-dot own"></i>我方</span><span><i class="lg-dot enemies"></i>其他</span><span><i class="lg-dot neutral"></i>中立</span>
+                <span><svg class="legend-crown"><use href="#i-crown"></use></svg>主城</span><span><i class="lg-peak"></i>山脉</span><span><i class="lg-fog"></i>迷雾</span>
+              </div>
+            </section>
+          </aside>
+
+          <section class="board-column">
+            <div class="board-meta">
+              <div><p class="eyebrow compact"><span class="eyebrow-line"></span> LIVE BATTLEFIELD</p><h2 id="boardTitle">占领战场，守住主城。</h2></div>
+              <div class="turn-indicator" id="turnIndicator"><i></i><span>你的回合</span></div>
+            </div>
+            <div class="board-card" id="boardCard">
+              <canvas id="boardCanvas" tabindex="0" aria-label="将军棋对战地图。点击或使用键盘选择我方领地，再选择相邻目标出兵。" aria-describedby="boardTip keyHints" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Enter Space Escape Z Shift+Z T"></canvas>
+              <div id="endOverlay" class="end-overlay" hidden>
+                <div class="end-card">
+                  <p class="eyebrow centered"><span class="eyebrow-line"></span> <span id="endKicker">BATTLE OVER</span> <span class="eyebrow-line"></span></p>
+                  <div class="end-emblem" id="endEmblem"><svg class="icon"><use href="#i-crown"></use></svg></div>
+                  <h2 id="endTitle">战斗结束</h2>
+                  <p id="endDesc">这一局的胜负已经写入战报。</p>
+                  <div class="end-stats" id="endStats"></div>
+                  <button id="rematchBtn" class="btn btn-primary btn-l" type="button"><span>再来一局</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+                  <p id="rematchHint" class="rematch-hint">等待房主开启下一局</p>
+                </div>
+              </div>
+            </div>
+            <div class="board-footer">
+              <div id="boardAlert" class="board-alert" role="status" hidden></div>
+              <p id="boardTip" class="board-tip"><i></i><span>先选一块我方领地，再点相邻的目标格，把这步加入队列。</span></p>
+              <div id="keyHints" class="key-hints" aria-label="键盘操作">
+                <span class="key-hint"><kbd>方向键</kbd><kbd>WASD</kbd> 移动光标</span>
+                <span class="key-hint"><kbd>Enter</kbd> 选格 / 出兵</span>
+                <span class="key-hint"><kbd>Esc</kbd> 取消 / 返回棋盘</span>
+                <span class="key-hint"><kbd>Z</kbd> 撤回</span>
+                <span class="key-hint"><kbd>Shift+Z</kbd> 清空队列</span>
+                <span class="key-hint"><kbd>T</kbd> 聊天</span>
+              </div>
+            </div>
+          </section>
+
+          <aside class="right-rail">
+            <section class="card order-card">
+              <div class="card-topline"><span>COMMAND</span><span class="tiny" id="queueBadge">队列空闲</span></div>
+              <h2 class="panel-title">行动指令</h2>
+              <div id="selectionBox" class="selection-box empty">
+                <div class="tile-glyph"><svg class="icon"><use href="#i-shield"></use></svg></div>
+                <div><b>还没有选中领地</b><span>点击棋盘上属于你的格子开始。</span></div>
+              </div>
+              <div class="queue-head"><span>出兵队列</span><b id="queueCount">0 / 60</b></div>
+              <div id="queueList" class="queue-list"><p class="empty-line">队列为空。选一块 ≥2 兵的领地，再点相邻目标。</p></div>
+              <div class="queue-actions">
+                <button id="undoQueueBtn" class="btn btn-ghost btn-s" type="button" aria-keyshortcuts="Z" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤回一步</button>
+                <button id="clearQueueBtn" class="btn btn-quiet btn-s" type="button" aria-keyshortcuts="Shift+Z" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空</button>
+              </div>
+            </section>
+            <section class="card feed-card">
+              <div class="feed-tabs" role="tablist" aria-label="房间信息">
+                <button id="tabLogBtn" class="feed-tab active" type="button" role="tab" aria-selected="true">战报</button>
+                <button id="tabChatBtn" class="feed-tab" type="button" role="tab" aria-selected="false" aria-keyshortcuts="T">聊天<span id="chatUnread" class="unread" hidden>1</span></button>
+                <span class="feed-live"><i></i>实时</span>
+              </div>
+              <div id="logPane" class="feed-pane" role="log" aria-live="polite"></div>
+              <div id="chatPane" class="feed-pane chat-pane" hidden>
+                <div id="chatMessages" class="chat-messages"></div>
+                <form id="chatForm" class="chat-form" autocomplete="off">
+                  <input id="chatInput" type="text" maxlength="120" placeholder="和房间里的指挥官说点什么…" aria-label="聊天内容">
+                  <button class="send-btn" type="submit" aria-label="发送消息"><svg class="icon"><use href="#i-send"></use></svg></button>
+                </form>
+              </div>
+            </section>
+          </aside>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div class="desktop-gate" role="note"><div><svg class="icon"><use href="#i-shield"></use></svg><b>请用电脑打开这张战场</b><p>将军棋需要至少 1100px 宽的桌面窗口。请在电脑上或把浏览器窗口拉宽。</p></div></div>
+    </div>
+</GamePage>
+
+<script>
+  import { initGenerals } from '../../games/generals/client.js';
+  initGenerals();
+</script>

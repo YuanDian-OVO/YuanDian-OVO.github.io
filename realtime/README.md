@@ -136,6 +136,58 @@ const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 | `GET` | `/room/:code` | 房间快照（人不看棋盘，只看几个人、打到第几局） |
 | `WS` | `/room/:code` | 进房 |
 
+## 将军棋 · 房主直连试验版
+
+主站入口：<https://yuandian-ovo.ccwu.cc/games/generals/>；独立试玩页：<https://arena.mathgeo.dpdns.org/generals>。两页共用同一套规则引擎和客户端逻辑。这是「房主电脑当服务器，访客通过 WebRTC 直连房主」的**可玩 PC 试验版**，不是正式联网后端。
+
+1. 房主用电脑浏览器打开试玩页，填写指挥官名并点「创建房间」，把邀请链接和 6 位房间码发给朋友。
+2. 朋友在另一台电脑的浏览器里打开链接，填名加入房间；至少 2 人在座后由房主开始。
+3. 对局里点选我方领地、再点相邻目标格，指令会进入队列，房主每 200ms 结算一拍。支持领地/城市增长、出兵相邻限制、主城陷落后的领地接管、胜负结算、房主重开、对局中聊天与中途加入观战。也可以全程用键盘操作，键位提示显示在棋盘下方。
+4. 新加入者在当前对局只能观战，下一局会自动上场；对局中有人掉线会被移出本局，剩余玩家继续。
+
+桌面键盘操作：进入对局后棋盘自动接管焦点，`方向键` 或 `WASD` 在地图上移动光标（走到边界不会让页面滚动），`Enter`（或 `空格`）选中我方领地或对相邻目标出兵，`Esc` 取消选择并把焦点送回棋盘。`Z` 撤回队列里的最后一步，`Shift+Z` 清空未执行的队列，`T` 把焦点移到聊天输入框；在输入框里按 `Esc` 回到棋盘。打字时不会触发棋盘快捷键。来客的键盘指令同样发送给房主浏览器权威结算。
+
+规则引擎、棋盘绘制和客户端逻辑的唯一源码在主站 `../src/games/generals/`。房主浏览器持有完整棋盘，客户端只收到按各自视野裁过的 `view(pid)`；排队、撤回、清空都经房主校验后才执行。独立试玩页模板、原始 CSS 和构建脚本仍在 `labs/generals/`；`npm run generals:build` 把它打包进 `src/generals-lab.html`，不要直接改生成文件。主站页面为 `../src/pages/games/generals.astro`，游戏厅入口由主站 `../src/games/registry.js` 注册，规则页在 `../src/pages/games/generals/rules.astro`。
+
+`/peer/lab` 是更早的链路仪表页：两端连接后由房主每 200ms 发一帧 480 格模拟棋盘（约 4.8KB），页面展示帧率、RTT、抖动、丢帧和实际选中的 ICE 路径。它保留作网络诊断，不承载游戏规则。
+
+### 目前的边界
+
+- 只配了 STUN，没有 TURN。同一 Wi-Fi 或普通家庭网络较容易直连；公司、校园网、严格对称 NAT 等受限网络可能协商失败，需要中继兜底。本机或同机多浏览器的通过结果不代表跨公网穿透率。
+- 房主浏览器是唯一权威：它负责全部规则与状态广播，客户端不篡改规则，但也没有防房主作弊的独立验证。`peer-room.js` 只做信令房；Worker 不保存棋盘、成绩或账号。
+- 只有短命房间，没有断线续玩：刷新房主页面需要重建房；对局中访客掉线会被移出当前局，不保留原座位。房间创建 3 小时后到期。
+- 目前只面向桌面 Chromium / Edge 等支持 WebRTC DataChannel 的电脑浏览器，手机没有适配。测试覆盖 2 位对战玩家和 1 位中途观战者；引擎上限是 8 人，但未做 8 人实机验收。
+- `/generals` 与 `/peer/lab` 的响应带 `noindex`，不进搜索索引。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| `GET` | `/generals` | 将军棋独立试验版页面（HTML 打进 Worker） |
+| `GET` | `/peer/lab` | 直连链路仪表页 |
+| `GET` | `/peer/health` | `{ok, service: "yuandian-peer", protocol: 1}` |
+| `POST` | `/peer/new` | 建房，返回 `{ok, code, hostKey, ttlHours}` |
+| `WS` | `/peer/room/:code/ws?role=host&key=...` | 房主信令连接 |
+| `WS` | `/peer/room/:code/ws?role=guest` | 访客信令连接 |
+
+`PeerSignalRoom` 是 `wrangler.toml` 里独立的 Durable Object binding（`PEER_ROOMS`），迁移标签 `v4-peer`，不占原有棋类房间。它只保存短命房间码和房主密钥、转发 SDP / ICE；直连建立后棋局帧、行动和聊天直接走房主与访客之间的 DataChannel。
+
+### 测试
+
+```bash
+npm run test:generals                         # 规则引擎单测（纯 Node，无需浏览器）
+npm run test:generals:browser                 # Windows + Edge：三浏览器走线上信令，完整开一局
+npm run generals:build                        # 改页面后重新生成 src/generals-lab.html
+npm run test:peer                             # 对本地 dev；也可加网址，例如 https://arena.mathgeo.dpdns.org
+npm run test:peer:browser                     # 两个独立 Edge 进程走线上信令并建立真实 DataChannel
+```
+
+`test/generals-e2e.mjs` 默认验线上 `/generals`，结果、截图和逐屏布局报告写到 `test/shots/`（已被 git 忽略）。它使用三个独立 Edge 进程：建房/入座、聊天的双向送达、房主和来客各自用真实画布点击排队并成功占领、第三人中途加入观战、结束覆盖层与房主重开、局中掉线继续、房主离开后的访客提示；同时用真实键盘事件验收方向键/WASD 移动、Enter 选格与出兵、Esc 取消、Z / Shift+Z 撤回与清空、T 进聊天且在输入框打字不误触棋盘，并检查来客的键盘出兵能经过房主结算同步到双方。它还会检查常见桌面尺寸的控制台错误、控件越界、文字裁切和横向溢出。可用 `GENERALS_URL` 改测其他地址，用 `GENERALS_WIDTH` / `GENERALS_HEIGHT` 改视口。最近一次 1440×1100、1366×768、1280×720 三档全通过。
+
+规则引擎单测通过后，也可把 `GENERALS_URL` 设为主站预览地址，对 `/games/generals/` 跑同一套三浏览器流程。主站页面延续原版桌面门槛：可用宽度小于 1100px 时提示使用电脑；当前没有手机对局模式。
+
+`test/peer-signal.mjs` 检查建房、错误密钥、重复房主、SDP 定向转发、多访客上下线。`test/peer-webrtc-browser.mjs` 是 Windows 专用，需要 Microsoft Edge，覆盖桌面宽度布局、真实帧数、RTT/抖动、丢帧和路径报告。同机实测：5 fps、4.78KB/帧、无丢帧，ICE 选中 UDP 本机候选直连；它不代表公网可达率。
+
 ## 自己改的时候注意
 
 - 房间码去掉了 `0 O 1 I L`，因为口头念和手抄都容易错；

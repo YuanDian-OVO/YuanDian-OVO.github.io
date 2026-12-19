@@ -7,7 +7,12 @@
   "scripts": {
     "dev": "wrangler dev --port 8788 --inspector-port 0",
     "deploy": "wrangler deploy",
-    "test": "node test/client.mjs"
+    "test": "node test/client.mjs",
+    "test:peer": "node test/peer-signal.mjs",
+    "test:peer:browser": "node test/peer-webrtc-browser.mjs",
+    "generals:build": "node labs/generals/build.mjs",
+    "test:generals": "node ../src/games/generals/engine.test.mjs",
+    "test:generals:browser": "node test/generals-e2e.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.171.0"

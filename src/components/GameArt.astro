@@ -116,6 +116,31 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'generals' && (
+    <>
+      {/* 将军棋：一张倾斜的战线地图，几块已占的领地正把兵锋指向主城。 */}
+      <g transform="translate(119 83) rotate(-8)" fill="none" stroke="currentColor">
+        <rect x="-87" y="-61" width="174" height="122" rx="13" stroke-width="2" opacity=".55" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <line x1={-87 + (i + 1) * 29} y1="-61" x2={-87 + (i + 1) * 29} y2="61" stroke-width="1" opacity=".22" />
+        ))}
+        {Array.from({ length: 3 }, (_, i) => (
+          <line x1="-87" y1={-61 + (i + 1) * 30.5} x2="87" y2={-61 + (i + 1) * 30.5} stroke-width="1" opacity=".22" />
+        ))}
+        <rect x="-85" y="-59" width="56" height="59" rx="3" fill="currentColor" stroke="none" opacity=".78" />
+        <rect x="-85" y="2" width="56" height="57" rx="3" fill="currentColor" stroke="none" opacity=".46" />
+        <rect x="-27" y="2" width="55" height="57" rx="3" fill="currentColor" stroke="none" opacity=".23" />
+        <rect x="-27" y="-59" width="55" height="59" rx="3" fill="currentColor" stroke="none" opacity=".12" />
+        <rect x="32" y="-59" width="53" height="59" rx="3" fill="currentColor" stroke="none" opacity=".9" />
+        <circle cx="58" cy="-30" r="12" fill="var(--paper)" stroke="none" />
+        <path d="M51 -31l3 4 4-5 4 5 3-4v8H51z" fill="currentColor" stroke="none" />
+        <path d="M-46 -24h17m-5-6 6 6-6 6M-17 31h19m-6-6 6 6-6 6M10 -24h10" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity=".95" />
+      </g>
+      <circle cx="48" cy="38" r="5" fill="currentColor" opacity=".76" />
+      <circle cx="193" cy="118" r="4" fill="currentColor" opacity=".5" />
+    </>
+  )}
+
   {slug === 'dark-market' && (
     <>
       <g fill="none" stroke="currentColor" stroke-width="2">
@@ -225,7 +250,7 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
-  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && (
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && slug !== 'generals' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

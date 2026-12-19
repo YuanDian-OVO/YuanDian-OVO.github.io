@@ -17,6 +17,9 @@ export { TradeRoom } from './trade-room.js';
 import { QuoridorRoom } from './quoridor-room.js';
 import { GomokuRoom } from './gomoku-room.js';
 export { GomokuRoom };
+export { PeerSignalRoom } from './peer-room.js';
+import peerLabHtml from './peer-lab.html';
+import generalsLabHtml from './generals-lab.html';
 
 const CORS_MAX_AGE = '86400';
 
@@ -66,6 +69,65 @@ export default {
         200,
         corsHeaders(origin, env)
       );
+    }
+
+    /*
+     * 将军棋 · 房主直连试验场
+     * Worker 只保管房间码 / 房主密钥并转发 SDP、ICE；不接触棋盘。
+     * 房间命名空间与上面的棋类独立，避免任何协议互相影响。
+     */
+    if ((url.pathname === '/peer/lab' || url.pathname === '/peer/lab/') && request.method === 'GET') {
+      return new Response(peerLabHtml, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Referrer-Policy': 'no-referrer',
+        },
+      });
+    }
+    /*
+     * 将军棋（房主直连版）
+     * 页面、规则实现、棋盘全部打包进这一份 HTML；信令复用上面的 /peer/*。
+     * 给入口一个干净的短地址；同时也是邀请链接的落点。
+     */
+    if ((url.pathname === '/generals' || url.pathname === '/generals/' || url.pathname === '/generals/lab') && request.method === 'GET') {
+      return new Response(generalsLabHtml, {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Referrer-Policy': 'no-referrer',
+        },
+      });
+    }
+    if (url.pathname === '/peer/health' && request.method === 'GET') {
+      return json({ ok: true, service: 'yuandian-peer', protocol: 1 }, 200, corsHeaders(origin, env));
+    }
+    if (url.pathname === '/peer/new' && request.method === 'POST') {
+      const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+      const headers = { ...corsHeaders(origin, env), 'Cache-Control': 'no-store' };
+      if (!allowed.includes(origin) && origin !== url.origin) return json({ ok: false, error: '来源不受允许' }, 403, headers);
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const code = newCode(6);
+        const stub = env.PEER_ROOMS.get(env.PEER_ROOMS.idFromName(code));
+        const created = await stub.fetch(new Request('https://peer.internal/init', { method: 'POST' }));
+        if (created.status === 409) continue;
+        const body = await created.json();
+        return json({ ok: true, code, hostKey: body.hostKey, ttlHours: 3 }, 200, headers);
+      }
+      return json({ ok: false, error: '暂时无法创建房间，请重试' }, 503, headers);
+    }
+    const peerRoom = url.pathname.match(/^\/peer\/room\/([2-9A-HJ-NP-Z]{6})\/ws$/i);
+    if (peerRoom) {
+      const allowed = (env.ALLOWED_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (!allowed.includes(origin) && origin !== url.origin) return new Response('来源不受允许', { status: 403 });
+      const code = peerRoom[1].toUpperCase();
+      if (request.headers.get('Upgrade') !== 'websocket') return json({ ok: false, error: '需要 WebSocket' }, 426);
+      const stub = env.PEER_ROOMS.get(env.PEER_ROOMS.idFromName(code));
+      const target = new URL(request.url);
+      target.pathname = '/ws';
+      return stub.fetch(new Request(target, request));
     }
 
     /* ----- 步步为营：同一个 Worker 下的独立房间空间 ----- */

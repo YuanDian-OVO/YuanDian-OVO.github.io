@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="原点 · 将军棋：房主浏览器裁决，WebRTC 直连的多人策略对弈。">
+  <title>将军棋 · 直连战线 / 原点</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b1220'/%3E%3Cpath d='M8 9h16v4H11v3h11v4H11v4H8z' fill='%23d7ff7a'/%3E%3Ccircle cx='23' cy='23' r='2.5' fill='%236f96ff'/%3E%3C/svg%3E">
+  <style>:root {
+  --bg: #060912;
+  --bg-soft: #0a1020;
+  --panel: rgba(13, 21, 37, 0.84);
+  --panel-solid: #0d1526;
+  --panel-raised: #111c31;
+  --line: rgba(158, 180, 226, 0.14);
+  --line-strong: rgba(171, 194, 240, 0.24);
+  --text: #eef3ff;
+  --dim: #96a5c0;
+  --faint: #65738e;
+  --lime: #d7ff7a;
+  --lime-soft: rgba(215, 255, 122, 0.12);
+  --blue: #7d9fff;
+  --amber: #ffc968;
+  --red: #ff8189;
+  --green: #49dba2;
+  --violet: #b69aff;
+  --mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  --sans: "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --shadow: 0 30px 80px -38px rgba(0, 0, 0, 0.92);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { min-width: 100%; background: var(--bg); }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(1100px 620px at 78% -10%, rgba(93, 112, 255, 0.22), transparent 64%),
+    radial-gradient(860px 640px at 4% 48%, rgba(26, 165, 178, 0.09), transparent 68%),
+    radial-gradient(720px 500px at 92% 82%, rgba(215, 255, 122, 0.05), transparent 72%),
+    var(--bg);
+  font-family: var(--sans);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    linear-gradient(rgba(151, 173, 220, 0.13) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(151, 173, 220, 0.13) 1px, transparent 1px);
+  background-size: 58px 58px;
+  mask-image: radial-gradient(ellipse at 50% 28%, #000 0%, transparent 78%);
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+a { color: inherit; }
+::selection { color: #0b1308; background: var(--lime); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 99px; background: rgba(147, 170, 215, 0.26); background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+.svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.icon { width: 18px; height: 18px; flex: none; }
+.app { position: relative; min-height: 100vh; }
+
+/* ============================== Shared chrome ============================== */
+.topbar {
+  position: relative;
+  z-index: 20;
+  width: min(1560px, 100%);
+  height: 70px;
+  margin: 0 auto;
+  padding: 0 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.brand { display: flex; align-items: center; gap: 11px; text-decoration: none; flex: none; }
+.brand-mark {
+  width: 36px; height: 36px; border-radius: 12px;
+  display: grid; place-items: center;
+  color: #0d1809;
+  background: var(--lime);
+  box-shadow: 0 10px 28px -10px rgba(215, 255, 122, 0.68);
+}
+.brand-mark svg { width: 24px; height: 24px; }
+.brand-copy { display: flex; align-items: baseline; gap: 8px; }
+.brand-copy strong { font-size: 16px; letter-spacing: 0.08em; font-weight: 760; }
+.brand-copy small { color: var(--faint); font-size: 11px; letter-spacing: 0.14em; }
+.top-center { flex: 1; display: flex; justify-content: center; min-width: 0; }
+.top-room {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 11px; border-radius: 8px;
+  border: 1px solid var(--line); background: rgba(9, 15, 27, 0.52);
+  font-family: var(--mono); font-size: 11px;
+}
+.top-room span { color: var(--faint); letter-spacing: 0.12em; }
+.top-room b { color: #d8e3fb; letter-spacing: 0.16em; font-weight: 600; }
+.top-actions { display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex: none; }
+.conn-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 12px; border-radius: 99px;
+  border: 1px solid var(--line);
+  background: rgba(7, 13, 24, 0.5);
+  color: var(--dim); font-size: 12px; white-space: nowrap;
+  transition: color 0.2s, border-color 0.2s;
+}
+.conn-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.conn-badge.ok { color: #c5ecd9; border-color: rgba(73, 219, 162, 0.24); }
+.conn-badge.ok i { background: var(--green); box-shadow: 0 0 12px rgba(73, 219, 162, 0.56); }
+.conn-badge.warn { color: #ebd8b4; border-color: rgba(255, 201, 104, 0.25); }
+.conn-badge.warn i { background: var(--amber); box-shadow: 0 0 12px rgba(255, 201, 104, 0.44); }
+.conn-badge.bad { color: #ffc4c8; border-color: rgba(255, 129, 137, 0.28); }
+.conn-badge.bad i { background: var(--red); }
+.screen { position: relative; max-width: 1560px; margin: 0 auto; padding: 0 30px 34px; }
+.eyebrow {
+  display: flex; align-items: center; gap: 10px;
+  margin: 0 0 21px;
+  color: #aab9ff; font-family: var(--mono); font-size: 11px; font-weight: 600;
+  letter-spacing: 0.15em; text-transform: uppercase;
+}
+.eyebrow.compact { margin-bottom: 8px; font-size: 10px; color: #8ea5ec; }
+.eyebrow-line { width: 24px; height: 1px; background: currentColor; opacity: 0.7; flex: none; }
+.eyebrow.centered { justify-content: center; margin-bottom: 16px; color: #9daef4; }
+.eyebrow.centered .eyebrow-line { width: 18px; }
+.card-topline {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: 0.11em; text-transform: uppercase;
+}
+.tiny { color: var(--faint); font-family: var(--sans); font-size: 11px; letter-spacing: 0; }
+.card {
+  position: relative;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(18, 29, 49, 0.86), rgba(10, 17, 31, 0.86));
+  box-shadow: 0 22px 50px -38px rgba(0, 0, 0, 0.86), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  backdrop-filter: blur(14px);
+}
+
+/* ============================== Buttons & inputs ============================== */
+.btn {
+  border: 1px solid transparent; border-radius: 13px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-weight: 650; white-space: nowrap;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease, opacity 0.16s, box-shadow 0.16s;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:active:not(:disabled) { transform: translateY(0); }
+.btn:focus-visible, .icon-btn:focus-visible, .feed-tab:focus-visible, .send-btn:focus-visible, .text-input:focus-visible, .invite-input:focus-visible {
+  outline: 2px solid var(--lime); outline-offset: 3px;
+}
+.btn:disabled { opacity: 0.36; }
+.btn-s { min-height: 32px; padding: 5px 10px; border-radius: 9px; font-size: 12px; gap: 6px; }
+.btn-s .icon { width: 14px; height: 14px; }
+.btn-m { min-height: 42px; padding: 9px 16px; font-size: 13px; }
+.btn-l { min-height: 50px; padding: 12px 21px; border-radius: 15px; font-size: 15px; }
+.btn-xl { width: 100%; min-height: 54px; padding: 15px 20px; border-radius: 15px; font-size: 15px; justify-content: space-between; margin-top: 20px; }
+.btn-xl .icon { width: 20px; height: 20px; }
+.btn-primary {
+  color: #111806;
+  background: linear-gradient(115deg, #e4ff97, #c9f264);
+  box-shadow: 0 14px 36px -14px rgba(206, 247, 103, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.btn-primary:hover:not(:disabled) { box-shadow: 0 18px 44px -14px rgba(206, 247, 103, 0.74), inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.btn-lime { color: #111806; background: var(--lime); box-shadow: 0 12px 30px -16px rgba(215, 255, 122, 0.6); }
+.btn-lime:hover:not(:disabled) { background: #e4ff98; }
+.btn-ghost { color: #dce7fc; background: rgba(148, 174, 228, 0.07); border-color: var(--line-strong); }
+.btn-ghost:hover:not(:disabled) { background: rgba(148, 174, 228, 0.13); border-color: rgba(171, 194, 240, 0.38); }
+.btn-quiet { color: var(--dim); background: transparent; border-color: transparent; }
+.btn-quiet:hover:not(:disabled) { color: var(--text); background: rgba(148, 174, 228, 0.08); }
+.icon-btn {
+  width: 38px; height: 38px; display: grid; place-items: center; flex: none;
+  border-radius: 11px; border: 1px solid var(--line); color: var(--dim);
+  background: rgba(150, 176, 225, 0.06); transition: 0.16s;
+}
+.icon-btn:hover { color: var(--text); background: rgba(150, 176, 225, 0.14); border-color: var(--line-strong); }
+.field-label { display: block; margin: 25px 0 8px; color: var(--dim); font-size: 12px; font-weight: 560; letter-spacing: 0.03em; }
+.input-wrap { position: relative; }
+.text-input {
+  width: 100%; height: 52px; padding: 0 66px 0 16px;
+  border-radius: 13px; border: 1px solid rgba(158, 180, 226, 0.2);
+  color: var(--text); background: rgba(4, 9, 19, 0.58);
+  font-size: 16px; font-weight: 560; letter-spacing: 0.02em;
+  transition: border-color 0.16s, background 0.16s, box-shadow 0.16s;
+}
+.text-input::placeholder { color: #53617b; font-weight: 400; }
+.text-input:focus { outline: none; border-color: rgba(215, 255, 122, 0.54); background: rgba(6, 12, 23, 0.88); box-shadow: 0 0 0 4px rgba(215, 255, 122, 0.075); }
+.input-count { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); color: var(--faint); font-family: var(--mono); font-size: 10px; pointer-events: none; }
+.inline-error { margin: 12px 0 0; color: #ffbdc1; background: rgba(255, 129, 137, 0.09); border: 1px solid rgba(255, 129, 137, 0.2); border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.6; }
+
+/* ============================== Landing ============================== */
+.landing {
+  min-height: calc(100vh - 70px);
+  display: grid; grid-template-columns: minmax(0, 1.07fr) minmax(370px, 0.7fr);
+  align-items: center; gap: clamp(34px, 5vw, 86px);
+  padding-top: 18px; padding-bottom: 62px;
+}
+.landing-copy { padding-left: clamp(0px, 2.2vw, 34px); }
+.landing h1, .join h1, .lobby h1 { font-weight: 760; }
+.landing h1 {
+  margin: 0; max-width: 870px;
+  font-size: clamp(54px, 6.1vw, 98px); line-height: 1.02; letter-spacing: -0.055em;
+  text-wrap: balance;
+}
+.landing h1 span {
+  color: transparent;
+  background: linear-gradient(98deg, #cfd9ff 2%, #8faaff 48%, #d7ff7a 105%);
+  -webkit-background-clip: text; background-clip: text;
+}
+.landing-lede { margin: 28px 0 0; max-width: 640px; color: #a8b5cd; font-size: clamp(15px, 1.25vw, 18px); line-height: 1.88; }
+.feature-row { display: flex; align-items: stretch; gap: 0; margin: 37px 0 0; max-width: 590px; }
+.feature { padding: 0 29px; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.feature:first-child { padding-left: 0; border-left: 0; }
+.feature b { font-family: var(--mono); font-size: 27px; font-weight: 560; color: #f1f5ff; letter-spacing: -0.04em; }
+.feature b small { font-size: 15px; color: var(--lime); margin-left: 1px; }
+.feature span { color: var(--faint); font-size: 12px; letter-spacing: 0.03em; }
+.landing-note { display: flex; gap: 13px; align-items: flex-start; margin-top: 42px; max-width: 590px; padding-top: 22px; border-top: 1px solid var(--line); }
+.note-mark { width: 33px; height: 33px; flex: none; display: grid; place-items: center; border-radius: 10px; background: rgba(215, 255, 122, 0.1); border: 1px solid rgba(215, 255, 122, 0.2); color: var(--lime); font-size: 13px; font-weight: 700; }
+.landing-note p { margin: 0; color: var(--faint); font-size: 12px; line-height: 1.78; }
+.landing-note b { color: #c9d6ee; font-weight: 560; }
+.landing-side { display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 490px; justify-self: end; }
+.command-card {
+  position: relative; overflow: hidden;
+  padding: clamp(24px, 2.6vw, 34px);
+  border-radius: 27px; border: 1px solid rgba(163, 188, 239, 0.2);
+  background:
+    radial-gradient(500px 240px at 100% 0%, rgba(112, 137, 255, 0.21), transparent 65%),
+    linear-gradient(156deg, rgba(22, 36, 62, 0.97), rgba(10, 17, 32, 0.98));
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+}
+.command-card::before { content: ""; position: absolute; top: 0; left: 34px; width: 70px; height: 2px; background: var(--lime); box-shadow: 0 0 22px rgba(215, 255, 122, 0.7); }
+.command-card h2 { margin: 26px 0 0; font-size: clamp(29px, 2.8vw, 39px); line-height: 1.2; letter-spacing: -0.04em; font-weight: 720; }
+.command-card > p { margin: 14px 0 0; color: var(--dim); line-height: 1.8; font-size: 13px; }
+.mini-state { display: inline-flex; align-items: center; gap: 6px; letter-spacing: 0; text-transform: none; font-family: var(--sans); font-size: 11px; color: var(--dim); }
+.mini-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 9px rgba(73, 219, 162, 0.6); }
+.command-foot { display: flex; align-items: center; gap: 19px; margin-top: 21px; padding-top: 17px; border-top: 1px solid rgba(158, 180, 226, 0.11); color: var(--faint); font-size: 11px; }
+.command-foot span { display: inline-flex; align-items: center; gap: 6px; }
+.command-foot .icon { width: 14px; height: 14px; color: #8ca3dc; }
+.limit-strip {
+  padding: 17px 20px; border-radius: 17px; border: 1px solid var(--line);
+  background: rgba(8, 14, 26, 0.42); color: var(--faint); font-size: 11px; line-height: 1.9;
+}
+.limit-strip b { display: block; margin-bottom: 3px; color: #bccbe6; font-size: 12px; font-weight: 600; }
+.limit-strip span { display: inline-block; margin-right: 9px; color: #9eaec9; }
+.limit-strip em { display: block; font-style: normal; color: #6a7893; font-size: 10.5px; margin-top: 2px; }
+
+/* ============================== Join & connect ============================== */
+.join { min-height: calc(100vh - 70px); display: flex; align-items: center; justify-content: center; padding-bottom: 64px; }
+.join-shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(370px, 478px); gap: clamp(36px, 6vw, 110px); align-items: center; width: min(1240px, 100%); }
+.join h1 { margin: 0; font-size: clamp(46px, 5vw, 80px); line-height: 1.08; letter-spacing: -0.055em; }
+.join-lede { margin: 25px 0 0; max-width: 520px; color: #a8b5cd; font-size: 16px; line-height: 1.9; }
+.invited-room { display: inline-flex; align-items: center; gap: 15px; margin-top: 31px; padding: 12px 17px; border-radius: 13px; border: 1px solid var(--line); background: rgba(9, 15, 28, 0.52); }
+.invited-room span { color: var(--faint); font-size: 12px; }
+.invited-room b { font-family: var(--mono); font-size: 19px; font-weight: 500; letter-spacing: 0.19em; color: var(--lime); }
+.join-card { max-width: 478px; width: 100%; }
+.connect { min-height: calc(100vh - 70px); display: flex; align-items: center; justify-content: center; padding-bottom: 80px; }
+.connect-card { width: min(590px, 100%); text-align: center; padding: 34px 28px; }
+.radar { position: relative; width: 136px; height: 136px; margin: 6px auto 31px; display: grid; place-items: center; }
+.radar i { position: absolute; inset: 0; border: 1px solid rgba(137, 164, 255, 0.25); border-radius: 50%; animation: radar 2.8s ease-out infinite; }
+.radar i:nth-child(2) { animation-delay: 0.78s; }
+.radar i:nth-child(3) { animation-delay: 1.56s; }
+.radar span { width: 46px; height: 46px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), #707dff); box-shadow: 0 0 55px -5px rgba(125, 159, 255, 0.8); position: relative; z-index: 1; }
+.radar span::after { content: ""; position: absolute; width: 15px; height: 15px; left: 15px; top: 15px; background: var(--lime); border-radius: 4px 4px 8px 4px; transform: rotate(45deg); }
+@keyframes radar { 0% { transform: scale(0.35); opacity: 0.9; } 100% { transform: scale(1.06); opacity: 0; } }
+.connect h1 { margin: 0; font-size: clamp(33px, 4vw, 48px); letter-spacing: -0.045em; }
+.connect-desc { margin: 14px auto 0; color: var(--dim); font-size: 14px; line-height: 1.8; max-width: 440px; }
+.join-steps { display: flex; gap: 10px; margin: 33px 0 0; }
+.join-step { flex: 1; padding: 13px 8px; border-radius: 13px; border: 1px solid var(--line); background: rgba(6, 12, 23, 0.45); text-align: left; }
+.join-step i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #4d5a73; margin-bottom: 12px; transition: 0.25s; }
+.join-step b { display: block; font-size: 12px; font-weight: 600; color: var(--faint); }
+.join-step span { display: block; margin-top: 4px; font-size: 10.5px; color: #4f5c74; }
+.join-step.active { border-color: rgba(215, 255, 122, 0.25); background: rgba(215, 255, 122, 0.045); }
+.join-step.active i { background: var(--lime); box-shadow: 0 0 12px rgba(215, 255, 122, 0.65); }
+.join-step.active b { color: #e5eecf; }
+.join-step.active span { color: #a4b58c; }
+.join-step.done i { background: var(--green); }
+.join-step.done b { color: #b9d4ca; }
+.room-tag { margin: 25px 0 0; font-size: 12px; color: var(--faint); }
+.room-tag b { margin-left: 6px; color: #d3def5; font-family: var(--mono); font-weight: 500; letter-spacing: 0.15em; }
+.connect .btn { margin: 24px 6px 0; }
+
+/* ============================== Lobby ============================== */
+.lobby { padding-top: 8px; }
+.lobby-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; padding: 13px 8px 29px 14px; }
+.lobby-head h1 { margin: 0; font-size: clamp(40px, 4.4vw, 65px); line-height: 1.07; letter-spacing: -0.052em; }
+.lobby-step { display: flex; align-items: center; gap: 9px; padding-bottom: 8px; white-space: nowrap; color: var(--faint); font-size: 11px; }
+.lobby-step span { font-family: var(--mono); color: #5d6c86; }
+.lobby-step b { font-weight: 500; color: #7786a0; }
+.lobby-step i { width: 22px; height: 1px; background: var(--line-strong); margin: 0 3px; }
+.lobby-step .active { color: var(--lime); }
+.lobby-grid { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(350px, 0.72fr); gap: 18px; align-items: stretch; }
+.invite-card, .roster-panel { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background: linear-gradient(155deg, rgba(19, 32, 55, 0.9), rgba(9, 16, 30, 0.88)); box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.invite-card { padding: 27px 31px 27px; min-height: 385px; }
+.invite-card > *:not(.lobby-orbit) { position: relative; z-index: 1; }
+.live-tag { display: inline-flex; align-items: center; gap: 6px; color: #a7c8bc; text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: 11px; }
+.live-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(73, 219, 162, 0.6); }
+.code-row { display: flex; align-items: center; gap: 18px; margin-top: 20px; }
+.room-code { font-family: var(--mono); font-size: clamp(46px, 6vw, 79px); line-height: 1.08; font-weight: 500; letter-spacing: 0.16em; color: #f2f7ff; text-shadow: 0 0 38px rgba(145, 170, 255, 0.22); white-space: nowrap; }
+.room-code span { display: inline-block; }
+.invite-label { display: flex; align-items: baseline; gap: 12px; margin: 18px 0 10px; font-size: 12px; color: #b7c4de; font-weight: 560; }
+.invite-label span { color: var(--faint); font-weight: 400; font-size: 11px; }
+.invite-row { display: flex; gap: 9px; align-items: stretch; max-width: 680px; }
+.invite-input { flex: 1; min-width: 0; height: 43px; border-radius: 11px; border: 1px solid var(--line); background: rgba(4, 9, 19, 0.5); color: #aebbd5; padding: 0 13px; font-family: var(--mono); font-size: 11px; }
+.invite-input:focus { outline: none; border-color: rgba(215, 255, 122, 0.5); }
+.lobby-orbit { position: absolute; right: -35px; bottom: -147px; width: 390px; height: 390px; opacity: 0.58; pointer-events: none; z-index: 0; }
+.lobby-orbit::before, .lobby-orbit::after, .lobby-orbit i { content: ""; position: absolute; border-radius: 50%; border: 1px solid rgba(141, 166, 255, 0.14); inset: 0; }
+.lobby-orbit::after { inset: 50px; border-color: rgba(141, 166, 255, 0.12); }
+.lobby-orbit i { inset: 106px; border-color: rgba(215, 255, 122, 0.11); }
+.lobby-orbit i:nth-child(2) { inset: 0; border-style: dashed; border-color: rgba(141, 166, 255, 0.13); transform: rotate(12deg); }
+.lobby-orbit i:nth-child(3), .lobby-orbit i:nth-child(4) { inset: auto; width: 6px; height: 6px; background: rgba(215, 255, 122, 0.7); border: 0; }
+.lobby-orbit i:nth-child(3) { right: 92px; top: 86px; }
+.lobby-orbit i:nth-child(4) { left: 83px; top: 158px; width: 4px; height: 4px; background: rgba(125, 159, 255, 0.8); }
+.orbit-center { position: absolute; inset: 146px; border-radius: 50%; background: rgba(125, 159, 255, 0.13); border: 1px solid rgba(158, 180, 255, 0.28); display: grid; place-items: center; color: #b8c9ff; }
+.orbit-center .icon { width: 35px; height: 35px; }
+.lobby-quote { display: flex; gap: 13px; align-items: flex-start; max-width: 530px; margin-top: 50px; padding-top: 19px; border-top: 1px solid rgba(158, 180, 226, 0.11); }
+.lobby-quote span { flex: none; margin-top: 2px; padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--faint); font-size: 10px; }
+.lobby-quote p { margin: 0; color: #7d8ca6; font-size: 11.5px; line-height: 1.8; }
+.roster-panel { padding: 26px 24px 22px; display: flex; flex-direction: column; }
+.count-badge { color: #b9cbf2; font-family: var(--mono); font-size: 11px; letter-spacing: 0.05em; padding: 4px 8px; border-radius: 6px; background: rgba(125, 159, 255, 0.1); }
+.lobby-players { list-style: none; padding: 0; margin: 21px 0 16px; display: flex; flex-direction: column; gap: 8px; max-height: 258px; overflow: auto; }
+.lobby-player { display: flex; align-items: center; gap: 11px; padding: 10px 11px; border-radius: 13px; border: 1px solid rgba(158, 180, 226, 0.09); background: rgba(3, 8, 18, 0.23); animation: slideIn 0.26s ease both; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.avatar { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; font-family: var(--mono); font-size: 13px; font-weight: 700; color: #07101b; background: var(--pc, var(--blue)); box-shadow: 0 7px 18px -10px var(--pc, var(--blue)); }
+.lp-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.lp-info b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-info small { color: var(--faint); font-size: 10.5px; }
+.lp-tag { display: inline-flex; align-items: center; gap: 5px; color: #a7bfb3; font-size: 10.5px; white-space: nowrap; }
+.lp-tag i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+.lp-crown { display: inline-flex; align-items: center; gap: 4px; color: var(--amber); font-size: 10px; }
+.lp-crown .icon { width: 12px; height: 12px; }
+.lobby-empty { min-height: 196px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--faint); border: 1px dashed var(--line); border-radius: 13px; margin: 21px 0 16px; text-align: center; font-size: 12px; line-height: 1.7; }
+.lobby-empty .icon { width: 27px; height: 27px; color: #6980ad; }
+.roster-bottom { margin-top: auto; padding-top: 14px; border-top: 1px solid rgba(158, 180, 226, 0.11); }
+.map-preview { display: flex; align-items: center; gap: 10px; margin-bottom: 15px; }
+.map-dot { width: 24px; height: 24px; border-radius: 7px; background: linear-gradient(135deg, #1d2e4e, #101c32); border: 1px solid rgba(142, 172, 231, 0.24); position: relative; }
+.map-dot::after { content: ""; position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--lime); left: 7px; top: 7px; box-shadow: 0 0 10px rgba(215, 255, 122, 0.5); }
+.map-preview b { display: block; color: #c3d0e8; font-size: 11.5px; font-weight: 550; }
+.map-preview small { display: block; margin-top: 2px; color: var(--faint); font-size: 10px; }
+.roster-bottom .btn { width: 100%; }
+.lobby-hint { margin: 10px 0 0; text-align: center; color: var(--faint); font-size: 11px; }
+.lobby-rules { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 23px; padding: 19px 10px 0; color: #7887a2; font-size: 11px; }
+.lobby-rules span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lobby-rules .rule-tail { margin-left: auto; color: #5f6d88; font-family: var(--mono); font-size: 10px; }
+.lg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; }
+.lg-dot.own { background: #6f96ff; }
+.lg-dot.enemies { background: #ff7d7d; }
+.lg-dot.neutral { background: #ffc968; opacity: 0.8; }
+.lg-dot.neutral { background: #8294b9; }
+.lg-peak { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid #7789ad; }
+.lg-fog { display: inline-block; width: 8px; height: 8px; border-radius: 3px; border: 1px dashed #62718d; }
+
+/* ============================== Arena ============================== */
+.arena {
+  display: grid;
+  grid-template-columns: minmax(190px, 222px) minmax(0, 1fr) minmax(268px, 302px);
+  gap: 16px; align-items: start; padding-top: 7px; max-width: 1580px;
+}
+.left-rail, .right-rail { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+.left-rail .card, .right-rail .card { padding: 16px; }
+.right-rail .card { padding: 16px; }
+.match-card { background: linear-gradient(160deg, rgba(21, 36, 62, 0.93), rgba(10, 17, 31, 0.9)); }
+.phase-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: #c6e1d6; background: rgba(73, 219, 162, 0.1); border: 1px solid rgba(73, 219, 162, 0.13); font-family: var(--sans); font-size: 10px; letter-spacing: 0; text-transform: none; }
+.phase-tag::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+.match-card .round-line { display: flex; align-items: center; justify-content: space-between; margin-top: 17px; font-size: 20px; font-weight: 650; letter-spacing: -0.03em; }
+.match-card .round-line b { color: var(--lime); font-family: var(--mono); font-weight: 500; }
+.tick-chip { padding: 3px 6px; border-radius: 5px; background: rgba(125, 159, 255, 0.1); color: #a3b9f5; font-family: var(--mono); font-size: 9px; font-weight: 400; letter-spacing: 0.02em; }
+.clock-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 19px; color: var(--faint); font-size: 11px; }
+.clock-row b { color: #e3ebfc; font-family: var(--mono); font-size: 15px; font-weight: 500; letter-spacing: 0.05em; }
+.tick-meter { height: 3px; margin-top: 9px; border-radius: 99px; overflow: hidden; background: rgba(128, 150, 197, 0.15); }
+.tick-meter i { display: block; width: 0; height: 100%; background: linear-gradient(90deg, var(--blue), var(--lime)); border-radius: inherit; }
+.arena[data-phase="playing"] .tick-meter i { animation: tickBar 0.2s linear infinite; }
+@keyframes tickBar { from { width: 0%; } to { width: 100%; } }
+.match-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 17px; padding-top: 13px; border-top: 1px solid rgba(158, 180, 226, 0.1); }
+.match-facts span { display: block; color: var(--faint); font-size: 10px; margin-bottom: 4px; }
+.match-facts b { display: block; color: #b8c7e3; font-size: 11px; font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roster-card { min-height: 195px; }
+.leaderboard { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 5px; }
+.lb-row { display: flex; align-items: center; gap: 9px; padding: 8px 8px; border-radius: 10px; border: 1px solid transparent; background: rgba(5, 10, 20, 0.25); min-width: 0; }
+.lb-row.is-me { background: rgba(125, 159, 255, 0.09); border-color: rgba(125, 159, 255, 0.16); }
+.lb-row.is-dead { opacity: 0.53; }
+.lb-row.is-dead .lb-army { color: var(--red); }
+.lb-rank { width: 13px; flex: none; color: #576983; font-family: var(--mono); font-size: 10px; text-align: center; }
+.lb-row:first-child .lb-rank { color: var(--amber); }
+.lb-avatar { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--pc); color: #07101b; font-family: var(--mono); font-size: 10px; font-weight: 800; }
+.lb-info { min-width: 0; flex: 1; display: flex; align-items: center; gap: 4px; }
+.lb-name { font-size: 12px; font-weight: 560; color: #dae5fa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-crown { width: 11px; height: 11px; color: var(--amber); flex: none; }
+.lb-tag { font-size: 9px; color: var(--faint); flex: none; }
+.lb-army { display: flex; flex-direction: column; align-items: flex-end; flex: none; gap: 2px; }
+.lb-army b { color: #eef4ff; font-family: var(--mono); font-size: 12px; font-weight: 500; }
+.lb-army span { color: #677892; font-size: 9px; }
+.legend-card { padding-bottom: 14px !important; }
+.legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 13px; margin-top: 13px; color: #8392ad; font-size: 10px; }
+.legend-items > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.legend-crown { width: 11px; height: 11px; color: var(--amber); }
+.board-column { min-width: 0; }
+.board-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 0 5px 13px; }
+.board-meta h2 { margin: 0; color: #edf3ff; font-size: clamp(17px, 1.5vw, 22px); letter-spacing: -0.025em; font-weight: 640; }
+.turn-indicator { display: inline-flex; align-items: center; gap: 7px; flex: none; color: #c7d6d0; font-size: 11px; padding: 6px 9px; border-radius: 99px; background: rgba(73, 219, 162, 0.07); border: 1px solid rgba(73, 219, 162, 0.14); }
+.turn-indicator i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(73, 219, 162, 0.7); }
+.turn-indicator.spectating { color: #e3d3b8; background: rgba(255, 201, 104, 0.07); border-color: rgba(255, 201, 104, 0.15); }
+.turn-indicator.spectating i { background: var(--amber); box-shadow: none; }
+.turn-indicator.dead { color: #e3b7b9; background: rgba(255, 129, 137, 0.07); border-color: rgba(255, 129, 137, 0.14); }
+.turn-indicator.dead i { background: var(--red); box-shadow: none; }
+.board-card {
+  position: relative; padding: 9px; border-radius: 23px;
+  background: #08101d;
+  border: 1px solid rgba(162, 187, 241, 0.2);
+  box-shadow: 0 30px 64px -35px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#boardCanvas {
+  display: block; width: 100%; aspect-ratio: 1.875; border-radius: 15px;
+  touch-action: none; user-select: none; cursor: crosshair; outline: none;
+  background: #09111f;
+}
+#boardCanvas:focus-visible { box-shadow: 0 0 0 2px var(--lime); }
+.board-footer { min-height: 40px; padding: 12px 5px 0; }
+.board-tip { display: flex; align-items: center; gap: 8px; margin: 0; color: #7e8da7; font-size: 11px; line-height: 1.6; }
+.board-tip i { width: 5px; height: 5px; border-radius: 50%; background: var(--lime); flex: none; opacity: 0.8; }
+.key-hints { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(158, 180, 226, 0.11); color: #7486a3; font-size: 10px; line-height: 1.5; }
+.key-hint { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.key-hint kbd { display: inline-flex; align-items: center; justify-content: center; height: 18px; padding: 0 5px; border: 1px solid rgba(158, 180, 226, 0.17); border-bottom-color: rgba(158, 180, 226, 0.29); border-radius: 4px; background: rgba(15, 28, 49, 0.72); color: #b3c3dd; font: 500 9px/1 var(--mono); letter-spacing: 0; white-space: nowrap; }
+.board-alert { margin-bottom: 8px; padding: 8px 11px; color: #ffd1d3; background: rgba(255, 129, 137, 0.09); border: 1px solid rgba(255, 129, 137, 0.19); border-radius: 9px; font-size: 11px; line-height: 1.5; }
+.panel-title { margin: 11px 0 15px; font-size: 20px; letter-spacing: -0.03em; font-weight: 650; }
+.selection-box { display: flex; align-items: center; gap: 11px; min-height: 64px; padding: 11px 12px; border-radius: 13px; border: 1px solid rgba(158, 180, 226, 0.1); background: rgba(4, 9, 19, 0.34); }
+.tile-glyph { width: 35px; height: 35px; flex: none; display: grid; place-items: center; border-radius: 10px; color: #8fa7db; background: rgba(125, 159, 255, 0.1); }
+.tile-glyph .icon { width: 19px; height: 19px; }
+.selection-box > div:last-child { min-width: 0; }
+.selection-box b { display: block; color: #c9d6ed; font-size: 12px; font-weight: 560; }
+.selection-box span { display: block; margin-top: 4px; color: var(--faint); font-size: 10.5px; line-height: 1.5; }
+.selection-box.filled { border-color: rgba(215, 255, 122, 0.2); background: rgba(215, 255, 122, 0.035); }
+.selection-box.filled .tile-glyph { color: #0a120e; background: var(--pc, #6f96ff); box-shadow: 0 6px 18px -7px var(--pc, #6f96ff); }
+.selection-box.filled b { color: #eff5ff; }
+.selection-box.filled span { color: #9aabc7; }
+.queue-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; color: #8d9dba; font-size: 11px; font-weight: 560; }
+.queue-head b { color: #647694; font-family: var(--mono); font-size: 10px; font-weight: 400; }
+.queue-list { min-height: 52px; max-height: 108px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px; padding-right: 2px; }
+.empty-line { margin: 0; padding: 8px 1px; color: #596984; font-size: 10.5px; line-height: 1.65; }
+.queue-item { display: flex; align-items: center; gap: 7px; padding: 5px 7px; border-radius: 7px; background: rgba(125, 159, 255, 0.065); border: 1px solid rgba(125, 159, 255, 0.09); font-family: var(--mono); font-size: 10px; }
+.queue-item .qi-num { color: #6e86bb; width: 18px; flex: none; }
+.queue-item .qi-path { color: #d1def8; letter-spacing: 0.03em; }
+.queue-item .qi-arrow { color: var(--lime); padding: 0 3px; }
+.queue-item .qi-meta { margin-left: auto; color: #637897; font-family: var(--sans); font-size: 9px; white-space: nowrap; }
+.queue-actions { display: flex; gap: 4px; margin-top: 12px; }
+.queue-actions .btn { flex: 1; }
+.queue-actions .btn:first-child { flex: 1.1; }
+.feed-card {
+  padding: 0 !important; overflow: hidden; display: flex; flex-direction: column;
+  height: clamp(278px, 31vh, 340px);
+}
+.feed-tabs { display: flex; align-items: center; gap: 6px; padding: 13px 13px 0; border-bottom: 1px solid rgba(158, 180, 226, 0.1); flex: none; }
+.feed-tab { position: relative; padding: 7px 8px 11px; border: 0; background: transparent; color: #687892; font-weight: 560; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+.feed-tab::after { content: ""; position: absolute; height: 2px; left: 8px; right: 8px; bottom: -1px; border-radius: 2px; background: transparent; }
+.feed-tab.active { color: #e0eafa; }
+.feed-tab.active::after { background: var(--lime); box-shadow: 0 0 10px rgba(215, 255, 122, 0.6); }
+.feed-live { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; color: #79a197; font-size: 10px; padding-bottom: 9px; white-space: nowrap; }
+.feed-live i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+.unread { display: inline-grid; place-items: center; height: 15px; min-width: 15px; padding: 0 4px; color: #161d0d; background: var(--lime); border-radius: 99px; font-family: var(--mono); font-size: 9px; }
+.feed-pane { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 15px 14px; }
+.log-item { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px dashed rgba(158, 180, 226, 0.075); color: #91a0b9; font-size: 11px; line-height: 1.65; }
+.log-item:last-child { border-bottom: 0; }
+.log-item .log-mark { width: 4px; height: 4px; border-radius: 50%; background: #647697; flex: none; margin-top: 6px; }
+.log-item.tone-danger .log-mark { background: var(--red); }
+.log-item.tone-danger { color: #d7afb2; }
+.log-item.tone-win .log-mark { background: var(--lime); box-shadow: 0 0 8px rgba(215, 255, 122, 0.5); }
+.log-item.tone-win { color: #d8e5b3; }
+.log-item.tone-capture .log-mark { background: var(--amber); }
+.log-item.tone-match .log-mark { background: var(--blue); }
+.log-item.tone-warn .log-mark { background: var(--amber); }
+.log-item.tone-match { color: #b3c9ef; }
+.log-item time { flex: none; color: #50617d; font-family: var(--mono); font-size: 9px; margin-top: 1px; }
+.chat-pane { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.chat-messages { flex: 1; overflow-y: auto; padding: 12px 15px 8px; display: flex; flex-direction: column; gap: 10px; }
+.chat-empty { margin: auto; color: #5c6d88; font-size: 11px; text-align: center; line-height: 1.7; }
+.chat-item { display: flex; gap: 7px; align-items: flex-start; font-size: 11px; line-height: 1.55; }
+.chat-item .chat-who { flex: none; width: 27px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: var(--pc, var(--blue)); color: #07101b; font-family: var(--mono); font-size: 9px; font-weight: 700; margin-top: 1px; }
+.chat-item .chat-main { min-width: 0; }
+.chat-item .chat-name { display: block; color: #9fb4d9; font-size: 10px; }
+.chat-item .chat-text { color: #d6e1f4; overflow-wrap: anywhere; }
+.chat-item.mine .chat-name { color: var(--lime); }
+.chat-item.mine .chat-text { color: #eaf3dd; }
+.chat-form { display: flex; gap: 7px; padding: 9px 10px 10px; border-top: 1px solid rgba(158, 180, 226, 0.1); flex: none; }
+.chat-form input { flex: 1; min-width: 0; height: 34px; border-radius: 9px; border: 1px solid var(--line); background: rgba(4, 9, 19, 0.55); padding: 0 10px; color: var(--text); font-size: 11px; }
+.chat-form input::placeholder { color: #53627d; }
+.chat-form input:focus { outline: none; border-color: rgba(215, 255, 122, 0.5); }
+.send-btn { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 9px; border: 0; color: #111806; background: var(--lime); transition: 0.15s; }
+.send-btn:hover { background: #e6ff9e; }
+.send-btn .icon { width: 16px; height: 16px; }
+
+/* ============================== End of match overlay ============================== */
+.end-overlay { position: absolute; inset: 9px; z-index: 5; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: rgba(4, 8, 16, 0.73); backdrop-filter: blur(8px); padding: 16px; animation: fadeIn 0.28s ease both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.end-card { width: min(430px, 100%); text-align: center; }
+.end-emblem { width: 55px; height: 55px; margin: 0 auto 13px; display: grid; place-items: center; border-radius: 17px; color: #141b09; background: var(--lime); box-shadow: 0 0 50px -10px rgba(215, 255, 122, 0.6); transform: rotate(-4deg); }
+.end-emblem .icon { width: 31px; height: 31px; }
+.end-emblem.dim { background: #8c9bbb; color: #0e1626; box-shadow: none; }
+.end-card h2 { margin: 0; font-size: clamp(26px, 2.6vw, 35px); letter-spacing: -0.045em; line-height: 1.17; font-weight: 720; }
+.end-card > p { margin: 11px 0 0; color: #aab8d0; font-size: 12px; line-height: 1.75; }
+.end-stats { display: flex; justify-content: center; gap: 8px; margin: 18px 0 17px; }
+.end-stat { min-width: 80px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(12, 23, 41, 0.56); }
+.end-stat b { display: block; color: #edf3ff; font-family: var(--mono); font-size: 16px; font-weight: 500; }
+.end-stat span { display: block; margin-top: 3px; color: #8496b4; font-size: 9.5px; }
+.end-card .btn { width: 100%; justify-content: space-between; }
+.rematch-hint { margin-top: 9px !important; color: #7e8da8 !important; font-size: 10.5px !important; }
+
+/* ============================== Toast & gate ============================== */
+.toast { position: fixed; left: 50%; bottom: 27px; z-index: 80; transform: translate(-50%, 16px); padding: 11px 17px; max-width: min(540px, calc(100vw - 32px)); border-radius: 12px; border: 1px solid rgba(158, 180, 226, 0.24); background: #12203a; color: #e9f2ff; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 1.55; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast[data-tone="error"] { border-color: rgba(255, 129, 137, 0.35); color: #ffd4d7; background: #2d1722; }
+.toast[data-tone="ok"] { border-color: rgba(215, 255, 122, 0.26); color: #e2f4c1; }
+.desktop-gate { display: none; }
+
+@media (max-width: 1320px) {
+  .arena { grid-template-columns: minmax(178px, 204px) minmax(0, 1fr) minmax(250px, 278px); gap: 12px; }
+  .left-rail .card, .right-rail .card { padding: 14px; }
+  .feed-card { height: clamp(250px, 30vh, 320px); }
+  .queue-actions { flex-wrap: wrap; }
+  .queue-actions .btn { flex-basis: 100%; }
+  .queue-actions .btn:first-child { flex-basis: 100%; }
+  .landing-copy { padding-left: 0; }
+}
+@media (max-width: 1099px) {
+  .desktop-gate { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; background: rgba(5, 9, 17, 0.96); padding: 28px; text-align: center; }
+  .desktop-gate > div { max-width: 420px; padding: 34px 27px; border: 1px solid var(--line-strong); border-radius: 24px; background: var(--panel-solid); }
+  .desktop-gate .icon { width: 38px; height: 38px; color: var(--lime); margin-bottom: 13px; }
+  .desktop-gate b { display: block; font-size: 21px; letter-spacing: -0.03em; }
+  .desktop-gate p { margin: 12px 0 0; color: var(--dim); font-size: 13px; line-height: 1.8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+</style>
+</head>
+<body>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 32 32"><path d="M7 7h18v5H13v4h10v5H13v5H7z" fill="currentColor"/><circle cx="23.5" cy="24.5" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7Zm4 13h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M2.8 20c.2-4 2.4-6.2 6.2-6.2s6 2.2 6.2 6.2M16 5.2a3.2 3.2 0 0 1 0 6.2M17.5 14c2.4.5 3.7 2.4 3.8 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 7 4 11l4 4M4 11h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-8 0 .7 13h8.6L17 7M10 11v5m4-5v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 24 24"><path d="M10 4H5v16h5M14 8l4 4-4 4m-5-4h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="m3 11 18-8-7 18-2.8-7.2L3 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m11.2 13.8 4.2-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+    <symbol id="i-retry" viewBox="0 0 24 24"><path d="M19 8V3l-3 2.2A8 8 0 1 0 20 12M19 3v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v6c0 4.4 3 7.7 7.5 9 4.5-1.3 7.5-4.6 7.5-9V6L12 3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 14h7l-1 8 10-13h-7l.5-7Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div id="app" class="app" data-screen="landing">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="将军棋首页">
+        <span class="brand-mark"><svg viewBox="0 0 32 32"><use href="#i-mark"></use></svg></span>
+        <span class="brand-copy"><strong>原点</strong><small>战场实验室</small></span>
+      </a>
+      <div class="top-center" aria-live="polite">
+        <span id="topRoom" class="top-room" hidden><span>ROOM</span><b id="topRoomCode">······</b></span>
+      </div>
+      <div class="top-actions">
+        <span id="connBadge" class="conn-badge"><i></i><span id="connText">本地待命</span></span>
+        <button id="exitBtn" class="btn btn-ghost btn-s" type="button" hidden><svg class="icon"><use href="#i-exit"></use></svg><span id="exitLabel">退出房间</span></button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ============================== 入口 ============================== -->
+      <section id="landingView" class="screen landing" data-screen="landing">
+        <div class="landing-copy">
+          <p class="eyebrow"><span class="eyebrow-line"></span> HOST · BROWSER · P2P</p>
+          <h1>这一局，<br><span>你的浏览器</span><br>就是主机。</h1>
+          <p class="landing-lede">将军棋，一款关于扩张、佯攻与主城攻防的即时策略对弈。<br>不需要下载客户端，不需要注册账号 —— 开一间房，把链接发给朋友。</p>
+          <div class="feature-row">
+            <div class="feature"><b>2–8</b><span>位指挥官</span></div>
+            <div class="feature"><b>0.2<small>s</small></b><span>一拍决策</span></div>
+            <div class="feature"><b>P2P</b><span>WebRTC 直连</span></div>
+          </div>
+          <div class="landing-note">
+            <span class="note-mark">桌</span>
+            <p><b>为电脑而做。</b>请使用桌面浏览器，并让房主页面保持在前台。<br>信令只负责牵线；对局状态在房主浏览器里计算，再经直连发给每位玩家。</p>
+          </div>
+        </div>
+        <div class="landing-side">
+          <div class="command-card">
+            <div class="card-topline"><span>01 / 建立指挥部</span><span class="mini-state"><i></i>试验版 0.2</span></div>
+            <h2>开一间房，<br>等朋友来敲门。</h2>
+            <p>先给自己起个战场上用的名字。房间开好后，把邀请链接发给想一起下棋的人。</p>
+            <label class="field-label" for="hostName">指挥官名</label>
+            <div class="input-wrap">
+              <input id="hostName" class="text-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：北辰" value="">
+              <span class="input-count" id="hostNameCount">0 / 12</span>
+            </div>
+            <button id="createBtn" class="btn btn-primary btn-xl" type="button">
+              <span id="createBtnText">创建房间</span>
+              <svg class="icon"><use href="#i-arrow"></use></svg>
+            </button>
+            <p id="landingError" class="inline-error" role="alert" hidden></p>
+            <div class="command-foot">
+              <span><svg class="icon"><use href="#i-shield"></use></svg>房主权威裁决</span>
+              <span><svg class="icon"><use href="#i-bolt"></use></svg>开局无需服务器</span>
+            </div>
+          </div>
+          <div class="limit-strip">
+            <b>这一版先做到</b>
+            <span>基础对战规则</span><span>战争迷雾</span><span>出兵队列</span><span>重赛</span>
+            <em>未含：特殊城 / 强化药水 / 组队 / AI</em>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== 入房连接中 ============================== -->
+      <section id="connectView" class="screen connect" data-screen="connect" hidden>
+        <div class="connect-card">
+          <div class="radar" aria-hidden="true"><i></i><i></i><i></i><span></span></div>
+          <p class="eyebrow centered"><span class="eyebrow-line"></span> FINDING THE HOST <span class="eyebrow-line"></span></p>
+          <h1 id="connectTitle">正在敲房主的门</h1>
+          <p id="connectDesc" class="connect-desc">先接入信令室，再和房主交换一条加密直连。</p>
+          <div class="join-steps">
+            <div class="join-step" data-step="signal"><i></i><b>信令牵线</b><span>请稍候</span></div>
+            <div class="join-step" data-step="offer"><i></i><b>交换握手</b><span>请稍候</span></div>
+            <div class="join-step" data-step="direct"><i></i><b>打开直连</b><span>请稍候</span></div>
+          </div>
+          <p class="room-tag">房间 <b id="connectCode">······</b></p>
+          <button id="retryJoinBtn" class="btn btn-ghost btn-m" type="button" hidden><svg class="icon"><use href="#i-retry"></use></svg>再试一次</button>
+          <button id="connectBackBtn" class="btn btn-quiet btn-m" type="button">换个房间</button>
+        </div>
+      </section>
+
+      <!-- ============================== 入房表单（访客） ============================== -->
+      <section id="joinView" class="screen join" data-screen="join" hidden>
+        <div class="join-shell">
+          <div class="join-copy">
+            <p class="eyebrow"><span class="eyebrow-line"></span> YOU'RE INVITED</p>
+            <h1>有人把战场，<br>递到了你手里。</h1>
+            <p class="join-lede">房间已开门，只差一位指挥官。取一个战场上的名字，和房主建立直连，就能看到这一局的战局。</p>
+            <div class="invited-room"><span>房间暗号</span><b id="joinCode">······</b></div>
+          </div>
+          <div class="command-card join-card">
+            <div class="card-topline"><span>02 / 加入战局</span><span class="mini-state"><i></i>桌面端</span></div>
+            <h2>报上名号。</h2>
+            <p>对局中仍可进入，不过会先坐在观战席，下一局一起上场。</p>
+            <label class="field-label" for="guestName">指挥官名</label>
+            <div class="input-wrap">
+              <input id="guestName" class="text-input" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="例如：听澜" value="">
+              <span class="input-count" id="guestNameCount">0 / 12</span>
+            </div>
+            <button id="joinBtn" class="btn btn-primary btn-xl" type="button"><span>加入房间</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+            <p id="joinError" class="inline-error" role="alert" hidden></p>
+            <div class="command-foot"><span><svg class="icon"><use href="#i-users"></use></svg>2–8 人最佳</span><span><svg class="icon"><use href="#i-shield"></use></svg>无需安装</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== 候场大厅 ============================== -->
+      <section id="lobbyView" class="screen lobby" data-screen="lobby" hidden>
+        <div class="lobby-head">
+          <div>
+            <p class="eyebrow"><span class="eyebrow-line"></span> STAGING ROOM</p>
+            <h1>人齐之前，<br>先晒晒战书。</h1>
+          </div>
+          <div class="lobby-step"><span>01</span><b>建好房间</b><i></i><span class="active">02</span><b class="active">等待集结</b><i></i><span>03</span><b>开战</b></div>
+        </div>
+        <div class="lobby-grid">
+          <div class="invite-card">
+            <div class="card-topline"><span>作战口令 / ROOM CODE</span><span class="live-tag"><i></i>信令在线</span></div>
+            <div class="code-row"><div id="codeLarge" class="room-code" aria-label="房间代码"></div><button id="copyCodeBtn" class="icon-btn" type="button" aria-label="复制房间代码" title="复制房间代码"><svg class="icon"><use href="#i-copy"></use></svg></button></div>
+            <p class="invite-label">邀请链接 <span>把这个链接发给朋友，对方打开就可以加入</span></p>
+            <div class="invite-row"><input id="inviteLink" class="invite-input" type="text" readonly aria-label="邀请链接"><button id="copyLinkBtn" class="btn btn-lime btn-m" type="button"><svg class="icon"><use href="#i-copy"></use></svg><span>复制邀请链接</span></button></div>
+            <div class="lobby-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="orbit-center"><svg class="icon"><use href="#i-crown"></use></svg></span></div>
+            <div class="lobby-quote"><span>提示</span><p>先让朋友打开链接。对方到齐后会出现在右侧名单里；房主页面保持在前台，对局才不会被浏览器降速。</p></div>
+          </div>
+          <div class="roster-panel">
+            <div class="card-topline"><span>集结名单 / COMMANDERS</span><span id="lobbyCount" class="count-badge">1 / 8</span></div>
+            <ul id="lobbyPlayers" class="lobby-players" aria-live="polite"></ul>
+            <div class="roster-bottom">
+              <div class="map-preview">
+                <span class="map-dot"></span>
+                <div><b>地图随人数生成</b><small>2 人 30×16 · 4 人 36×19 · 8 人 48×25</small></div>
+              </div>
+              <button id="lobbyStartBtn" class="btn btn-primary btn-l" type="button" disabled><span>开始对局</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+              <p id="lobbyHint" class="lobby-hint">还差 1 位指挥官</p>
+            </div>
+          </div>
+        </div>
+        <div class="lobby-rules">
+          <span><i class="lg-dot own"></i>你的领地</span><span><i class="lg-dot enemies"></i>其他指挥官</span><span><i class="lg-dot neutral"></i>中立城市</span><span><i class="lg-peak"></i>不可通行的山</span><span class="rule-tail">只能向相邻格出兵 · 每拍只执行队列里的一步</span>
+        </div>
+      </section>
+
+      <!-- ============================== 对局 ============================== -->
+      <section id="arenaView" class="screen arena" data-screen="arena" hidden>
+        <aside class="left-rail">
+          <section class="card match-card">
+            <div class="card-topline"><span>MATCH</span><span id="phaseLabel" class="phase-tag">进行中</span></div>
+            <div class="round-line"><span>第 <b id="roundNumber">1</b> 局</span><span class="tick-chip" id="tickChip">TICK 0</span></div>
+            <div class="clock-row"><span>对局时间</span><b id="matchTime">00:00</b></div>
+            <div class="tick-meter" id="tickMeter"><i></i></div>
+            <div class="match-facts">
+              <div><span>房主</span><b id="hostNameLabel">—</b></div>
+              <div><span>裁决</span><b>房主浏览器</b></div>
+            </div>
+          </section>
+          <section class="card roster-card">
+            <div class="card-topline"><span>战况 / ARMIES</span><span class="tiny">按兵力排行</span></div>
+            <ol id="leaderboard" class="leaderboard"></ol>
+          </section>
+          <section class="card legend-card" aria-label="图例">
+            <div class="card-topline"><span>图例</span><span class="tiny">战争迷雾已开启</span></div>
+            <div class="legend-items">
+              <span><i class="lg-dot own"></i>我方</span><span><i class="lg-dot enemies"></i>其他</span><span><i class="lg-dot neutral"></i>中立</span>
+              <span><svg class="legend-crown"><use href="#i-crown"></use></svg>主城</span><span><i class="lg-peak"></i>山脉</span><span><i class="lg-fog"></i>迷雾</span>
+            </div>
+          </section>
+        </aside>
+
+        <section class="board-column">
+          <div class="board-meta">
+            <div><p class="eyebrow compact"><span class="eyebrow-line"></span> LIVE BATTLEFIELD</p><h2 id="boardTitle">占领战场，守住主城。</h2></div>
+            <div class="turn-indicator" id="turnIndicator"><i></i><span>你的回合</span></div>
+          </div>
+          <div class="board-card" id="boardCard">
+            <canvas id="boardCanvas" tabindex="0" aria-label="将军棋对战地图。点击或使用键盘选择我方领地，再选择相邻目标出兵。" aria-describedby="boardTip keyHints" aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight W A S D Enter Space Escape Z Shift+Z T"></canvas>
+            <div id="endOverlay" class="end-overlay" hidden>
+              <div class="end-card">
+                <p class="eyebrow centered"><span class="eyebrow-line"></span> <span id="endKicker">BATTLE OVER</span> <span class="eyebrow-line"></span></p>
+                <div class="end-emblem" id="endEmblem"><svg class="icon"><use href="#i-crown"></use></svg></div>
+                <h2 id="endTitle">战斗结束</h2>
+                <p id="endDesc">这一局的胜负已经写入战报。</p>
+                <div class="end-stats" id="endStats"></div>
+                <button id="rematchBtn" class="btn btn-primary btn-l" type="button"><span>再来一局</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+                <p id="rematchHint" class="rematch-hint">等待房主开启下一局</p>
+              </div>
+            </div>
+          </div>
+          <div class="board-footer">
+            <div id="boardAlert" class="board-alert" role="status" hidden></div>
+            <p id="boardTip" class="board-tip"><i></i><span>先选一块我方领地，再点相邻的目标格，把这步加入队列。</span></p>
+            <div id="keyHints" class="key-hints" aria-label="键盘操作">
+              <span class="key-hint"><kbd>方向键</kbd><kbd>WASD</kbd> 移动光标</span>
+              <span class="key-hint"><kbd>Enter</kbd> 选格 / 出兵</span>
+              <span class="key-hint"><kbd>Esc</kbd> 取消 / 返回棋盘</span>
+              <span class="key-hint"><kbd>Z</kbd> 撤回</span>
+              <span class="key-hint"><kbd>Shift+Z</kbd> 清空队列</span>
+              <span class="key-hint"><kbd>T</kbd> 聊天</span>
+            </div>
+          </div>
+        </section>
+
+        <aside class="right-rail">
+          <section class="card order-card">
+            <div class="card-topline"><span>COMMAND</span><span class="tiny" id="queueBadge">队列空闲</span></div>
+            <h2 class="panel-title">行动指令</h2>
+            <div id="selectionBox" class="selection-box empty">
+              <div class="tile-glyph"><svg class="icon"><use href="#i-shield"></use></svg></div>
+              <div><b>还没有选中领地</b><span>点击棋盘上属于你的格子开始。</span></div>
+            </div>
+            <div class="queue-head"><span>出兵队列</span><b id="queueCount">0 / 60</b></div>
+            <div id="queueList" class="queue-list"><p class="empty-line">队列为空。选一块 ≥2 兵的领地，再点相邻目标。</p></div>
+            <div class="queue-actions">
+              <button id="undoQueueBtn" class="btn btn-ghost btn-s" type="button" aria-keyshortcuts="Z" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤回一步</button>
+              <button id="clearQueueBtn" class="btn btn-quiet btn-s" type="button" aria-keyshortcuts="Shift+Z" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空</button>
+            </div>
+          </section>
+          <section class="card feed-card">
+            <div class="feed-tabs" role="tablist" aria-label="房间信息">
+              <button id="tabLogBtn" class="feed-tab active" type="button" role="tab" aria-selected="true">战报</button>
+              <button id="tabChatBtn" class="feed-tab" type="button" role="tab" aria-selected="false" aria-keyshortcuts="T">聊天<span id="chatUnread" class="unread" hidden>1</span></button>
+              <span class="feed-live"><i></i>实时</span>
+            </div>
+            <div id="logPane" class="feed-pane" role="log" aria-live="polite"></div>
+            <div id="chatPane" class="feed-pane chat-pane" hidden>
+              <div id="chatMessages" class="chat-messages"></div>
+              <form id="chatForm" class="chat-form" autocomplete="off">
+                <input id="chatInput" type="text" maxlength="120" placeholder="和房间里的指挥官说点什么…" aria-label="聊天内容">
+                <button class="send-btn" type="submit" aria-label="发送消息"><svg class="icon"><use href="#i-send"></use></svg></button>
+              </form>
+            </div>
+          </section>
+        </aside>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div class="desktop-gate" role="note"><div><svg class="icon"><use href="#i-shield"></use></svg><b>请用电脑打开这张战场</b><p>这个试验版需要至少 1100px 宽的桌面窗口。请在电脑上或把浏览器窗口拉宽。</p></div></div>
+  </div>
+  <script>(()=>{var Ke=[{name:"钴蓝",hex:"#6f96ff",bright:"#a9c0ff"},{name:"珊瑚",hex:"#ff7d7d",bright:"#ffb1aa"},{name:"薄荷",hex:"#45d9a0",bright:"#97f1cd"},{name:"琥珀",hex:"#ffc65c",bright:"#ffe0a0"},{name:"鸢尾",hex:"#b69aff",bright:"#d9c6ff"},{name:"青岚",hex:"#45d6e6",bright:"#a0eef5"},{name:"绯樱",hex:"#ff8fc7",bright:"#ffc3e1"},{name:"青柠",hex:"#b4df5a",bright:"#d8f397"}],S={PLAIN:0,CITY:1,MOUNTAIN:2,GENERAL:3,FOG:4,SILHOUETTE:5};function xt(e){return e<=2?{w:30,h:16}:e<=4?{w:36,h:19}:e<=6?{w:42,h:22}:e<=8?{w:48,h:25}:{w:56,h:30}}function ae(e,t="无名指挥官"){let n=String(e??"").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g,"").replace(/\s+/g," ").trim();return Array.from(n).slice(0,12).join("")||t}function pe(e){return Number.isInteger(e)&&e>=0}var me=class{constructor({rng:t=Math.random}={}){this.rng=t,this.phase="waiting",this.players=new Map,this.order=[],this.w=0,this.h=0,this.grid=[],this.tick=0,this.round=0,this.winner=null,this.log=[],this._logSeq=0,this._nextNumber=1}random(){return Math.max(0,Math.min(.999999999,Number(this.rng())||0))}randomInt(t,n){return t+Math.floor(this.random()*(n-t+1))}shuffle(t){for(let n=t.length-1;n>0;n--){let o=Math.floor(this.random()*(n+1));[t[n],t[o]]=[t[o],t[n]]}return t}createHost(t,n="房主"){return this.addPlayer(t,n)}addPlayer(t,n){if(this.players.has(t))return this.players.get(t);let o=this._nextNumber;for(;[...this.players.values()].some(a=>a.number===o);)o++;this._nextNumber=o+1;let s={id:t,name:ae(n,`指挥官 ${o}`),number:o,color:Ke[(o-1)%Ke.length],connected:!0,alive:!1,spectator:!1,land:0,army:0,kills:0,moveQueue:[],lastError:""};return this.phase!=="waiting"&&(this.phase==="playing"?s.spectator=!0:s.alive=!0),this.players.set(t,s),s}setPlayerName(t,n){let o=this.players.get(t);return o?(o.name=ae(n,`指挥官 ${o.number}`),!0):!1}removePlayer(t,n="离开房间"){let o=this.players.get(t);if(!o)return!1;let s=this.phase==="playing"&&o.alive&&!o.spectator,a=o.name;if(s){for(let l of this.grid)l.owner===t&&(l.owner=null,l.army=Math.max(1,Math.floor(l.army/2)),l.general&&(l.general=!1,l.city=!0));this._log(`${a} ${n}，领地和主城变为无主`,"warn")}else this.phase==="waiting"&&this._log(`${a} 离开了候场`,"muted");return this.players.delete(t),this.order=this.order.filter(l=>l!==t),this.phase==="playing"&&(this.updateStats(),this.checkWinner()),!0}connectedPlayers(){return[...this.players.values()].filter(t=>t.connected).sort((t,n)=>t.number-n.number)}startRound(){if(this.phase==="playing")return{ok:!1,error:"对局已经在进行中"};let t=this.connectedPlayers();if(t.length<2)return{ok:!1,error:"至少需要 2 位在线玩家"};if(t.length>8)return{ok:!1,error:"试验版最多支持 8 人"};this.round+=1,this.phase="playing",this.tick=0,this.winner=null,this.order=t.map(a=>a.id);for(let a of this.players.values())a.moveQueue=[],a.lastError="",a.kills=0,a.land=0,a.army=0,a.spectator=!this.order.includes(a.id),a.alive=!a.spectator;let{w:n,h:o}=xt(t.length);this.generateMap(n,o),this.updateStats();let s=this.grid.filter(a=>a.city).length;return this._log(`第 ${this.round} 局开始 · ${t.length} 位指挥官 · ${s} 座城市`,"match"),this.checkWinner(),{ok:!0}}generateMap(t,n){this.w=t,this.h=n;let o=t*n,s=[...this.order],a=s.length,l={cols:1,rows:a,score:1/0};for(let f=1;f<=a;f++){let p=Math.ceil(a/f),b=t/f,A=n/p,N=Math.abs(b-A)+Math.abs(f-p)*.01;N<l.score&&(l={cols:f,rows:p,score:N})}let u=[];for(let f=0;f<l.rows;f++)for(let p=0;p<l.cols;p++)u.push({x0:Math.floor(p*t/l.cols),x1:Math.floor((p+1)*t/l.cols)-1,y0:Math.floor(f*n/l.rows),y1:Math.floor((f+1)*n/l.rows)-1});this.shuffle(u);let d=new Set,h=new Map;for(let f=0;f<a;f++){let p=u[f%u.length],b=Math.max(p.x0,p.x1),A=Math.max(p.y0,p.y1),N=Math.floor((p.x0+b)/2),_=Math.floor((p.y0+A)/2),W=Math.max(0,Math.floor((b-p.x0)/3)),j=Math.max(0,Math.floor((A-p.y0)/3)),q=null;for(let R=0;R<400;R++){let $=W?N+this.randomInt(-W,W):N,C=j?_+this.randomInt(-j,j):_,ie=Math.max(0,Math.min(t-1,$)),Y=Math.max(0,Math.min(n-1,C));if(!d.has(Y*t+ie)){q=[ie,Y];break}}if(!q)for(let R=0;R<400&&!q;R++){let $=this.randomInt(p.x0,b),C=this.randomInt(p.y0,A);d.has(C*t+$)||(q=[$,C])}if(q||(q=[N,_]),d.has(q[1]*t+q[0])){e:for(let R=0;R<n;R++)for(let $=0;$<t;$++)if(!d.has(R*t+$)){q=[$,R];break e}}d.add(q[1]*t+q[0]),h.set(s[f],q)}let g=new Uint8Array(o);g.fill(1);let y=new Set([...h.values()].map(([f,p])=>p*t+f)),M=[];for(let f=0;f<o;f++)y.has(f)||M.push(f);this.shuffle(M);let E=Math.floor(o*.2);for(let f of M.slice(0,E))g[f]=0;this._repairConnections(g,y,t,n),this.grid=Array.from({length:o},(f,p)=>({owner:null,army:0,city:!1,general:!1,mountain:g[p]===0}));let U=new Set;for(let[f,p]of h.values())for(let b=-2;b<=2;b++)for(let A=-2;A<=2;A++){let N=f+A,_=p+b;N>=0&&N<t&&_>=0&&_<n&&U.add(_*t+N)}let m=[];for(let f=0;f<o;f++)g[f]&&!U.has(f)&&m.push(f);this.shuffle(m);let i=Math.min(m.length,Math.floor(o*.1));for(let f of m.slice(0,i))this.grid[f].city=!0,this.grid[f].army=this.randomInt(20,40);for(let[f,[p,b]]of h){let A=this.grid[b*t+p];A.owner=f,A.army=10,A.general=!0,A.city=!1,A.mountain=!1}}_repairConnections(t,n,o,s){let a=o*s;if(!n.size)return;let l=n.values().next().value;t[l]=1;let u=[[1,0],[-1,0],[0,1],[0,-1]];for(let d=0;d<600;d++){let h=new Uint8Array(a);h[l]=1;let g=[l];for(let i=0;i<g.length;i++){let f=g[i],p=f%o,b=Math.floor(f/o);for(let[A,N]of u){let _=p+A,W=b+N;if(_<0||_>=o||W<0||W>=s)continue;let j=W*o+_;!h[j]&&t[j]&&(h[j]=1,g.push(j))}}let y=-1;for(let i=0;i<a;i++)if(t[i]&&!h[i]){y=i;break}if(y<0)break;let M=new Map([[y,-1]]),E=[y],U=-1;for(let i=0;i<E.length;i++){let f=E[i];if(h[f]){U=f;break}let p=f%o,b=Math.floor(f/o);for(let[A,N]of u){let _=p+A,W=b+N;if(_<0||_>=o||W<0||W>=s)continue;let j=W*o+_;M.has(j)||(M.set(j,f),E.push(j))}}if(U<0)break;let m=U;for(;m!==-1;)t[m]=1,m=M.get(m)}}updateStats(){for(let t of this.players.values())t.land=0,t.army=0;for(let t of this.grid){let n=t.owner==null?null:this.players.get(t.owner);n&&(n.land+=1,n.army+=t.army)}}_log(t,n="info"){this.log.push({id:++this._logSeq,text:t,tone:n}),this.log.length>60&&this.log.splice(0,this.log.length-60)}tickOnce(){if(this.phase!=="playing")return!1;this.tick+=1;let t=this.tick%3===0,n=this.tick%38===0;if(t||n)for(let o of this.grid)o.owner&&(o.city||o.general?t&&(o.army+=1):n&&(o.army+=1));for(let o of this.order){let s=this.players.get(o);if(!s)continue;if(!s.alive||s.spectator){s.moveQueue=[];continue}if(!s.moveQueue.length)continue;let a=s.moveQueue.shift(),l=this.executeMove(o,a.from,a.to);l.ok?s.lastError="":(s.moveQueue=[],s.lastError=`队列中断：${l.error}`)}return this.updateStats(),this.checkWinner(),!0}executeMove(t,n,o){let s=this.players.get(t);if(this.phase!=="playing")return{ok:!1,error:"对局不在进行中"};if(!s||!s.alive||s.spectator)return{ok:!1,error:"你已出局或正在观战"};let a=this.grid.length;if(!pe(n)||!pe(o)||n>=a||o>=a)return{ok:!1,error:"位置无效"};let l=n%this.w,u=Math.floor(n/this.w),d=o%this.w,h=Math.floor(o/this.w);if(Math.abs(l-d)+Math.abs(u-h)!==1)return{ok:!1,error:"只能走相邻的一格"};let g=this.grid[n],y=this.grid[o];if(g.mountain||y.mountain)return{ok:!1,error:"山不可通行"};if(g.owner!==t)return{ok:!1,error:"只能从自己的领地出兵"};if(g.army<2)return{ok:!1,error:"至少要有 2 兵才能出兵"};let M=g.army-1;g.army=1;let E=y.owner,U=`[${s.number}]`;if(E===t)return y.army+=M,{ok:!0};if(M>y.army){let m=M-y.army,i=y.army;if(y.general&&E){let f=this.players.get(E);s.kills+=1,f&&(f.alive=!1);let p=0;for(let b=0;b<this.grid.length;b++){if(b===o)continue;let A=this.grid[b];A.owner===E&&(A.owner=t,A.army=Math.ceil(A.army/2),A.general=!1,p+=1)}y.owner=t,y.general=!1,y.city=!0,y.army=Math.ceil(m/2),this._log(`${U} ${s.name} 攻占了 ${f?f.name:"对手"} 的主城，接管 ${p} 块领地`,"danger")}else y.owner=t,y.army=m,y.city&&this._log(`${s.name} 拿下${E?"敌方":"中立"}城市（守军 ${i}）`,"capture")}else y.army-=M,y.general&&E&&this._log(`${s.name} 对 ${this.players.get(E)?.name||"对手"} 的主城发起进攻，未能攻下`,"warn");return{ok:!0}}checkWinner(){if(this.phase!=="playing")return!1;let t=this.order.map(n=>this.players.get(n)).filter(n=>n&&n.alive&&!n.spectator&&n.connected);if(t.length>1)return!1;this.phase="ended",this.winner=t.length===1?{id:t[0].id,name:t[0].name,number:t[0].number}:null;for(let n of this.players.values())n.moveQueue=[];return this.winner?this._log(`${this.winner.name} 拿下最后一局，成为胜者`,"win"):this._log("无人生还，本局平局","warn"),this.updateStats(),!0}enqueue(t,n,o){let s=this.players.get(t);if(!s)return{ok:!1,error:"玩家不存在"};if(this.phase==="waiting")return{ok:!1,error:"对局还没开始"};if(this.phase==="ended")return{ok:!1,error:"对局已结束"};if(s.spectator)return{ok:!1,error:"观战者不能行动，下一局再入场"};if(!s.alive)return{ok:!1,error:"你已出局，正在观战"};let a=this.grid.length;if(!pe(n)||!pe(o)||n>=a||o>=a)return{ok:!1,error:"位置无效"};let l=n%this.w,u=Math.floor(n/this.w),d=o%this.w,h=Math.floor(o/this.w);if(Math.abs(l-d)+Math.abs(u-h)!==1)return{ok:!1,error:"请选择相邻的一格作为目标"};let g=this.grid[n],y=this.grid[o];return g.mountain||y.mountain?{ok:!1,error:"山不可通行"}:g.owner!==t?{ok:!1,error:"请从我方领地出兵"}:g.army<2?{ok:!1,error:"这片领地至少要有 2 兵才能出兵"}:s.moveQueue.length>=60?{ok:!1,error:"队列已满（最多 60 步）"}:s.moveQueue.some(M=>M.from===n)?{ok:!1,error:"这里已有待执行的出兵，等下一拍再继续"}:(s.moveQueue.push({from:n,to:o}),s.lastError="",{ok:!0})}cancelQueue(t,n=!1){let o=this.players.get(t);return!o||this.phase!=="playing"?!1:(n?o.moveQueue=[]:o.moveQueue.pop(),o.lastError="",!0)}visibleSet(t){let n=new Uint8Array(this.w*this.h);if(!this.players.get(t))return n;for(let s=0;s<this.grid.length;s++){if(this.grid[s].owner!==t)continue;let l=s%this.w,u=Math.floor(s/this.w),d=1;for(let h=Math.max(0,u-d);h<=Math.min(this.h-1,u+d);h++)for(let g=Math.max(0,l-d);g<=Math.min(this.w-1,l+d);g++)n[h*this.w+g]=1}return n}view(t){let n=this.players.get(t);if(!n)return null;let o=this.connectedPlayers().map(u=>({id:u.id,name:u.name,number:u.number,color:u.color,alive:u.alive,spectator:u.spectator,land:u.land,army:u.army,kills:u.kills,queue:u.id===t?u.moveQueue.length:void 0})),s=new Map(this.connectedPlayers().map((u,d)=>[u.id,d])),a=this.phase!=="playing"||!n.alive||n.spectator,l;if(a)l=this.grid.map(u=>u.mountain?S.MOUNTAIN:[u.general?S.GENERAL:u.city?S.CITY:S.PLAIN,u.army,u.owner==null?-1:s.get(u.owner)??-1]);else{let u=this.visibleSet(t);l=new Array(this.grid.length);for(let d=0;d<this.grid.length;d++){let h=this.grid[d];if(!u[d]){l[d]=h.mountain||h.city&&!h.general?S.SILHOUETTE:S.FOG;continue}if(h.mountain){l[d]=S.MOUNTAIN;continue}let g=h.general?S.GENERAL:h.city?S.CITY:S.PLAIN;l[d]=[g,h.army,h.owner==null?-1:s.get(h.owner)??-1]}}return{phase:this.phase,tick:this.tick,round:this.round,w:this.w,h:this.h,grid:l,players:o,winner:this.winner,log:this.log.slice(-40),me:{id:n.id,number:n.number,alive:n.alive,spectator:n.spectator,color:n.color,queue:n.moveQueue.map(u=>({...u})),lastError:n.lastError,canAct:this.phase==="playing"&&n.alive&&!n.spectator},tickInterval:200,cityGrowthInterval:3,plainGrowthInterval:38}}};var Nt='"Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';function Z(e,t,n,o,s,a){let l=Math.max(0,Math.min(a,o/2,s/2));e.beginPath(),e.moveTo(t+l,n),e.lineTo(t+o-l,n),e.quadraticCurveTo(t+o,n,t+o,n+l),e.lineTo(t+o,n+s-l),e.quadraticCurveTo(t+o,n+s,t+o-l,n+s),e.lineTo(t+l,n+s),e.quadraticCurveTo(t,n+s,t,n+s-l),e.lineTo(t,n+l),e.quadraticCurveTo(t,n,t+l,n),e.closePath()}function It(e){let t=String(e||"#6f96ff").replace("#",""),n=t.length===3?t.split("").map(s=>s+s).join(""):t,o=Number.parseInt(n,16);return Number.isFinite(o)?[o>>16&255,o>>8&255,o&255]:[111,150,255]}function Lt(e,t){let[n,o,s]=It(e);return`rgba(${n},${o},${s},${t})`}function Rt(e,t,n,o,s){e.save(),e.translate(t-o/2,n-o/2),e.scale(o/24,o/24),e.strokeStyle=s,e.lineWidth=2.2,e.lineJoin="round",e.lineCap="round",e.beginPath(),e.moveTo(3.5,8),e.lineTo(8,11.5),e.lineTo(12,4.8),e.lineTo(16,11.5),e.lineTo(20.5,8),e.lineTo(18.8,19),e.lineTo(5.2,19),e.closePath(),e.stroke(),e.restore()}function Qe(e,t,n,o,s){e.save(),e.translate(t-o/2,n-o/2),e.scale(o/24,o/24),e.fillStyle=s,e.beginPath(),e.moveTo(4,20),e.lineTo(4,8),e.lineTo(8,8),e.lineTo(8,11),e.lineTo(10.4,11),e.lineTo(10.4,8),e.lineTo(15.6,8),e.lineTo(15.6,11),e.lineTo(18,11),e.lineTo(18,8),e.lineTo(22,8),e.lineTo(22,20),e.closePath(),e.fill(),e.restore()}function $t(e,t,n,o,s){let a=t+o/2,l=n+s*.83;e.save(),e.beginPath(),e.moveTo(t+o*.18,l),e.lineTo(a-o*.04,n+s*.23),e.lineTo(t+o*.84,l),e.closePath(),e.fillStyle="#17253a",e.fill(),e.beginPath(),e.moveTo(a-o*.31,l),e.lineTo(a-o*.19,n+s*.43),e.lineTo(a+o*.22,l),e.closePath(),e.fillStyle="#223651",e.fill(),e.beginPath(),e.moveTo(a-o*.04,n+s*.23),e.lineTo(a-o*.15,n+s*.47),e.lineTo(a+o*.01,n+s*.4),e.lineTo(a+o*.1,n+s*.51),e.closePath(),e.fillStyle="#425c80",e.globalAlpha=.62,e.fill(),e.restore()}function Ve(e,{onPick:t}){let n=null,o=null,s=null,a=-1,l=null,u=0,d="";function h(){u||(u=requestAnimationFrame(()=>{u=0,U()}))}function g(m){if(!l||m<0||m>=l.w*l.h)return null;let i=m%l.w,f=Math.floor(m/l.w),p=l.pad+i*l.cw,b=l.pad+f*l.ch;return{x:p,y:b,w:l.cw,h:l.ch,col:i,row:f}}function y(m,i){if(!n||!l||!n.w||!n.h)return-1;let f=e.getBoundingClientRect(),p=m-f.left,b=i-f.top,A=Math.floor((p-l.pad)/l.cw),N=Math.floor((b-l.pad)/l.ch);return A<0||N<0||A>=n.w||N>=n.h?-1:N*n.w+A}e.addEventListener("pointermove",m=>{if(!n)return;let i=y(m.clientX,m.clientY);i!==a&&(a=i,h())}),e.addEventListener("pointerleave",()=>{a!==-1&&(a=-1,h())}),e.addEventListener("click",m=>{if(!n)return;let i=y(m.clientX,m.clientY);i>=0&&t(i)}),window.addEventListener("resize",h);function M(m,i,f){let p=d;if(n=m&&m.w>0&&m.h>0?m:null,o=Number.isInteger(i)?i:null,s=Number.isInteger(f)?f:null,n){let b=`${n.w} / ${n.h}`;if(e.style.aspectRatio!==b&&(e.style.aspectRatio=b),d=`${n.round}|${n.tick}|${n.phase}|${n.w}|${o}|${s}`,d===p&&n.phase!=="playing")return}else d="";h()}function E(){d="",h()}function U(){let m=e.getBoundingClientRect();if(m.width<2)return;let i=e.getContext("2d"),f=Math.min(window.devicePixelRatio||1,2),p=m.width;if(!n){let k=Math.max(140,p/1.875);(e.width!==Math.round(p*f)||e.height!==Math.round(k*f))&&(e.width=Math.round(p*f),e.height=Math.round(k*f)),i.setTransform(f,0,0,f,0,0),i.clearRect(0,0,p,k),i.fillStyle="#09111f",i.fillRect(0,0,p,k),l=null;return}let b=n.w,A=n.h,N=p*A/b,_=Math.max(1,Math.round(p*f)),W=Math.max(1,Math.round(N*f));(e.width!==_||e.height!==W)&&(e.width=_,e.height=W),i.setTransform(f,0,0,f,0,0),i.clearRect(0,0,p,N);let j=i.createLinearGradient(0,0,p,N);j.addColorStop(0,"#0c182b"),j.addColorStop(.52,"#091321"),j.addColorStop(1,"#08101b"),i.fillStyle=j,i.fillRect(0,0,p,N);let q=Math.max(6,Math.min(12,p*.012)),R=(p-q*2)/b,$=(N-q*2)/A,C=Math.max(1.1,Math.min(2.7,Math.min(R,$)*.105));l={pad:q,cw:R,ch:$,w:b,h:A};let ie=Array.isArray(n.players)?n.players:[],Y=n.me||null,Tt=(Y?ie.find(k=>k.id===Y.id):null)?.color?.hex||"#6f96ff",Ct=Array.isArray(Y?.queue)?Y.queue:[],Mt=new Set(Ct.map(k=>k.from)),We=!!Y?.canAct,Fe=We&&o!=null&&o>=0&&o<n.grid.length,Ye=We&&s!=null&&s>=0&&s<n.grid.length;for(let k=0;k<n.grid.length;k++){let O=n.grid[k],H=k%b,P=Math.floor(k/b),v=q+H*R+C/2,I=q+P*$+C/2,T=R-C,x=$-C,G=Math.min(5.2,T*.24);if(!Array.isArray(O)){let ne=Number(O);if(ne===S.FOG)Z(i,v,I,T,x,G),i.fillStyle="#07111e",i.fill(),i.strokeStyle="rgba(132, 155, 205, 0.065)",i.lineWidth=.7,i.stroke();else if(ne===S.SILHOUETTE){Z(i,v,I,T,x,G),i.fillStyle="#0b1627",i.fill(),i.strokeStyle="rgba(151, 176, 225, 0.10)",i.lineWidth=.7,i.stroke();let z=Math.min(T,x)*.17;i.save(),i.translate(v+T/2,I+x/2),i.rotate(Math.PI/4),i.fillStyle="rgba(151, 176, 225, 0.13)",i.fillRect(-z,-z,z*2,z*2),i.restore()}else ne===S.MOUNTAIN&&(Z(i,v,I,T,x,G),i.fillStyle="#0e192b",i.fill(),i.strokeStyle="rgba(160, 184, 229, 0.08)",i.lineWidth=.7,i.stroke(),$t(i,v,I,T,x));continue}let D=O[0],X=Number(O[1])||0,Me=O[2],oe=Number.isInteger(Me)&&Me>=0?ie[Me]:null,vt=oe?.color?.hex||"#6f96ff",Et=!!(oe&&Y&&oe.id===Y.id);if(Z(i,v,I,T,x,G),oe?(i.fillStyle=vt,i.fill(),i.strokeStyle=D===S.GENERAL?"rgba(255, 255, 255, 0.73)":Lt("#ffffff",.18),i.lineWidth=D===S.GENERAL?Math.min(1.5,Math.max(.9,T*.055)):.65,i.stroke(),i.save(),i.globalAlpha=D===S.GENERAL?.26:.2,D===S.GENERAL?Rt(i,v+T/2,I+x/2,Math.min(T,x)*.82,"#07101c"):D===S.CITY&&Qe(i,v+T/2,I+x*.52,Math.min(T,x)*.78,"#07101c"),i.restore()):D===S.CITY?(i.fillStyle="#3e3420",i.fill(),i.strokeStyle="rgba(255, 201, 104, 0.48)",i.lineWidth=Math.max(.8,Math.min(1.25,T*.05)),i.stroke(),i.save(),i.globalAlpha=.27,Qe(i,v+T/2,I+x*.52,Math.min(T,x)*.8,"#ffc968"),i.restore()):(i.fillStyle="#0c1a2d",i.fill(),i.strokeStyle="rgba(156, 180, 227, 0.075)",i.lineWidth=.65,i.stroke()),oe||D===S.CITY){let ne=String(X),z=Math.min(13.2,Math.max(8.2,Math.min(T,x)*.5));ne.length>=4?z*=.69:ne.length===3&&(z*=.84),i.font=`750 ${z}px ${Nt}`,i.textAlign="center",i.textBaseline="middle",i.fillStyle=oe?"#07111c":"#ffe1a1",i.fillText(ne,v+T/2,I+x/2+.6)}Et&&D===S.GENERAL&&(i.fillStyle=Tt,i.strokeStyle="rgba(255,255,255,.47)",i.lineWidth=.8,Z(i,v+.9,I+.9,T-1.8,x-1.8,Math.max(1,G-1)),i.stroke())}if(Fe){let k=o%b,O=Math.floor(o/b),H=[];k>0&&H.push(o-1),k<b-1&&H.push(o+1),O>0&&H.push(o-b),O<A-1&&H.push(o+b);for(let P of H){let v=n.grid[P];if(v===S.MOUNTAIN||v===S.FOG||v===S.SILHOUETTE||Number.isInteger(v))continue;let I=g(P);if(!I)continue;let T=I.x+C/2,x=I.y+C/2,G=R-C,D=$-C;Z(i,T+.8,x+.8,G-1.6,D-1.6,Math.min(4.3,G*.2)),i.fillStyle="rgba(215, 255, 122, 0.045)",i.fill(),i.strokeStyle=a===P||Ye&&s===P?"rgba(215, 255, 122, 0.72)":"rgba(215, 255, 122, 0.31)",i.lineWidth=1,i.stroke()}}if(Fe){let k=g(o);if(k){let O=k.x+C/2,H=k.y+C/2,P=R-C,v=$-C;i.save(),i.shadowColor="rgba(215, 255, 122, 0.6)",i.shadowBlur=11,Z(i,O+.8,H+.8,P-1.6,v-1.6,Math.min(4.5,P*.22)),i.strokeStyle="#d7ff7a",i.lineWidth=2,i.stroke(),i.restore()}}for(let k of Mt){let O=g(k);if(!O)continue;let H=O.x+C/2,P=O.y+C/2,v=R-C,I=$-C;i.beginPath(),i.arc(H+v-Math.min(4,v*.19),P+Math.min(4,I*.19),Math.max(1.3,Math.min(2.2,v*.085)),0,Math.PI*2),i.fillStyle="#efffc7",i.fill(),i.strokeStyle="rgba(7, 17, 28, 0.6)",i.lineWidth=.8,i.stroke()}if(a>=0&&a<n.grid.length&&a!==o){let k=g(a);if(k){let O=k.x+C/2,H=k.y+C/2,P=R-C,v=$-C;Z(i,O+.75,H+.75,P-1.5,v-1.5,Math.min(4.5,P*.22)),i.strokeStyle="rgba(240, 247, 255, 0.65)",i.lineWidth=1.1,i.stroke()}}if(Ye){let k=g(s);if(k){let O=k.x+C/2,H=k.y+C/2,P=R-C,v=$-C,I=2.2,T=Math.max(4,Math.min(10,Math.min(P,v)*.3)),x=O+I,G=O+P-I,D=H+I,X=H+v-I;i.save(),i.lineCap="round",i.lineJoin="round",i.beginPath(),i.moveTo(x,D+T),i.lineTo(x,D),i.lineTo(x+T,D),i.moveTo(G-T,D),i.lineTo(G,D),i.lineTo(G,D+T),i.moveTo(G,X-T),i.lineTo(G,X),i.lineTo(G-T,X),i.moveTo(x+T,X),i.lineTo(x,X),i.lineTo(x,X-T),i.lineWidth=Math.max(2.8,Math.min(3.4,P*.13)),i.strokeStyle="rgba(4, 10, 20, 0.86)",i.stroke(),i.lineWidth=Math.max(1.5,Math.min(1.9,P*.075)),i.strokeStyle="#f8fbff",i.stroke(),i.restore()}}}return{setState:M,refresh:E,queueDraw:h}}var c=e=>document.getElementById(e),it=new URLSearchParams(location.search),Pt="https://arena.mathgeo.dpdns.org",_t=/^https:\/\/([a-z0-9-]+\.)?mathgeo\.dpdns\.org$/i.test(location.origin)?location.origin:null,at=String(it.get("signal")||window.__GENERALS_SIGNAL__||_t||Pt).replace(/\/+$/,""),qt=at.replace(/^https:/i,"wss:").replace(/^http:/i,"ws:"),Te=/^[2-9A-HJ-NP-Z]{6}$/,lt="yuandian.generals.name",ct=[{urls:["stun:stun.cloudflare.com:3478","stun:stun.l.google.com:19302"]}],Je=100,Xe="http://www.w3.org/2000/svg",r={role:null,code:"",hostKey:"",name:"",screen:"landing",pendingRoom:"",engine:null,view:null,viewElapsedMs:0,viewReceivedAt:0,selected:null,cursor:null,localAlert:"",chat:[],chatSeq:0,unread:0,tab:"log",host:Ie(),guest:Le()},K=null,ze=0,le="",re="",se=null,ce=null,Ze=0;function Ie(){return{ws:null,wsOpen:!1,wsState:"idle",peers:new Map,tickTimer:null,gameStartedAt:0,elapsedFrozen:0}}function Le(){return{active:!1,ws:null,wsOpen:!1,pc:null,dc:null,dcOpen:!1,joined:!1,peerId:null,pendingIce:[],connectTimer:null,failure:"",actionId:0,lastRound:null}}function w(e,t="",n){let o=document.createElement(e);return t&&(o.className=t),n!==void 0&&(o.textContent=n),o}function we(e,t="icon"){let n=document.createElementNS(Xe,"svg");n.setAttribute("class",t),n.setAttribute("aria-hidden","true");let o=document.createElementNS(Xe,"use");return o.setAttribute("href","#"+e),n.append(o),n}function J(e,t){e.textContent=t||"",e.hidden=!t}function F(e,t=""){let n=c("toast");window.clearTimeout(ze),n.textContent=e,t?n.dataset.tone=t:delete n.dataset.tone,n.classList.add("show"),ze=window.setTimeout(()=>n.classList.remove("show"),t==="error"?4600:3200)}function be(e,t){if(!e||e.readyState!==WebSocket.OPEN)return!1;try{return e.send(JSON.stringify(t)),!0}catch{return!1}}function te(e,t){if(!e||e.readyState!=="open")return!1;try{return e.send(JSON.stringify(t)),!0}catch{return!1}}function ut(e,t,n=""){let o=new URLSearchParams({role:t});return t==="host"&&o.set("key",n),`${qt}/peer/room/${encodeURIComponent(e)}/ws?${o.toString()}`}function Re(e){return ae(e,"")}function Bt(){try{return localStorage.getItem(lt)||""}catch{return""}}function ft(e){try{localStorage.setItem(lt,e)}catch{}}function $e(e){return Array.from(String(e||"").trim())[0]?.toUpperCase()||"?"}function jt(e){let t=e+1,n="";for(;t>0;){let o=(t-1)%26;n=String.fromCharCode(65+o)+n,t=Math.floor((t-1)/26)}return n}function ue(e,t){return jt(e%t)+(Math.floor(e/t)+1)}function Dt(e){let t=Math.max(0,Math.floor((Number(e)||0)/1e3)),n=Math.floor(t/3600),o=Math.floor(t%3600/60),s=t%60,a=l=>String(l).padStart(2,"0");return n?`${a(n)}:${a(o)}:${a(s)}`:`${a(o)}:${a(s)}`}function Oe(e){let t=new URL(location.href);return t.searchParams.delete("hosting"),t.searchParams.delete("room"),t.searchParams.set("room",e),t.hash="",t.toString()}function Ht(){let e=new URL(location.href);e.searchParams.delete("hosting"),e.searchParams.delete("room"),history.replaceState(null,"",e.pathname+e.search+e.hash)}function Pe(e){return String(e??"").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g," ").replace(/\s+/g," ").trim().slice(0,120)}function he(e,t="#6f96ff"){return/^#[0-9a-f]{6}$/i.test(String(e||""))?String(e):t}function Gt(){return[...r.host.peers.values()].filter(e=>e.joined&&e.dc&&e.dc.readyState==="open").length}function dt(){return r.role==="host"?"host":r.role==="guest"?r.guest.peerId:null}function B(){let e=c("connBadge"),t="",n="本地待命";if(r.role==="host"){let a=Gt();r.engine&&r.engine.phase!=="waiting"&&a>0?(t="ok",n=`${a} 条直连`):r.host.wsOpen?(t="ok",n="信令在线"):r.host.wsState==="connecting"?(t="warn",n="信令连接中"):r.host.wsState==="closed"&&(t=a>0?"warn":"bad",n=a>0?`${a} 条直连 · 信令断开`:"信令已断开")}else if(r.role==="guest"){let a=r.guest;a.failure?(t="bad",n="未连接"):a.joined?(t="ok",n="已直连房主"):a.dcOpen?(t="warn",n="直连已打开"):a.wsOpen?(t="warn",n="正在协商直连"):a.active&&(t="warn",n="信令连接中")}e.className="conn-badge"+(t?` ${t}`:""),c("connText").textContent=n;let o=r.screen==="lobby"||r.screen==="arena",s=!!(r.role&&r.code)&&o;c("topRoom").hidden=!s,c("topRoomCode").textContent=s?r.code:"······",c("exitBtn").hidden=!(r.role&&o),c("exitLabel").textContent=r.role==="host"?"解散房间":"退出房间"}function Ae(e){let t=Array.from(e.value).length,n=e.id==="hostName"?c("hostNameCount"):c("guestNameCount");n&&(n.textContent=`${t} / 12`)}function ge(e){c("createBtn").disabled=e,c("createBtnText").textContent=e?"正在申请信令室…":"创建房间",c("hostName").disabled=e}function ht(e,t=""){c("joinBtn").disabled=e;let n=c("joinBtn").querySelector("span");n&&(n.textContent=e?t||"正在加入…":"加入房间"),c("guestName").disabled=e}function Q(e){let t={landing:"landingView",join:"joinView",connect:"connectView",lobby:"lobbyView",arena:"arenaView"};if(!t[e])return;for(let[o,s]of Object.entries(t))c(s).hidden=o!==e;let n=r.screen!==e;r.screen=e,c("app").dataset.screen=e,B(),e==="lobby"?je():e==="arena"&&(L(),K&&K.refresh()),n&&e==="landing"&&window.scrollTo(0,0)}async function pt(e){try{if(navigator.clipboard&&window.isSecureContext)return await navigator.clipboard.writeText(e),!0}catch{}try{let t=c("inviteLink");if(t&&t.value===e){t.focus(),t.select();let s=document.execCommand("copy");if(t.setSelectionRange(0,0),t.blur(),s)return!0}let n=w("textarea");n.value=e,n.setAttribute("readonly",""),n.style.cssText="position:fixed;left:-9999px;top:0;opacity:0",document.body.append(n),n.select();let o=document.execCommand("copy");return n.remove(),o}catch{return!1}}async function Ut(){if(!r.code)return;let t=c("copyLinkBtn").querySelector("span"),n=t.textContent,o=await pt(Oe(r.code));window.clearTimeout(Ze),t.textContent=o?"已复制":"请手动复制",o||c("inviteLink").select(),Ze=window.setTimeout(()=>{t.textContent=n},1800),F(o?"邀请链接已复制，发给朋友就能入局。":"浏览器不允许自动复制，请手动复制输入框里的链接。",o?"ok":"error")}async function Wt(){if(!r.code)return;let e=await pt(r.code);F(e?"房间代码已复制。":"复制失败，请手动选中房间代码。",e?"ok":"error")}function _e(){return r.engine?r.engine.phase==="playing"&&r.host.gameStartedAt?Math.max(0,Date.now()-r.host.gameStartedAt):r.host.elapsedFrozen||0:0}function qe(){if(!r.engine)return null;let e=r.engine.view("host");return e?(e.elapsedMs=_e(),e):null}async function et(){if(r.role||r.screen!=="landing"||c("createBtn").disabled)return;J(c("landingError"),"");let e=Re(c("hostName").value);if(!e){J(c("landingError"),"先给自己起一个指挥官名，再创建房间。"),c("hostName").focus();return}ft(e),ge(!0),r.host=Ie();try{let t=await fetch(at+"/peer/new",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}),n;try{n=await t.json()}catch{throw new Error(`信令服务没有返回 JSON（HTTP ${t.status}）`)}if(!t.ok||!n.ok||!n.hostKey)throw new Error(n.error||`创建房间失败（HTTP ${t.status}）`);let o=String(n.code||"").toUpperCase();if(!Te.test(o))throw new Error("房间码格式异常");if(r.screen!=="landing"||r.role)return;r.role="host",r.code=o,r.hostKey=n.hostKey,r.name=e,r.engine=new me,r.engine.createHost("host",e),r.view=null,r.viewElapsedMs=0,r.selected=null,r.cursor=null,r.localAlert="",r.chat=[],r.chatSeq=0,r.unread=0,r.tab="log",le="",re="",se=null,ce=null,c("inviteLink").value=Oe(o);let s=new URL(location.href);s.searchParams.delete("room"),s.searchParams.set("hosting",o),history.replaceState(null,"",s.pathname+s.search+s.hash),ge(!1),Q("lobby"),Ft(),F("房间已经开好，把邀请链接发给朋友。","ok")}catch(t){ge(!1),J(c("landingError"),"建房失败："+(t?.message||"信令服务暂时不可用")+"。请确认网络正常后重试。")}}function Ft(){let e=r.host,t=new WebSocket(ut(r.code,"host",r.hostKey));e.ws=t,e.wsOpen=!1,e.wsState="connecting",B(),t.onopen=()=>{r.host!==e||e.ws!==t||r.role!=="host"||e.wsState==="connecting"&&B()},t.onerror=()=>{r.host!==e||e.ws!==t||r.role!=="host"||e.wsOpen||e.wsState==="connecting"&&(e.wsState="closed",F("没能连接信令服务，房间暂时无法接纳新朋友。","error"),B())},t.onclose=()=>{if(r.host!==e||e.ws!==t||r.role!=="host")return;let n=e.wsOpen;e.wsOpen=!1,e.wsState="closed",n&&F("信令连接断开了。已有直连不受影响，新的朋友暂时无法加入。","error"),B()},t.onmessage=n=>{if(r.host!==e||e.ws!==t||r.role!=="host")return;let o;try{o=JSON.parse(n.data)}catch{return}!o||typeof o!="object"||(o.t==="welcome"?(e.wsOpen=!0,e.wsState="open",B()):o.t==="peer-joined"&&typeof o.id=="string"?tt(o.id):o.t==="peer-left"&&typeof o.id=="string"?fe(o.id,"掉线了"):o.t==="signal"&&typeof o.from=="string"?Qt(o.from,o.payload).catch(()=>{}):o.t==="peer-present"&&typeof o.id=="string"&&(e.peers.has(o.id)||tt(o.id)))}}function Yt(e){let t=r.host,n=new RTCPeerConnection({iceServers:ct,bundlePolicy:"max-bundle"}),o={id:e,pc:n,dc:null,joined:!1,name:"",pendingIce:[],closed:!1};t.peers.set(e,o),n.onicecandidate=a=>{!a.candidate||o.closed||be(t.ws,{t:"signal",to:e,payload:{kind:"ice",candidate:a.candidate.toJSON()}})},n.onconnectionstatechange=()=>{o.closed||n.connectionState==="failed"&&fe(e,"直连失败")},n.ondatachannel=()=>{};let s=n.createDataChannel("generals-game",{ordered:!0});return o.dc=s,s.onopen=()=>{o.closed||B()},s.onmessage=a=>{o.closed||Vt(o,a.data)},s.onclose=()=>{o.closed||fe(e,"直连断开")},s.onerror=()=>{},o}function tt(e){let t=r.host;if(!r.engine)return;t.peers.has(e)&&fe(e,"重新连接");let n=Yt(e);Kt(n).catch(()=>{t.peers.get(e)===n&&fe(e,"握手失败")})}async function Kt(e){let t=r.host,n=await e.pc.createOffer();e.closed||(await e.pc.setLocalDescription(n),!e.closed&&be(t.ws,{t:"signal",to:e.id,payload:{kind:"offer",sdp:{type:e.pc.localDescription.type,sdp:e.pc.localDescription.sdp}}}))}async function Qt(e,t){let n=r.host.peers.get(e);if(!(!n||n.closed||!t||typeof t!="object"))try{if(t.kind==="answer"&&t.sdp){if(n.pc.signalingState!=="have-local-offer")return;await n.pc.setRemoteDescription(t.sdp);let o=n.pendingIce.splice(0);for(let s of o)try{await n.pc.addIceCandidate(s)}catch{}}else t.kind==="ice"&&t.candidate&&(n.pc.remoteDescription?await n.pc.addIceCandidate(t.candidate).catch(()=>{}):n.pendingIce.push(t.candidate))}catch{}}function mt(e){if(e.closed=!0,e.dc){e.dc.onopen=null,e.dc.onmessage=null,e.dc.onclose=null,e.dc.onerror=null;try{e.dc.close()}catch{}}if(e.pc){e.pc.onicecandidate=null,e.pc.onconnectionstatechange=null,e.pc.ondatachannel=null;try{e.pc.close()}catch{}}}function fe(e,t){let n=r.host,o=n.peers.get(e);if(!o)return;n.peers.delete(e),mt(o);let s=!1;r.role==="host"&&r.engine&&o.joined&&r.engine.players.has(e)&&(s=r.engine.removePlayer(e,t)),s?ke():B()}function Vt(e,t){if(!r.engine||r.role!=="host"||e.closed)return;let n;try{n=JSON.parse(t)}catch{return}if(!(!n||typeof n!="object")){if(n.t==="hello"){if(e.joined)return;let o=r.engine;if(o.connectedPlayers().length>=8){te(e.dc,{t:"reject",message:`房间已满，最多 ${8} 位指挥官。可以等下一局再来。`});return}let s=o.addPlayer(e.id,n.name);e.joined=!0,e.name=s.name,ke();return}if(!(!e.joined||!r.engine.players.has(e.id))){if(n.t==="action"){let o=Number.isFinite(n.id)?n.id:null,s=n.action&&typeof n.action=="object"?n.action:{},a={ok:!1,error:"未知行动"};s.kind==="queue"?a=r.engine.enqueue(e.id,s.from,s.to):s.kind==="undo"?a=r.engine.cancelQueue(e.id,!1)?{ok:!0}:{ok:!1,error:"当前不能撤回指令"}:s.kind==="clear"&&(a=r.engine.cancelQueue(e.id,!0)?{ok:!0}:{ok:!1,error:"当前不能清空队列"}),a.ok?ke():o!=null&&te(e.dc,{t:"reject",id:o,message:a.error||"行动无效"});return}if(n.t==="chat"){let o=Pe(n.text);if(!o)return;let s=r.engine.players.get(e.id);if(!s)return;let a=kt(e.id,s.name,s.color.hex,o);Ge(a);for(let l of r.host.peers.values())l.joined&&l.dc&&te(l.dc,{t:"chat",entry:a})}}}}function xe(){let e=r.engine;if(!e||r.role!=="host")return;let t=_e();for(let n of r.host.peers.values()){if(!n.joined||n.closed||!n.dc||n.dc.readyState!=="open"||!e.players.has(n.id))continue;let o=e.view(n.id);o&&te(n.dc,{t:"state",s:o,elapsedMs:t})}}function ke(){if(r.role!=="host"||!r.engine)return;let e=r.host;r.engine.phase!=="playing"&&e.tickTimer&&(window.clearInterval(e.tickTimer),e.tickTimer=null,!e.elapsedFrozen&&e.gameStartedAt&&(e.elapsedFrozen=Math.max(0,Date.now()-e.gameStartedAt))),xe(),r.screen==="lobby"?je():r.screen==="arena"&&L(),B()}function nt(){if(r.role!=="host"||!r.engine||r.engine.phase==="playing")return;let e=r.engine.startRound();if(!e.ok){F(e.error||"现在还不能开始对局","error");return}r.host.gameStartedAt=Date.now(),r.host.elapsedFrozen=0,r.selected=null,r.cursor=null,r.localAlert="",r.chat=[],r.unread=0,r.chatSeq=0,re="",Q("arena"),xe(),L(),ee(),clearInterval(r.host.tickTimer),r.host.tickTimer=window.setInterval(()=>{if(r.role!=="host"||!r.engine||r.engine.phase!=="playing"){r.host.tickTimer&&(window.clearInterval(r.host.tickTimer),r.host.tickTimer=null);return}r.engine.tickOnce(),r.engine.phase!=="playing"&&(r.host.elapsedFrozen=Math.max(0,Date.now()-r.host.gameStartedAt),window.clearInterval(r.host.tickTimer),r.host.tickTimer=null),xe(),L(),B()},200)}function Jt(){let e=r.host;e.tickTimer&&window.clearInterval(e.tickTimer),e.tickTimer=null;for(let t of e.peers.values())mt(t);if(e.peers.clear(),e.ws){e.ws.onopen=null,e.ws.onerror=null,e.ws.onclose=null,e.ws.onmessage=null;try{e.ws.close()}catch{}}e.ws=null,e.wsOpen=!1,e.wsState="idle",r.host=Ie()}function Be(e){if(e){if(e.active=!1,e.connectTimer&&window.clearTimeout(e.connectTimer),e.connectTimer=null,e.ws){e.ws.onopen=null,e.ws.onerror=null,e.ws.onclose=null,e.ws.onmessage=null;try{e.ws.close()}catch{}}if(e.ws=null,e.wsOpen=!1,e.dc){e.dc.onopen=null,e.dc.onmessage=null,e.dc.onclose=null,e.dc.onerror=null;try{e.dc.close()}catch{}}if(e.dc=null,e.dcOpen=!1,e.pc){e.pc.onicecandidate=null,e.pc.onconnectionstatechange=null,e.pc.ondatachannel=null;try{e.pc.close()}catch{}}e.pc=null,e.pendingIce=[]}}function gt(e,t){r.guest&&Be(r.guest),r.role="guest",r.name=e,r.code=t,r.engine=null,r.view=null,r.viewElapsedMs=0,r.selected=null,r.localAlert="",r.chat=[],r.unread=0,r.chatSeq=0,re="",le="",se=null,ce=null,r.guest=Le(),r.guest.active=!0,Q("connect"),Ce("signal"),c("connectTitle").textContent="正在敲房主的门",c("connectDesc").textContent="先接入信令室，再和房主交换一条加密直连。",c("connectCode").textContent=t,c("retryJoinBtn").hidden=!0,B(),Xt()}function Xt(){let e=r.guest;if(!e||!e.active||r.role!=="guest")return;let t=new WebSocket(ut(r.code,"guest"));e.ws=t,e.connectTimer=window.setTimeout(()=>{e!==r.guest||!e.active||e.joined||V("连接超时：房主没有回应，或当前网络打不通直连。请确认房主页面仍然在线，然后再试一次。")},2e4),t.onopen=()=>{e!==r.guest||e.ws!==t||r.role!=="guest"||(e.wsOpen=!0,B())},t.onerror=()=>{e!==r.guest||e.ws!==t||r.role!=="guest"||e.failure||e.wsOpen||V("连不上信令服务。请检查网络，或确认邀请链接里的地址可以打开，然后再试一次。")},t.onclose=()=>{e!==r.guest||e.ws!==t||r.role!=="guest"||e.failure||e.joined&&e.dcOpen||(e.wsOpen=!1,V("与信令室的连接断开了，这次没有连上房主。请确认房主页面仍在线后重试。"))},t.onmessage=n=>{if(e!==r.guest||e.ws!==t||r.role!=="guest"||e.failure)return;let o;try{o=JSON.parse(n.data)}catch{return}!o||typeof o!="object"||(o.t==="welcome"?(e.wsOpen=!0,e.peerId=typeof o.id=="string"?o.id:null,Ce("offer"),c("connectTitle").textContent="正在和房主握手",c("connectDesc").textContent="已经进入信令室，等房主递来一条连接提议。",B()):o.t==="host-offline"?V("房主不在线。先让房主保持房间页面打开，然后再试一次。"):o.t==="host-left"?V("房主已经离开，这条房间关闭了。"):o.t==="signal"&&o.from==="host"&&zt(o.from,o.payload,e).catch(()=>{}))}}function Ce(e){let t=["signal","offer","direct"],n=e==="ready"?t.length:t.indexOf(e);for(let o=0;o<t.length;o++){let s=document.querySelector(`.join-step[data-step="${t[o]}"]`);s&&(s.classList.toggle("done",o<n),s.classList.toggle("active",o===n))}}async function zt(e,t,n){if(!(!t||typeof t!="object"||n!==r.guest||!n.active))try{if(t.kind==="offer"&&t.sdp){if(n.pc){n.pc.onicecandidate=null,n.pc.onconnectionstatechange=null,n.pc.ondatachannel=null;try{n.pc.close()}catch{}}let o=new RTCPeerConnection({iceServers:ct,bundlePolicy:"max-bundle"});if(n.pc=o,n.dcOpen=!1,n.joined=!1,o.onicecandidate=l=>{!l.candidate||n.pc!==o||be(n.ws,{t:"signal",to:e,payload:{kind:"ice",candidate:l.candidate.toJSON()}})},o.onconnectionstatechange=()=>{n!==r.guest||n.pc!==o||n.failure||(o.connectionState==="failed"?V("两端没能协商出一条可用的直连路径。本实验没有配置 TURN 中继，请换一个网络再试一次。"):B())},o.ondatachannel=l=>{if(n!==r.guest||n.pc!==o)return;let u=l.channel;n.dc=u,u.onopen=()=>{n!==r.guest||n.dc!==u||(n.dcOpen=!0,Zt(n,u))},u.onmessage=d=>{n===r.guest&&n.dc===u&&tn(d,n)},u.onclose=()=>{n!==r.guest||n.dc!==u||n.failure||(n.joined||n.dcOpen)&&V("和房主的直连断开了。请确认房主页面仍然在线，然后再试一次。")},u.onerror=()=>{}},await o.setRemoteDescription(t.sdp),n!==r.guest||n.pc!==o)return;let s=n.pendingIce.splice(0);for(let l of s)try{await o.addIceCandidate(l)}catch{}let a=await o.createAnswer();if(await o.setLocalDescription(a),n!==r.guest||n.pc!==o)return;be(n.ws,{t:"signal",to:e,payload:{kind:"answer",sdp:{type:o.localDescription.type,sdp:o.localDescription.sdp}}}),Ce("direct"),c("connectTitle").textContent="正在打通直连",c("connectDesc").textContent="握手完成，浏览器正在寻找最短的传输路径。"}else t.kind==="ice"&&t.candidate&&(!n.pc||!n.pc.remoteDescription?n.pendingIce.push(t.candidate):await n.pc.addIceCandidate(t.candidate).catch(()=>{}))}catch(o){n===r.guest&&n.active&&!n.failure&&V("建立直连时出错："+(o?.message||"浏览器拒绝了握手")+"。请重试一次。")}}function Zt(e,t){Ce("ready"),c("connectTitle").textContent="直连已经打开",c("connectDesc").textContent="加密数据通道已就绪，正在递上你的名号。",B(),te(t,{t:"hello",name:r.name})||V("直连刚刚打开又合上了，握手消息没有发出去。请重试一次。")}function V(e){let t=r.guest;!t||t.failure||r.role!=="guest"||(t.failure=e,Be(t),c("connectTitle").textContent="没有连上",c("connectDesc").textContent=e,c("retryJoinBtn").hidden=!1,Q("connect"),B())}function rt(){if(r.role||c("joinBtn").disabled)return;J(c("joinError"),"");let e=Re(c("guestName").value);if(!e){J(c("joinError"),"先报上你的指挥官名，再加入房间。"),c("guestName").focus();return}let t=String(r.pendingRoom||"").trim().toUpperCase();if(!Te.test(t)){J(c("joinError"),"房间代码无效。请打开房主发来的完整邀请链接。");return}ft(e),ht(!0),gt(e,t)}function en(){if(r.role!=="guest")return;let e=r.name,t=r.code;Te.test(t)&&gt(e,t)}function tn(e,t){let n;try{n=JSON.parse(e.data)}catch{return}if(!(!n||typeof n!="object")){if(n.t==="state"){let o=n.s;if(!o||typeof o!="object"||!Array.isArray(o.grid)||!o.me)return;t.joined=!0,t.connectTimer&&window.clearTimeout(t.connectTimer),t.connectTimer=null;let s=t.lastRound!==null&&t.lastRound!==o.round;s&&(r.chat=[],r.unread=0,re="",r.cursor=null),t.lastRound=o.round,r.view=o,r.viewElapsedMs=Number(n.elapsedMs)||0,r.viewReceivedAt=performance.now(),r.selected=wt(o),o.phase==="waiting"?r.screen!=="lobby"?(Q("lobby"),F("已进入房间，等候房主开战。","ok")):je():r.screen!=="arena"?(Q("arena"),F(o.phase==="ended"?"已进入房间，上一局刚刚结束。":"已进入战场。","ok"),ee()):(L(),s&&ee()),B();return}if(n.t==="chat"){let o=n.entry;o&&typeof o=="object"&&Ge(o);return}n.t==="reject"&&(r.localAlert=String(n.message||"这条指令没有执行").slice(0,160),r.screen==="arena"?L():F(r.localAlert,"error"))}}function nn(){let e=r.guest;e&&Be(e),r.guest=Le()}function yt(){r.role==="host"?Jt():r.role==="guest"&&nn(),r.role=null,r.code="",r.hostKey="",r.engine=null,r.view=null,r.viewElapsedMs=0,r.selected=null,r.cursor=null,r.localAlert="",r.chat=[],r.unread=0,r.chatSeq=0,r.tab="log",r.pendingRoom="",le="",re="",se=null,ce=null,Ht(),c("landingError").hidden=!0,ge(!1),ht(!1),c("retryJoinBtn").hidden=!0,K&&K.setState(null,null),de("log"),Q("landing"),B()}function rn(){if(!r.role)return;let e=r.role==="host",t;e?t=r.engine&&r.engine.phase==="playing"?"对局还在进行。解散房间后所有人都会断开，确定要离开吗？":"解散房间后，直接连上的朋友都会被移出。确定要离开吗？":t=r.view?.phase==="playing"&&r.view?.me?.alive&&!r.view?.me?.spectator?"你的主城和领地会被释放给战场。确定现在退出吗？":"确定要离开这个房间吗？",window.confirm(t)&&yt()}function on(){return r.role==="host"&&r.engine?r.engine.connectedPlayers():r.role==="guest"&&r.view&&Array.isArray(r.view.players)?r.view.players:[]}function je(){if(r.screen!=="lobby"||!r.role)return;let e=r.code||"",t=c("codeLarge"),n=e||"------";t.dataset.code!==n&&(t.dataset.code=n,t.replaceChildren(...Array.from(n,g=>w("span","",g))));let o=e?Oe(e):"";o&&c("inviteLink").value!==o&&(c("inviteLink").value=o);let s=on(),a=dt();c("lobbyCount").textContent=`${s.length} / ${8}`;let l=c("lobbyPlayers");if(s.length){let g=document.createDocumentFragment();for(let y of s){let M=w("li","lobby-player");M.style.setProperty("--pc",he(y.color&&y.color.hex)),M.append(w("span","avatar",$e(y.name)));let E=w("div","lp-info");E.append(w("b","",y.name));let U=`指挥官 ${String(y.number).padStart(2,"0")}${y.id===a?" · 你":""}`;if(E.append(w("small","",U)),M.append(E),y.id==="host"){let m=w("span","lp-crown");m.append(we("crown"),w("span","","房主")),m.lastChild.style.fontSize="10px",M.append(m)}else{let m=w("span","lp-tag");m.append(w("i"),w("span","","已入席")),M.append(m)}g.append(M)}l.replaceChildren(g)}else{let g=w("li","lobby-empty");g.append(we("users"),w("span","","还没有人入席。把邀请链接发给朋友，等他们连上来。")),l.replaceChildren(g)}let u=c("lobbyStartBtn"),d=u.querySelector("span"),h=c("lobbyHint");r.role==="host"?(u.disabled=s.length<2||s.length>8||r.engine.phase!=="waiting",d.textContent="开始对局",s.length<2?h.textContent=`还差 ${2-s.length} 位指挥官。连上一位朋友就能开战。`:h.textContent="已经可以开战；也可以再等朋友入席。"):(u.disabled=!0,d.textContent="等待房主开战",s.length<2?h.textContent=`还差 ${2-s.length} 位指挥官。稍等一下，房主会开战。`:h.textContent="人齐了，等房主按下开始。")}function sn(e){if(!e||!e.w||!e.h||!Array.isArray(e.grid)||!e.me)return null;let t=-1,n=-1;for(let o=0;o<e.grid.length;o++){let s=e.grid[o];if(!Array.isArray(s))continue;let a=s[2]>=0?e.players[s[2]]:null;if(!(!a||a.id!==e.me.id)){if(s[0]===S.GENERAL){t=o;break}n<0&&(n=o)}}return t>=0?t:n>=0?n:Math.floor(e.h/2)*e.w+Math.floor(e.w/2)}function De(e){if(!e||!e.me||!Number.isInteger(e.w)||!Number.isInteger(e.h)||!Array.isArray(e.grid))return r.cursor=null,null;let t=Math.min(e.grid.length,e.w*e.h);return(!Number.isInteger(r.cursor)||r.cursor<0||r.cursor>=t)&&(r.cursor=sn(e)),r.cursor}function ee(){if(r.screen!=="arena")return;let e=c("boardCanvas");e&&e.focus({preventScroll:!0})}function Ne(){if(r.screen!=="arena"||!r.role)return null;let e=r.role==="host"?qe():r.view;return!e||!e.w||!Array.isArray(e.grid)||!e.me?null:(r.view=e,e)}function wt(e){let t=r.selected;if(!e||!e.me||!e.me.canAct||!Number.isInteger(t)||t<0||t>=e.grid.length)return r.selected=null,null;let n=e.grid[t],o=Array.isArray(n)?n[2]:-1,s=o>=0?e.players[o]:null;return s&&s.id===e.me.id?t:(r.selected=null,null)}function an(){if(r.role==="host")return _e();let e=r.view;return e?e.phase!=="playing"?r.viewElapsedMs||0:(r.viewElapsedMs||0)+(performance.now()-r.viewReceivedAt):0}function bt(){r.screen!=="arena"||!r.view||(c("matchTime").textContent=Dt(an()))}function ln(e){return e[0]===S.GENERAL?"我方主城":e[0]===S.CITY?"我方城市":"我方领地"}function cn(e,t){let n=Number.isInteger(t)?e.grid[t]:null;if(!Array.isArray(n))return"推进";let o=n[2],s=o>=0?e.players[o]:null;return s&&s.id===e.me.id?"增援":s?"进攻":n[0]===S.CITY?"攻城":"推进"}function un(e,t){let n=Array.isArray(t.queue)?t.queue:[];c("queueBadge").textContent=n.length?`${n.length} 步待命`:"队列空闲",c("queueCount").textContent=`${n.length} / ${60}`;let o=c("queueList"),s=document.createDocumentFragment();if(!n.length)s.append(w("p","empty-line",t.canAct?"队列为空。选一块 ≥2 兵的领地，再点相邻目标。":"本局已无法再下达新指令。"));else for(let a=0;a<n.length;a++){let l=n[a]||{},u=Number.isInteger(l.from)&&l.from>=0&&l.from<e.grid.length?l.from:-1,d=Number.isInteger(l.to)&&l.to>=0&&l.to<e.grid.length?l.to:-1,h=w("div","queue-item");h.append(w("span","qi-num","#"+String(a+1).padStart(2,"0"))),h.append(w("span","qi-path",u>=0?ue(u,e.w):"—")),h.append(w("span","qi-arrow","→")),h.append(w("span","qi-path",d>=0?ue(d,e.w):"—")),h.append(w("span","qi-meta",`${a===0?"下一拍":`第 ${a+1} 拍`} · ${cn(e,d)}`)),s.append(h)}o.replaceChildren(s),n.length&&o.scrollHeight>o.clientHeight&&(o.scrollTop=o.scrollHeight),c("undoQueueBtn").disabled=!t.canAct||!n.length,c("clearQueueBtn").disabled=!t.canAct||!n.length}function fn(e,t){let n=[...e.players].sort((s,a)=>Number(a.alive)-Number(s.alive)||(Number(a.army)||0)-(Number(s.army)||0)||(Number(a.land)||0)-(Number(s.land)||0)||s.number-a.number),o=document.createDocumentFragment();n.forEach((s,a)=>{let l=w("li","lb-row"+(s.id===t.id?" is-me":"")+(s.alive?"":" is-dead"));l.style.setProperty("--pc",he(s.color&&s.color.hex)),l.title=`${s.name} · ${s.army||0} 兵 · ${s.land||0} 格 · 击杀 ${s.kills||0}`,l.append(w("span","lb-rank",String(a+1).padStart(2,"0"))),l.append(w("span","lb-avatar",$e(s.name)));let u=w("span","lb-info");u.append(w("span","lb-name",s.name)),s.id==="host"&&u.append(we("crown","lb-crown"));let d="";s.spectator?d="观战":s.id===t.id?d="你":s.alive||(d="出局"),u.append(w("span","lb-tag",d)),l.append(u);let h=w("span","lb-army");h.append(w("b","",String(s.army||0)),w("span","",`${s.land||0} 格`)),l.append(h),o.append(l)}),c("leaderboard").replaceChildren(o)}function dn(e,t,n){let o=c("selectionBox"),s=o.querySelector("use"),a=o.querySelector("b"),l=o.querySelector("span"),u=r.selected,d=Number.isInteger(u)?e.grid[u]:null;if(o.style.setProperty("--pc",n),!Array.isArray(d)){o.className="selection-box empty",s.setAttribute("href","#i-shield"),a.textContent="还没有选中领地",l.textContent=t.canAct?"点选色块，或移动光标后按 Enter。":t.spectator?"你正在观战，下一局会自动入场。":"本局已无法下达新指令。";return}o.className="selection-box filled",s.setAttribute("href",d[0]===S.GENERAL?"#i-crown":"#i-shield"),a.textContent=`${ln(d)} · ${ue(u,e.w)}`;let h=d[1]||0;l.textContent=h>=2?`${h} 兵驻守 · 可派出 ${h-1} 兵`:`仅 ${h} 兵驻守 · 至少 2 兵才能出兵`}function hn(e,t){let n=c("endOverlay"),o=e.phase==="ended";if(n.hidden=!o,!o)return;let s=e.winner,a=!!(s&&s.id===t.id),l=e.players.find(h=>h.id===t.id),u=c("endEmblem");u.className="end-emblem"+(a?"":" dim"),u.replaceChildren(we("crown")),s?(c("endKicker").textContent=a?"VICTORY · 你是最后的胜者":s.id==="host"?"DEFEAT · 房主守住了战场":"DEFEAT · 本局已有胜者",c("endTitle").textContent=a?"主城尚在，战场归你。":`${s.name} 赢下了这一局。`,t.spectator?c("endDesc").textContent="你这一局在观战席。下一局会自动上场。":t.alive?c("endDesc").textContent="下一局会重新发牌。在线玩家都会留在战场上，观战席上的朋友也会自动入场。":c("endDesc").textContent="你的主城已经失守。等房主开启下一局，再拿回来。"):(c("endKicker").textContent="DRAW · 战至最后",c("endTitle").textContent="战至最后，无人幸存。",c("endDesc").textContent="下一局会重新发牌，主城与领地全部重置。");let d=document.createDocumentFragment();for(let[h,g]of[[String(e.round).padStart(2,"0"),"本局局数"],[String(e.tick),"总计拍数"],[String(l&&l.kills||0),"我的击杀"]]){let y=w("div","end-stat");y.append(w("b","",h),w("span","",g)),d.append(y)}c("endStats").replaceChildren(d),c("rematchBtn").hidden=r.role!=="host",c("rematchHint").textContent=r.role==="host"?"会带着所有在线玩家重开；观战席上的朋友也能上场。":"等待房主开启下一局。"}function At(e){let t=Array.isArray(e)?e:[],n=t.map(s=>s.id).join(",")||"empty",o=c("logPane");if(n!==le){le=n;let s=document.createDocumentFragment();if(!t.length)s.append(w("p","empty-line","等待第一份战报。"));else for(let a of t){let l=/^[a-z-]+$/.test(a.tone||"")?a.tone:"info",u=w("div","log-item"+(l==="info"||l==="muted"?"":` tone-${l}`));u.append(w("span","log-mark"),w("span","log-text",String(a.text||""))),s.append(u)}o.replaceChildren(s)}r.tab==="log"&&(o.scrollTop=o.scrollHeight)}function He(){let e=c("chatUnread");e.hidden=r.unread<=0,e.textContent=r.unread>99?"99+":String(r.unread)}function kt(e,t,n,o){return{id:`${Date.now()}-${++r.chatSeq}`,from:e,name:t,color:n,text:o,at:Date.now()}}function Ge(e){if(!e||typeof e!="object")return;let t=String(e.id??"");if(!t||r.chat.some(o=>o.id===t))return;let n={id:t.slice(0,60),from:String(e.from??"").slice(0,80),name:ae(e.name,"指挥官"),color:he(e.color),text:Pe(e.text),at:Number(e.at)||Date.now()};n.text&&(r.chat.push(n),r.chat.length>Je&&r.chat.splice(0,r.chat.length-Je),r.screen==="arena"&&r.tab==="chat"||(r.unread=Math.min(99,r.unread+1)),Ue(),He())}function Ue(){let e=c("chatMessages"),t=r.chat.map(n=>n.id).join(",")||`empty-${r.role||"none"}`;if(t!==re){re=t;let n=document.createDocumentFragment();if(!r.chat.length)n.append(w("div","chat-empty","战场很安静。发一条消息，打个招呼吧。"));else for(let o of r.chat){let s=o.from===dt(),a=w("div","chat-item"+(s?" mine":""));a.style.setProperty("--pc",he(o.color));let l=w("span","chat-who",$e(o.name)),u=w("div","chat-main");u.append(w("span","chat-name",o.name+(s?" · 你":""))),u.append(w("span","chat-text",o.text)),a.append(l,u),n.append(a)}e.replaceChildren(n)}r.tab==="chat"&&(e.scrollTop=e.scrollHeight),He()}function de(e){r.tab=e==="chat"?"chat":"log";let t=r.tab==="chat";c("tabLogBtn").classList.toggle("active",!t),c("tabChatBtn").classList.toggle("active",t),c("tabLogBtn").setAttribute("aria-selected",String(!t)),c("tabChatBtn").setAttribute("aria-selected",String(t)),c("logPane").hidden=t,c("chatPane").hidden=!t,t?(r.unread=0,Ue()):At(r.view?r.view.log:[]),He()}function L(){if(r.screen!=="arena"||!r.role)return;let e=r.role==="host"?qe():r.view;if(!e||!e.w||!Array.isArray(e.grid)||!e.me)return;r.view=e,wt(e),De(e);let t=e.me,n=he(t.color&&t.color.hex),o=e.players.find(m=>m.id===t.id),s=c("arenaView");s.dataset.phase=e.phase,c("phaseLabel").textContent=e.phase==="ended"?"本局已结束":"对局进行中",c("roundNumber").textContent=String(e.round).padStart(2,"0"),c("tickChip").textContent=`TICK ${e.tick}`;let a=e.players.find(m=>m.id==="host");c("hostNameLabel").textContent=a?a.name:"—";let l=c("turnIndicator"),u="turn-indicator",d="可以行动 · 每 200ms 一拍";e.phase==="ended"?d="本局结束":!t.alive&&!t.spectator?(u+=" dead",d="已出局 · 观战中"):t.spectator&&(u+=" spectating",d="观战席 · 全图可见"),l.className=u,l.querySelector("span").textContent=d,c("boardTitle").textContent=e.phase==="playing"&&!t.canAct?t.spectator?"观战席 · 全图可见":"你已出局 · 全图可见":"占领战场，守住主城";let h=e.phase==="playing"&&(t.lastError||r.localAlert)||"",g=c("boardAlert");g.hidden=!h,g.textContent=h;let y=r.selected,M=Number.isInteger(y)?e.grid[y]:null,E;if(e.phase==="ended")E="本局已经结束。等房主开启下一局。";else if(t.spectator)E="你正在观战，下一局会自动入场。全图可见。";else if(!t.alive)E="你的主城已被攻占，正在观战本局。全图可见。";else if(Array.isArray(M)){let m=M[1]||0;E=m<2?"这块领地不足 2 兵，先攒兵或用方向键换一块领地。":`已选中 ${ue(y,e.w)} · ${m} 兵。点击相邻目标，或移动光标后按 Enter。`}else E="先选一块我方领地：点击色块，或移动光标后按 Enter。";c("boardTip").querySelector("span").textContent=E;let U=Number.isInteger(r.cursor)?ue(r.cursor,e.w):"—";c("boardCanvas").setAttribute("aria-label",t.canAct?`将军棋对战地图。键盘光标位于 ${U}。方向键或 WASD 移动，Enter 选择我方领地或确认相邻目标出兵，Esc 取消选中。也可以用鼠标点击。`:"将军棋对战地图。你正在观战或本局已无法行动，鼠标与键盘不能修改棋盘。"),dn(e,t,n),un(e,t),fn(e,t),hn(e,t),At(e.log),Ue(),K&&(se!==e||ce!==r.selected||se===null)?(se=e,ce=r.selected,K.setState(e,r.selected,r.cursor)):K&&K.setState(e,r.selected,r.cursor),bt()}function ot(e,t={}){if(r.role!=="host"||!r.engine)return{ok:!1,error:"当前不是房主"};let n;return e==="queue"?n=r.engine.enqueue("host",t.from,t.to):e==="undo"?n=r.engine.cancelQueue("host",!1)?{ok:!0}:{ok:!1,error:"当前不能撤回指令"}:e==="clear"?n=r.engine.cancelQueue("host",!0)?{ok:!0}:{ok:!1,error:"当前不能清空队列"}:n={ok:!1,error:"未知行动"},n.ok?(r.localAlert="",ke()):(r.localAlert=n.error||"这条指令没有执行",r.screen==="arena"&&L()),n}function Se(e){if(r.role==="host"){e.kind==="queue"?ot("queue",e):(e.kind==="undo"||e.kind==="clear")&&ot(e.kind);return}if(r.role!=="guest")return;let t=r.guest;if(!t||!t.active||!t.dc||!t.dcOpen||!t.joined){r.localAlert="直连还没有准备好，稍等片刻再试。",r.screen==="arena"&&L();return}let n=++t.actionId;r.localAlert="",te(t.dc,{t:"action",id:n,action:e})||(r.localAlert="这条指令没能发出去，请检查连接后再试。",r.screen==="arena"&&L())}function St(e){if(r.screen!=="arena"||!r.role)return;let t=r.role==="host"?qe():r.view;if(!t||!t.w||!Array.isArray(t.grid)||!t.me)return;r.view=t;let n=t.me;if(!Number.isInteger(e)||e<0||e>=t.grid.length)return;if(r.cursor=e,!n.canAct){r.localAlert=t.phase==="ended"?"本局已结束，等待房主开启下一局。":n.spectator?"你正在观战，下一局会自动入场。":"你已出局，正在观战本局。",L();return}let o=t.grid[e];if(!Array.isArray(o)){r.localAlert="战争迷雾里看不真切，暂时不能把这里选作目标。",L();return}let s=o[2],a=s>=0?t.players[s]:null;if(!!(a&&a.id===n.id)){r.selected=e,r.localAlert=(o[1]||0)<2?"这块领地不足 2 兵，先等它增长或换一块。":"",L();return}if(!Number.isInteger(r.selected)){r.localAlert="请先选择一块我方领地，再指定相邻目标。",L();return}let u=t.grid[r.selected];if(!Array.isArray(u)||u[1]<2){r.localAlert="出发领地不足 2 兵，先等它增长或换一块领地。",L();return}let d=r.selected%t.w,h=Math.floor(r.selected/t.w),g=e%t.w,y=Math.floor(e/t.w);if(d+h*t.w===e||Math.abs(d-g)+Math.abs(h-y)!==1){r.localAlert="只能向上下左右相邻的一格出兵。",L();return}if((n.queue||[]).some(M=>M.from===r.selected)){r.localAlert="这块领地已经有一条待执行指令。等下一拍再出兵。",L();return}if((n.queue||[]).length>=60){r.localAlert=`出兵队列已满（最多 ${60} 步）。先撤回或清空一些。`,L();return}r.localAlert="",Se({kind:"queue",from:r.selected,to:e}),r.role==="guest"&&L()}function pn(e,t){let n=Ne();if(!n||!n.me.canAct)return!1;let o=De(n);if(!Number.isInteger(o))return!1;let s=o%n.w,a=Math.floor(o/n.w),l=Math.max(0,Math.min(n.w-1,s+e)),u=Math.max(0,Math.min(n.h-1,a+t));return r.cursor=u*n.w+l,L(),!0}function mn(e){return e instanceof Element?e.isContentEditable?!0:!!e.closest('textarea, select, input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="range"])'):!1}function gn(e){return e instanceof Element?!!e.closest('button, a[href], input, select, textarea, summary, [role="button"], [contenteditable="true"]'):!1}function yn(e){if(!r.role||r.screen!=="arena"||e.defaultPrevented||e.isComposing)return;let t=e.target,n=mn(t);if(e.key==="Escape"){if(n){e.preventDefault(),t.blur(),ee();return}Number.isInteger(r.selected)&&(e.preventDefault(),r.selected=null,r.localAlert="",L(),ee());return}if(n)return;let o=!e.ctrlKey&&!e.altKey&&!e.metaKey,s=e.code||"",a=0,l=0;if(o&&(e.key==="ArrowLeft"||s==="KeyA"?a=-1:e.key==="ArrowRight"||s==="KeyD"?a=1:e.key==="ArrowUp"||s==="KeyW"?l=-1:(e.key==="ArrowDown"||s==="KeyS")&&(l=1)),a||l){let d=Ne();if(!d||!d.me.canAct)return;e.preventDefault(),pn(a,l),ee();return}let u=Ne();if(!(!u||!u.me.canAct)){if(e.key==="Enter"||e.key===" "){if(e.repeat||gn(t))return;e.preventDefault(),De(u),St(r.cursor),ee();return}if(o&&s==="KeyZ"){if(e.preventDefault(),e.repeat)return;if(!(Array.isArray(u.me.queue)?u.me.queue:[]).length){r.localAlert=e.shiftKey?"队列已是空的，无需清空。":"没有待执行的指令可以撤回。",L();return}Se({kind:e.shiftKey?"clear":"undo"}),ee();return}o&&s==="KeyT"&&!e.repeat&&(e.preventDefault(),de("chat"),c("chatInput").focus())}}function wn(){if(r.screen!=="arena"||!r.role)return;let e=c("chatInput"),t=Pe(e.value);if(!t){e.focus();return}if(r.role==="host"){let n=r.engine&&r.engine.players.get("host");if(!n)return;let o=kt("host",n.name,n.color.hex,t);e.value="",Ge(o);for(let s of r.host.peers.values())s.joined&&s.dc&&te(s.dc,{t:"chat",entry:o})}else{let n=r.guest;if(!n||!n.active||!n.dcOpen||!n.dc){F("直连还没有准备好，稍后再发。","error");return}if(!te(n.dc,{t:"chat",text:t})){F("消息没有发出去，请检查连接。","error");return}e.value=""}e.focus()}var ve=!1;function bn(){c("hostName").addEventListener("input",()=>{Ae(c("hostName")),J(c("landingError"),"")}),c("hostName").addEventListener("keydown",e=>{e.key==="Enter"&&!e.isComposing&&(e.preventDefault(),et())}),c("createBtn").addEventListener("click",et),c("guestName").addEventListener("input",()=>{Ae(c("guestName")),J(c("joinError"),"")}),c("guestName").addEventListener("keydown",e=>{e.key==="Enter"&&!e.isComposing&&(e.preventDefault(),rt())}),c("joinBtn").addEventListener("click",rt),c("lobbyStartBtn").addEventListener("click",nt),c("rematchBtn").addEventListener("click",nt),c("exitBtn").addEventListener("click",rn),c("connectBackBtn").addEventListener("click",yt),c("retryJoinBtn").addEventListener("click",en),c("copyCodeBtn").addEventListener("click",Wt),c("copyLinkBtn").addEventListener("click",Ut),c("inviteLink").addEventListener("click",()=>c("inviteLink").select()),c("undoQueueBtn").addEventListener("click",()=>Se({kind:"undo"})),c("clearQueueBtn").addEventListener("click",()=>Se({kind:"clear"})),c("tabLogBtn").addEventListener("click",()=>de("log")),c("tabChatBtn").addEventListener("click",()=>de("chat")),c("chatForm").addEventListener("submit",e=>{e.preventDefault(),wn()}),document.addEventListener("keydown",yn),document.addEventListener("visibilitychange",()=>{if(document.hidden){r.role==="host"&&r.engine&&r.engine.phase==="playing"&&(ve=!0);return}ve&&(ve=!1,F("你刚才切走了标签页。房主页面需要在比赛时保持在前台，否则对局节奏会变慢。","error"))})}function An(){let e=String(it.get("room")||"").trim().toUpperCase();if(e){Te.test(e)?(r.pendingRoom=e,c("joinCode").textContent=e,Q("join")):(Q("landing"),J(c("landingError"),"邀请链接里的房间代码不完整或已经失效。请向房主再要一条新的邀请链接。"));return}Q("landing")}function st(){let e=Re(Bt());c("hostName").value=e,c("guestName").value=e,Ae(c("hostName")),Ae(c("guestName")),K=Ve(c("boardCanvas"),{onPick:St}),window.__generalsLab={app:r,board:K},bn(),de("log"),An(),window.setInterval(bt,250)}document.readyState==="loading"?document.addEventListener("DOMContentLoaded",st,{once:!0}):st();})();
+</script>
+</body>
+</html>

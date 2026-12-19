@@ -140,6 +140,19 @@ GAMES.push({
   ready: true,
 });
 
+GAMES.push({
+  slug: 'generals',
+  title: '将军棋',
+  en: 'GENERALS',
+  desc: '扩张领地、佯攻牵制、围攻主城。开一间房，用键盘和朋友在 200ms 一拍的战场上对弈。',
+  icon: 'game',
+  tags: ['联机', '策略', '即时对战'],
+  mode: '2–8 人在线',
+  pace: '实时对弈',
+  rules: '/games/generals/rules/',
+  ready: true,
+});
+
 export const READY_GAMES = GAMES.filter((g) => g.ready);
 export const GAME_COUNT = READY_GAMES.length;
 

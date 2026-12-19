@@ -1,0 +1,1909 @@
+/**
+ * 将军棋 · 直连战线（浏览器试验版）
+ *
+ * 房主浏览器是唯一的规则裁决者：它跑 GeneralsEngine，向每位访客发送
+ * 按各自视野裁剪过的 view。Worker 只做房间 / SDP / ICE 的短命信令转发，
+ * 不保存棋盘，也不接收操作。所有来自 DataChannel 的输入都按不可信处理。
+ */
+import {
+  GeneralsEngine,
+  TILE,
+  TICK_INTERVAL,
+  MAX_PLAYERS,
+  MAX_MOVE_QUEUE,
+  cleanName,
+} from '../../../src/games/generals/engine.js';
+import { createBoard } from '../../../src/games/generals/board.js';
+
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+const DEFAULT_SIGNAL = 'https://arena.mathgeo.dpdns.org';
+const ownHost = /^https:\/\/([a-z0-9-]+\.)?mathgeo\.dpdns\.org$/i.test(location.origin) ? location.origin : null;
+const SIGNAL = String(qs.get('signal') || window.__GENERALS_SIGNAL__ || ownHost || DEFAULT_SIGNAL).replace(/\/+$/, '');
+const WS_BASE = SIGNAL.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
+const ROOM_RE = /^[2-9A-HJ-NP-Z]{6}$/;
+const NAME_KEY = 'yuandian.generals.name';
+const ICE_SERVERS = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+const MAX_CHAT = 100;
+const NS = 'http://www.w3.org/2000/svg';
+
+const app = {
+  role: null, // 'host' | 'guest'
+  code: '',
+  hostKey: '',
+  name: '',
+  screen: 'landing',
+  pendingRoom: '',
+  engine: null,
+  view: null,
+  viewElapsedMs: 0,
+  viewReceivedAt: 0,
+  selected: null,
+  cursor: null, // 键盘光标所在的格；与 mouse hover 相互独立。
+  localAlert: '',
+  chat: [],
+  chatSeq: 0,
+  unread: 0,
+  tab: 'log',
+  host: blankHost(),
+  guest: blankGuest(),
+};
+
+let board = null;
+let toastTimer = 0;
+let lastLogKey = '';
+let lastChatKey = '';
+let lastBoardView = null;
+let lastBoardSelected = null;
+let copyLabelTimer = 0;
+let visibilityHiddenAt = 0;
+
+function blankHost() {
+  return {
+    ws: null,
+    wsOpen: false,
+    wsState: 'idle', // idle | connecting | open | closed
+    peers: new Map(),
+    tickTimer: null,
+    gameStartedAt: 0,
+    elapsedFrozen: 0,
+  };
+}
+
+function blankGuest() {
+  return {
+    active: false,
+    ws: null,
+    wsOpen: false,
+    pc: null,
+    dc: null,
+    dcOpen: false,
+    joined: false,
+    peerId: null,
+    pendingIce: [],
+    connectTimer: null,
+    failure: '',
+    actionId: 0,
+    lastRound: null,
+  };
+}
+
+/* ================================= helpers ================================= */
+
+function h(tag, className = '', text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function icon(symbol, className = 'icon') {
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(NS, 'use');
+  use.setAttribute('href', '#' + symbol);
+  svg.append(use);
+  return svg;
+}
+
+function setInlineError(node, message) {
+  node.textContent = message || '';
+  node.hidden = !message;
+}
+
+function toast(message, tone = '') {
+  const node = $('toast');
+  window.clearTimeout(toastTimer);
+  node.textContent = message;
+  if (tone) node.dataset.tone = tone;
+  else delete node.dataset.tone;
+  node.classList.add('show');
+  toastTimer = window.setTimeout(() => node.classList.remove('show'), tone === 'error' ? 4600 : 3200);
+}
+
+function wsSend(ws, message) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  try { ws.send(JSON.stringify(message)); return true; } catch { return false; }
+}
+
+function dcSend(dc, message) {
+  if (!dc || dc.readyState !== 'open') return false;
+  try { dc.send(JSON.stringify(message)); return true; } catch { return false; }
+}
+
+function signalFor(code, role, hostKey = '') {
+  const p = new URLSearchParams({ role });
+  if (role === 'host') p.set('key', hostKey);
+  return `${WS_BASE}/peer/room/${encodeURIComponent(code)}/ws?${p.toString()}`;
+}
+
+function typableName(raw) {
+  return cleanName(raw, '');
+}
+
+function readSavedName() {
+  try { return localStorage.getItem(NAME_KEY) || ''; } catch { return ''; }
+}
+
+function saveName(name) {
+  try { localStorage.setItem(NAME_KEY, name); } catch { /* 隐身 / 禁用存储时仍可加入 */ }
+}
+
+function initialOf(name) {
+  return Array.from(String(name || '').trim())[0]?.toUpperCase() || '?';
+}
+
+function columnName(x) {
+  let n = x + 1;
+  let out = '';
+  while (n > 0) {
+    const rem = (n - 1) % 26;
+    out = String.fromCharCode(65 + rem) + out;
+    n = Math.floor((n - 1) / 26);
+  }
+  return out;
+}
+
+function coordLabel(index, w) {
+  return columnName(index % w) + (Math.floor(index / w) + 1);
+}
+
+function formatClock(ms) {
+  const total = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return hours ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+}
+
+function currentInviteUrl(code) {
+  const url = new URL(location.href);
+  url.searchParams.delete('hosting');
+  url.searchParams.delete('room');
+  url.searchParams.set('room', code);
+  url.hash = '';
+  return url.toString();
+}
+
+function removeRoomFromAddress() {
+  const url = new URL(location.href);
+  url.searchParams.delete('hosting');
+  url.searchParams.delete('room');
+  history.replaceState(null, '', url.pathname + url.search + url.hash);
+}
+
+function cleanChatText(raw) {
+  return String(raw ?? '')
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120);
+}
+
+function safeHex(value, fallback = '#6f96ff') {
+  return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value) : fallback;
+}
+
+function openJoinedPeers() {
+  return [...app.host.peers.values()].filter((p) => p.joined && p.dc && p.dc.readyState === 'open').length;
+}
+
+function localId() {
+  if (app.role === 'host') return 'host';
+  if (app.role === 'guest') return app.guest.peerId;
+  return null;
+}
+
+/* ================================= chrome ================================= */
+
+function updateChrome() {
+  const badge = $('connBadge');
+  let tone = '';
+  let text = '本地待命';
+
+  if (app.role === 'host') {
+    const connected = openJoinedPeers();
+    const activeGame = app.engine && app.engine.phase !== 'waiting';
+    if (activeGame && connected > 0) {
+      tone = 'ok';
+      text = `${connected} 条直连`;
+    } else if (app.host.wsOpen) {
+      tone = 'ok';
+      text = '信令在线';
+    } else if (app.host.wsState === 'connecting') {
+      tone = 'warn';
+      text = '信令连接中';
+    } else if (app.host.wsState === 'closed') {
+      tone = connected > 0 ? 'warn' : 'bad';
+      text = connected > 0 ? `${connected} 条直连 · 信令断开` : '信令已断开';
+    }
+  } else if (app.role === 'guest') {
+    const g = app.guest;
+    if (g.failure) {
+      tone = 'bad';
+      text = '未连接';
+    } else if (g.joined) {
+      tone = 'ok';
+      text = '已直连房主';
+    } else if (g.dcOpen) {
+      tone = 'warn';
+      text = '直连已打开';
+    } else if (g.wsOpen) {
+      tone = 'warn';
+      text = '正在协商直连';
+    } else if (g.active) {
+      tone = 'warn';
+      text = '信令连接中';
+    }
+  }
+  badge.className = 'conn-badge' + (tone ? ` ${tone}` : '');
+  $('connText').textContent = text;
+
+  const inRoomScreen = app.screen === 'lobby' || app.screen === 'arena';
+  const showRoom = Boolean(app.role && app.code) && inRoomScreen;
+  $('topRoom').hidden = !showRoom;
+  $('topRoomCode').textContent = showRoom ? app.code : '······';
+
+  $('exitBtn').hidden = !(app.role && inRoomScreen);
+  $('exitLabel').textContent = app.role === 'host' ? '解散房间' : '退出房间';
+}
+
+function updateNameCount(input) {
+  const count = Array.from(input.value).length;
+  const target = input.id === 'hostName' ? $('hostNameCount') : $('guestNameCount');
+  if (target) target.textContent = `${count} / 12`;
+}
+
+function setCreateBusy(busy) {
+  $('createBtn').disabled = busy;
+  $('createBtnText').textContent = busy ? '正在申请信令室…' : '创建房间';
+  $('hostName').disabled = busy;
+}
+
+function setJoinBusy(busy, label = '') {
+  $('joinBtn').disabled = busy;
+  const span = $('joinBtn').querySelector('span');
+  if (span) span.textContent = busy ? (label || '正在加入…') : '加入房间';
+  $('guestName').disabled = busy;
+}
+
+function showScreen(name) {
+  const map = {
+    landing: 'landingView',
+    join: 'joinView',
+    connect: 'connectView',
+    lobby: 'lobbyView',
+    arena: 'arenaView',
+  };
+  if (!map[name]) return;
+  for (const [key, id] of Object.entries(map)) $(id).hidden = key !== name;
+  const changed = app.screen !== name;
+  app.screen = name;
+  $('app').dataset.screen = name;
+  updateChrome();
+  if (name === 'lobby') renderLobby();
+  else if (name === 'arena') {
+    renderArena();
+    if (board) board.refresh();
+  }
+  if (changed && name === 'landing') window.scrollTo(0, 0);
+}
+
+/* ================================= copy ================================= */
+
+async function copyToClipboard(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch { /* 权限被拒时走手动选中兜底 */ }
+  try {
+    const face = $('inviteLink');
+    if (face && face.value === text) {
+      face.focus();
+      face.select();
+      const ok = document.execCommand('copy');
+      face.setSelectionRange(0, 0);
+      face.blur();
+      if (ok) return true;
+    }
+    const helper = h('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.append(helper);
+    helper.select();
+    const ok = document.execCommand('copy');
+    helper.remove();
+    return ok;
+  } catch { return false; }
+}
+
+async function copyInviteLink() {
+  if (!app.code) return;
+  const button = $('copyLinkBtn');
+  const label = button.querySelector('span');
+  const original = label.textContent;
+  const ok = await copyToClipboard(currentInviteUrl(app.code));
+  window.clearTimeout(copyLabelTimer);
+  label.textContent = ok ? '已复制' : '请手动复制';
+  if (!ok) $('inviteLink').select();
+  copyLabelTimer = window.setTimeout(() => { label.textContent = original; }, 1800);
+  toast(ok ? '邀请链接已复制，发给朋友就能入局。' : '浏览器不允许自动复制，请手动复制输入框里的链接。', ok ? 'ok' : 'error');
+}
+
+async function copyRoomCode() {
+  if (!app.code) return;
+  const ok = await copyToClipboard(app.code);
+  toast(ok ? '房间代码已复制。' : '复制失败，请手动选中房间代码。', ok ? 'ok' : 'error');
+}
+
+/* ================================= HOST ================================= */
+
+function hostElapsed() {
+  if (!app.engine) return 0;
+  if (app.engine.phase === 'playing' && app.host.gameStartedAt) {
+    return Math.max(0, Date.now() - app.host.gameStartedAt);
+  }
+  return app.host.elapsedFrozen || 0;
+}
+
+function hostView() {
+  if (!app.engine) return null;
+  const v = app.engine.view('host');
+  if (!v) return null;
+  v.elapsedMs = hostElapsed();
+  return v;
+}
+
+async function createRoom() {
+  if (app.role || app.screen !== 'landing') return;
+  if ($('createBtn').disabled) return;
+  setInlineError($('landingError'), '');
+  const name = typableName($('hostName').value);
+  if (!name) {
+    setInlineError($('landingError'), '先给自己起一个指挥官名，再创建房间。');
+    $('hostName').focus();
+    return;
+  }
+  saveName(name);
+  setCreateBusy(true);
+  app.host = blankHost();
+  try {
+    const res = await fetch(SIGNAL + '/peer/new', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    let data;
+    try { data = await res.json(); } catch { throw new Error(`信令服务没有返回 JSON（HTTP ${res.status}）`); }
+    if (!res.ok || !data.ok || !data.hostKey) throw new Error(data.error || `创建房间失败（HTTP ${res.status}）`);
+    const code = String(data.code || '').toUpperCase();
+    if (!ROOM_RE.test(code)) throw new Error('房间码格式异常');
+    if (app.screen !== 'landing' || app.role) return;
+
+    app.role = 'host';
+    app.code = code;
+    app.hostKey = data.hostKey;
+    app.name = name;
+    app.engine = new GeneralsEngine();
+    app.engine.createHost('host', name);
+    app.view = null;
+    app.viewElapsedMs = 0;
+    app.selected = null;
+    app.cursor = null;
+    app.localAlert = '';
+    app.chat = [];
+    app.chatSeq = 0;
+    app.unread = 0;
+    app.tab = 'log';
+    lastLogKey = '';
+    lastChatKey = '';
+    lastBoardView = null;
+    lastBoardSelected = null;
+    $('inviteLink').value = currentInviteUrl(code);
+
+    const url = new URL(location.href);
+    url.searchParams.delete('room');
+    url.searchParams.set('hosting', code);
+    history.replaceState(null, '', url.pathname + url.search + url.hash);
+
+    setCreateBusy(false);
+    showScreen('lobby');
+    connectHostSignal();
+    toast('房间已经开好，把邀请链接发给朋友。', 'ok');
+  } catch (error) {
+    setCreateBusy(false);
+    setInlineError($('landingError'), '建房失败：' + (error?.message || '信令服务暂时不可用') + '。请确认网络正常后重试。');
+  }
+}
+
+function connectHostSignal() {
+  const host = app.host;
+  const ws = new WebSocket(signalFor(app.code, 'host', app.hostKey));
+  host.ws = ws;
+  host.wsOpen = false;
+  host.wsState = 'connecting';
+  updateChrome();
+
+  ws.onopen = () => {
+    if (app.host !== host || host.ws !== ws || app.role !== 'host') return;
+    if (host.wsState === 'connecting') updateChrome();
+  };
+  ws.onerror = () => {
+    if (app.host !== host || host.ws !== ws || app.role !== 'host' || host.wsOpen) return;
+    if (host.wsState === 'connecting') {
+      host.wsState = 'closed';
+      toast('没能连接信令服务，房间暂时无法接纳新朋友。', 'error');
+      updateChrome();
+    }
+  };
+  ws.onclose = () => {
+    if (app.host !== host || host.ws !== ws || app.role !== 'host') return;
+    const wasOpen = host.wsOpen;
+    host.wsOpen = false;
+    host.wsState = 'closed';
+    if (wasOpen) toast('信令连接断开了。已有直连不受影响，新的朋友暂时无法加入。', 'error');
+    updateChrome();
+  };
+  ws.onmessage = (event) => {
+    if (app.host !== host || host.ws !== ws || app.role !== 'host') return;
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'welcome') {
+      host.wsOpen = true;
+      host.wsState = 'open';
+      updateChrome();
+    } else if (msg.t === 'peer-joined' && typeof msg.id === 'string') {
+      hostPeerJoined(msg.id);
+    } else if (msg.t === 'peer-left' && typeof msg.id === 'string') {
+      dropHostPeer(msg.id, '掉线了');
+    } else if (msg.t === 'signal' && typeof msg.from === 'string') {
+      onHostSignal(msg.from, msg.payload).catch(() => {});
+    } else if (msg.t === 'peer-present' && typeof msg.id === 'string') {
+      // 信令重连时的在线访客提示；正常流程里由 peer-joined 触发。
+      if (!host.peers.has(msg.id)) hostPeerJoined(msg.id);
+    }
+  };
+}
+
+function createHostPeer(id) {
+  const host = app.host;
+  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, bundlePolicy: 'max-bundle' });
+  const peer = {
+    id, pc, dc: null, joined: false, name: '',
+    pendingIce: [], closed: false,
+  };
+  host.peers.set(id, peer);
+  pc.onicecandidate = (event) => {
+    if (!event.candidate || peer.closed) return;
+    wsSend(host.ws, {
+      t: 'signal', to: id,
+      payload: { kind: 'ice', candidate: event.candidate.toJSON() },
+    });
+  };
+  pc.onconnectionstatechange = () => {
+    if (peer.closed) return;
+    if (pc.connectionState === 'failed') dropHostPeer(id, '直连失败');
+  };
+  pc.ondatachannel = () => {};
+  const dc = pc.createDataChannel('generals-game', { ordered: true });
+  peer.dc = dc;
+  dc.onopen = () => {
+    if (peer.closed) return;
+    updateChrome();
+  };
+  dc.onmessage = (event) => {
+    if (!peer.closed) onHostData(peer, event.data);
+  };
+  dc.onclose = () => {
+    if (!peer.closed) dropHostPeer(id, '直连断开');
+  };
+  dc.onerror = () => {};
+  return peer;
+}
+
+function hostPeerJoined(id) {
+  const host = app.host;
+  if (!app.engine) return;
+  if (host.peers.has(id)) dropHostPeer(id, '重新连接');
+  const peer = createHostPeer(id);
+  offerHostPeer(peer).catch(() => {
+    if (host.peers.get(id) === peer) dropHostPeer(id, '握手失败');
+  });
+}
+
+async function offerHostPeer(peer) {
+  const host = app.host;
+  const offer = await peer.pc.createOffer();
+  if (peer.closed) return;
+  await peer.pc.setLocalDescription(offer);
+  if (peer.closed) return;
+  wsSend(host.ws, {
+    t: 'signal', to: peer.id,
+    payload: { kind: 'offer', sdp: { type: peer.pc.localDescription.type, sdp: peer.pc.localDescription.sdp } },
+  });
+}
+
+async function onHostSignal(from, payload) {
+  const peer = app.host.peers.get(from);
+  if (!peer || peer.closed || !payload || typeof payload !== 'object') return;
+  try {
+    if (payload.kind === 'answer' && payload.sdp) {
+      if (peer.pc.signalingState !== 'have-local-offer') return;
+      await peer.pc.setRemoteDescription(payload.sdp);
+      const pending = peer.pendingIce.splice(0);
+      for (const candidate of pending) {
+        try { await peer.pc.addIceCandidate(candidate); } catch { /* 过期候选不影响已建立路径 */ }
+      }
+    } else if (payload.kind === 'ice' && payload.candidate) {
+      if (!peer.pc.remoteDescription) peer.pendingIce.push(payload.candidate);
+      else await peer.pc.addIceCandidate(payload.candidate).catch(() => {});
+    }
+  } catch {
+    // 握手失败会由连接状态 / 候选项超时呈现；不要在这里清空别的 peer。
+  }
+}
+
+function closeHostPeerTransport(peer) {
+  peer.closed = true;
+  if (peer.dc) {
+    peer.dc.onopen = null;
+    peer.dc.onmessage = null;
+    peer.dc.onclose = null;
+    peer.dc.onerror = null;
+    try { peer.dc.close(); } catch { /* already closed */ }
+  }
+  if (peer.pc) {
+    peer.pc.onicecandidate = null;
+    peer.pc.onconnectionstatechange = null;
+    peer.pc.ondatachannel = null;
+    try { peer.pc.close(); } catch { /* already closed */ }
+  }
+}
+
+function dropHostPeer(id, reason) {
+  const host = app.host;
+  const peer = host.peers.get(id);
+  if (!peer) return;
+  host.peers.delete(id);
+  closeHostPeerTransport(peer);
+  let changed = false;
+  if (app.role === 'host' && app.engine && peer.joined && app.engine.players.has(id)) {
+    changed = app.engine.removePlayer(id, reason);
+  }
+  if (changed) syncHostAfterChange();
+  else updateChrome();
+}
+
+function onHostData(peer, raw) {
+  if (!app.engine || app.role !== 'host' || peer.closed) return;
+  let msg;
+  try { msg = JSON.parse(raw); } catch { return; }
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.t === 'hello') {
+    if (peer.joined) return;
+    const engine = app.engine;
+    if (engine.connectedPlayers().length >= MAX_PLAYERS) {
+      dcSend(peer.dc, { t: 'reject', message: `房间已满，最多 ${MAX_PLAYERS} 位指挥官。可以等下一局再来。` });
+      return;
+    }
+    const p = engine.addPlayer(peer.id, msg.name);
+    peer.joined = true;
+    peer.name = p.name;
+    syncHostAfterChange();
+    return;
+  }
+
+  if (!peer.joined || !app.engine.players.has(peer.id)) return;
+
+  if (msg.t === 'action') {
+    const id = Number.isFinite(msg.id) ? msg.id : null;
+    const action = msg.action && typeof msg.action === 'object' ? msg.action : {};
+    let result = { ok: false, error: '未知行动' };
+    if (action.kind === 'queue') {
+      result = app.engine.enqueue(peer.id, action.from, action.to);
+    } else if (action.kind === 'undo') {
+      result = app.engine.cancelQueue(peer.id, false) ? { ok: true } : { ok: false, error: '当前不能撤回指令' };
+    } else if (action.kind === 'clear') {
+      result = app.engine.cancelQueue(peer.id, true) ? { ok: true } : { ok: false, error: '当前不能清空队列' };
+    }
+    if (!result.ok) {
+      if (id != null) dcSend(peer.dc, { t: 'reject', id, message: result.error || '行动无效' });
+    } else {
+      syncHostAfterChange();
+    }
+    return;
+  }
+
+  if (msg.t === 'chat') {
+    const text = cleanChatText(msg.text);
+    if (!text) return;
+    const p = app.engine.players.get(peer.id);
+    if (!p) return;
+    const entry = makeChatEntry(peer.id, p.name, p.color.hex, text);
+    pushChat(entry);
+    for (const other of app.host.peers.values()) {
+      if (other.joined && other.dc) dcSend(other.dc, { t: 'chat', entry });
+    }
+  }
+}
+
+function broadcastStates() {
+  const engine = app.engine;
+  if (!engine || app.role !== 'host') return;
+  const elapsedMs = hostElapsed();
+  for (const peer of app.host.peers.values()) {
+    if (!peer.joined || peer.closed || !peer.dc || peer.dc.readyState !== 'open') continue;
+    if (!engine.players.has(peer.id)) continue;
+    const s = engine.view(peer.id);
+    if (s) dcSend(peer.dc, { t: 'state', s, elapsedMs });
+  }
+}
+
+function syncHostAfterChange() {
+  if (app.role !== 'host' || !app.engine) return;
+  const host = app.host;
+  if (app.engine.phase !== 'playing' && host.tickTimer) {
+    window.clearInterval(host.tickTimer);
+    host.tickTimer = null;
+    if (!host.elapsedFrozen && host.gameStartedAt) host.elapsedFrozen = Math.max(0, Date.now() - host.gameStartedAt);
+  }
+  broadcastStates();
+  if (app.screen === 'lobby') renderLobby();
+  else if (app.screen === 'arena') renderArena();
+  updateChrome();
+}
+
+function startHostRound() {
+  if (app.role !== 'host' || !app.engine) return;
+  if (app.engine.phase === 'playing') return;
+  const result = app.engine.startRound();
+  if (!result.ok) {
+    toast(result.error || '现在还不能开始对局', 'error');
+    return;
+  }
+  app.host.gameStartedAt = Date.now();
+  app.host.elapsedFrozen = 0;
+  app.selected = null;
+  app.cursor = null;
+  app.localAlert = '';
+  app.chat = [];
+  app.unread = 0;
+  app.chatSeq = 0;
+  lastChatKey = '';
+  showScreen('arena');
+  broadcastStates();
+  renderArena();
+  focusBoard();
+  clearInterval(app.host.tickTimer);
+  app.host.tickTimer = window.setInterval(() => {
+    if (app.role !== 'host' || !app.engine || app.engine.phase !== 'playing') {
+      if (app.host.tickTimer) {
+        window.clearInterval(app.host.tickTimer);
+        app.host.tickTimer = null;
+      }
+      return;
+    }
+    app.engine.tickOnce();
+    if (app.engine.phase !== 'playing') {
+      app.host.elapsedFrozen = Math.max(0, Date.now() - app.host.gameStartedAt);
+      window.clearInterval(app.host.tickTimer);
+      app.host.tickTimer = null;
+    }
+    broadcastStates();
+    renderArena();
+    updateChrome();
+  }, TICK_INTERVAL);
+}
+
+function stopHost() {
+  const host = app.host;
+  if (host.tickTimer) window.clearInterval(host.tickTimer);
+  host.tickTimer = null;
+  for (const peer of host.peers.values()) closeHostPeerTransport(peer);
+  host.peers.clear();
+  if (host.ws) {
+    host.ws.onopen = null;
+    host.ws.onerror = null;
+    host.ws.onclose = null;
+    host.ws.onmessage = null;
+    try { host.ws.close(); } catch { /* already closed */ }
+  }
+  host.ws = null;
+  host.wsOpen = false;
+  host.wsState = 'idle';
+  app.host = blankHost();
+}
+
+/* ================================= GUEST ================================= */
+
+function disposeGuestTransport(g) {
+  if (!g) return;
+  g.active = false;
+  if (g.connectTimer) window.clearTimeout(g.connectTimer);
+  g.connectTimer = null;
+  if (g.ws) {
+    g.ws.onopen = null;
+    g.ws.onerror = null;
+    g.ws.onclose = null;
+    g.ws.onmessage = null;
+    try { g.ws.close(); } catch { /* already closed */ }
+  }
+  g.ws = null;
+  g.wsOpen = false;
+  if (g.dc) {
+    g.dc.onopen = null;
+    g.dc.onmessage = null;
+    g.dc.onclose = null;
+    g.dc.onerror = null;
+    try { g.dc.close(); } catch { /* already closed */ }
+  }
+  g.dc = null;
+  g.dcOpen = false;
+  if (g.pc) {
+    g.pc.onicecandidate = null;
+    g.pc.onconnectionstatechange = null;
+    g.pc.ondatachannel = null;
+    try { g.pc.close(); } catch { /* already closed */ }
+  }
+  g.pc = null;
+  g.pendingIce = [];
+}
+
+function beginGuestJoin(name, code) {
+  if (app.guest) disposeGuestTransport(app.guest);
+  app.role = 'guest';
+  app.name = name;
+  app.code = code;
+  app.engine = null;
+  app.view = null;
+  app.viewElapsedMs = 0;
+  app.selected = null;
+  app.localAlert = '';
+  app.chat = [];
+  app.unread = 0;
+  app.chatSeq = 0;
+  lastChatKey = '';
+  lastLogKey = '';
+  lastBoardView = null;
+  lastBoardSelected = null;
+  app.guest = blankGuest();
+  app.guest.active = true;
+  showScreen('connect');
+  updateConnectStage('signal');
+  $('connectTitle').textContent = '正在敲房主的门';
+  $('connectDesc').textContent = '先接入信令室，再和房主交换一条加密直连。';
+  $('connectCode').textContent = code;
+  $('retryJoinBtn').hidden = true;
+  updateChrome();
+  connectGuestSignal();
+}
+
+function connectGuestSignal() {
+  const g = app.guest;
+  if (!g || !g.active || app.role !== 'guest') return;
+  const ws = new WebSocket(signalFor(app.code, 'guest'));
+  g.ws = ws;
+  g.connectTimer = window.setTimeout(() => {
+    if (g !== app.guest || !g.active || g.joined) return;
+    guestFail('连接超时：房主没有回应，或当前网络打不通直连。请确认房主页面仍然在线，然后再试一次。');
+  }, 20000);
+
+  ws.onopen = () => {
+    if (g !== app.guest || g.ws !== ws || app.role !== 'guest') return;
+    g.wsOpen = true;
+    updateChrome();
+  };
+  ws.onerror = () => {
+    if (g !== app.guest || g.ws !== ws || app.role !== 'guest' || g.failure) return;
+    if (!g.wsOpen) {
+      guestFail('连不上信令服务。请检查网络，或确认邀请链接里的地址可以打开，然后再试一次。');
+    }
+  };
+  ws.onclose = () => {
+    if (g !== app.guest || g.ws !== ws || app.role !== 'guest' || g.failure) return;
+    if (g.joined && g.dcOpen) return; // 信令只负责开场；进场后直连仍在工作。
+    g.wsOpen = false;
+    guestFail('与信令室的连接断开了，这次没有连上房主。请确认房主页面仍在线后重试。');
+  };
+  ws.onmessage = (event) => {
+    if (g !== app.guest || g.ws !== ws || app.role !== 'guest' || g.failure) return;
+    let msg;
+    try { msg = JSON.parse(event.data); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.t === 'welcome') {
+      g.wsOpen = true;
+      g.peerId = typeof msg.id === 'string' ? msg.id : null;
+      updateConnectStage('offer');
+      $('connectTitle').textContent = '正在和房主握手';
+      $('connectDesc').textContent = '已经进入信令室，等房主递来一条连接提议。';
+      updateChrome();
+    } else if (msg.t === 'host-offline') {
+      guestFail('房主不在线。先让房主保持房间页面打开，然后再试一次。');
+    } else if (msg.t === 'host-left') {
+      guestFail('房主已经离开，这条房间关闭了。');
+    } else if (msg.t === 'signal' && msg.from === 'host') {
+      onGuestSignal(msg.from, msg.payload, g).catch(() => {});
+    }
+  };
+}
+
+function updateConnectStage(stage) {
+  const order = ['signal', 'offer', 'direct'];
+  const activeIndex = stage === 'ready' ? order.length : order.indexOf(stage);
+  for (let i = 0; i < order.length; i++) {
+    const node = document.querySelector(`.join-step[data-step="${order[i]}"]`);
+    if (!node) continue;
+    node.classList.toggle('done', i < activeIndex);
+    node.classList.toggle('active', i === activeIndex);
+  }
+}
+
+async function onGuestSignal(from, payload, g) {
+  if (!payload || typeof payload !== 'object' || g !== app.guest || !g.active) return;
+  try {
+    if (payload.kind === 'offer' && payload.sdp) {
+      if (g.pc) {
+        g.pc.onicecandidate = null;
+        g.pc.onconnectionstatechange = null;
+        g.pc.ondatachannel = null;
+        try { g.pc.close(); } catch { /* replace failed pc */ }
+      }
+      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, bundlePolicy: 'max-bundle' });
+      g.pc = pc;
+      g.dcOpen = false;
+      g.joined = false;
+      pc.onicecandidate = (event) => {
+        if (!event.candidate || g.pc !== pc) return;
+        wsSend(g.ws, {
+          t: 'signal', to: from,
+          payload: { kind: 'ice', candidate: event.candidate.toJSON() },
+        });
+      };
+      pc.onconnectionstatechange = () => {
+        if (g !== app.guest || g.pc !== pc || g.failure) return;
+        if (pc.connectionState === 'failed') {
+          guestFail('两端没能协商出一条可用的直连路径。本实验没有配置 TURN 中继，请换一个网络再试一次。');
+        } else {
+          updateChrome();
+        }
+      };
+      pc.ondatachannel = (event) => {
+        if (g !== app.guest || g.pc !== pc) return;
+        const dc = event.channel;
+        g.dc = dc;
+        dc.onopen = () => {
+          if (g !== app.guest || g.dc !== dc) return;
+          g.dcOpen = true;
+          onGuestChannelOpen(g, dc);
+        };
+        dc.onmessage = (messageEvent) => {
+          if (g === app.guest && g.dc === dc) onGuestData(messageEvent, g);
+        };
+        dc.onclose = () => {
+          if (g !== app.guest || g.dc !== dc || g.failure) return;
+          if (g.joined || g.dcOpen) {
+            guestFail('和房主的直连断开了。请确认房主页面仍然在线，然后再试一次。');
+          }
+        };
+        dc.onerror = () => {};
+      };
+      await pc.setRemoteDescription(payload.sdp);
+      if (g !== app.guest || g.pc !== pc) return;
+      const pending = g.pendingIce.splice(0);
+      for (const candidate of pending) {
+        try { await pc.addIceCandidate(candidate); } catch { /* 过期候选不影响新 offer */ }
+      }
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      if (g !== app.guest || g.pc !== pc) return;
+      wsSend(g.ws, {
+        t: 'signal', to: from,
+        payload: { kind: 'answer', sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp } },
+      });
+      updateConnectStage('direct');
+      $('connectTitle').textContent = '正在打通直连';
+      $('connectDesc').textContent = '握手完成，浏览器正在寻找最短的传输路径。';
+    } else if (payload.kind === 'ice' && payload.candidate) {
+      if (!g.pc || !g.pc.remoteDescription) {
+        g.pendingIce.push(payload.candidate);
+      } else {
+        await g.pc.addIceCandidate(payload.candidate).catch(() => {});
+      }
+    }
+  } catch (error) {
+    if (g === app.guest && g.active && !g.failure) {
+      guestFail('建立直连时出错：' + (error?.message || '浏览器拒绝了握手') + '。请重试一次。');
+    }
+  }
+}
+
+function onGuestChannelOpen(g, dc) {
+  updateConnectStage('ready');
+  $('connectTitle').textContent = '直连已经打开';
+  $('connectDesc').textContent = '加密数据通道已就绪，正在递上你的名号。';
+  updateChrome();
+  if (!dcSend(dc, { t: 'hello', name: app.name })) {
+    guestFail('直连刚刚打开又合上了，握手消息没有发出去。请重试一次。');
+  }
+}
+
+function guestFail(message) {
+  const g = app.guest;
+  if (!g || g.failure || app.role !== 'guest') return;
+  g.failure = message;
+  disposeGuestTransport(g);
+  $('connectTitle').textContent = '没有连上';
+  $('connectDesc').textContent = message;
+  $('retryJoinBtn').hidden = false;
+  showScreen('connect');
+  updateChrome();
+}
+
+function joinRoomFromForm() {
+  if (app.role) return;
+  if ($('joinBtn').disabled) return;
+  setInlineError($('joinError'), '');
+  const name = typableName($('guestName').value);
+  if (!name) {
+    setInlineError($('joinError'), '先报上你的指挥官名，再加入房间。');
+    $('guestName').focus();
+    return;
+  }
+  const code = String(app.pendingRoom || '').trim().toUpperCase();
+  if (!ROOM_RE.test(code)) {
+    setInlineError($('joinError'), '房间代码无效。请打开房主发来的完整邀请链接。');
+    return;
+  }
+  saveName(name);
+  setJoinBusy(true);
+  beginGuestJoin(name, code);
+}
+
+function retryGuestJoin() {
+  if (app.role !== 'guest') return;
+  const name = app.name;
+  const code = app.code;
+  if (!ROOM_RE.test(code)) return;
+  beginGuestJoin(name, code);
+}
+
+function onGuestData(event, g) {
+  let msg;
+  try { msg = JSON.parse(event.data); } catch { return; }
+  if (!msg || typeof msg !== 'object') return;
+
+  if (msg.t === 'state') {
+    const s = msg.s;
+    if (!s || typeof s !== 'object' || !Array.isArray(s.grid) || !s.me) return;
+    g.joined = true;
+    if (g.connectTimer) window.clearTimeout(g.connectTimer);
+    g.connectTimer = null;
+    const roundChanged = g.lastRound !== null && g.lastRound !== s.round;
+    if (roundChanged) {
+      app.chat = [];
+      app.unread = 0;
+      lastChatKey = '';
+      app.cursor = null;
+    }
+    g.lastRound = s.round;
+    app.view = s;
+    app.viewElapsedMs = Number(msg.elapsedMs) || 0;
+    app.viewReceivedAt = performance.now();
+    app.selected = normalizeSelection(s);
+    if (s.phase === 'waiting') {
+      if (app.screen !== 'lobby') {
+        showScreen('lobby');
+        toast('已进入房间，等候房主开战。', 'ok');
+      } else {
+        renderLobby();
+      }
+    } else if (app.screen !== 'arena') {
+      showScreen('arena');
+      toast(s.phase === 'ended' ? '已进入房间，上一局刚刚结束。' : '已进入战场。', 'ok');
+      focusBoard();
+    } else {
+      renderArena();
+      // 再来一局时，来客可能还停留在上一局的按钮或输入框上；把键盘焦点交还棋盘。
+      if (roundChanged) focusBoard();
+    }
+    updateChrome();
+    return;
+  }
+
+  if (msg.t === 'chat') {
+    const entry = msg.entry;
+    if (entry && typeof entry === 'object') pushChat(entry);
+    return;
+  }
+
+  if (msg.t === 'reject') {
+    app.localAlert = String(msg.message || '这条指令没有执行').slice(0, 160);
+    if (app.screen === 'arena') renderArena();
+    else toast(app.localAlert, 'error');
+  }
+}
+
+function cleanupGuest() {
+  const g = app.guest;
+  if (g) disposeGuestTransport(g);
+  app.guest = blankGuest();
+}
+
+/* ================================= leaving ================================= */
+
+function leaveToLanding() {
+  if (app.role === 'host') stopHost();
+  else if (app.role === 'guest') cleanupGuest();
+  app.role = null;
+  app.code = '';
+  app.hostKey = '';
+  app.engine = null;
+  app.view = null;
+  app.viewElapsedMs = 0;
+  app.selected = null;
+  app.cursor = null;
+  app.localAlert = '';
+  app.chat = [];
+  app.unread = 0;
+  app.chatSeq = 0;
+  app.tab = 'log';
+  app.pendingRoom = '';
+  lastLogKey = '';
+  lastChatKey = '';
+  lastBoardView = null;
+  lastBoardSelected = null;
+  removeRoomFromAddress();
+  $('landingError').hidden = true;
+  setCreateBusy(false);
+  setJoinBusy(false);
+  $('retryJoinBtn').hidden = true;
+  if (board) board.setState(null, null);
+  switchTab('log');
+  showScreen('landing');
+  updateChrome();
+}
+
+function requestExit() {
+  if (!app.role) return;
+  const host = app.role === 'host';
+  let message;
+  if (host) {
+    const active = app.engine && app.engine.phase === 'playing';
+    message = active
+      ? '对局还在进行。解散房间后所有人都会断开，确定要离开吗？'
+      : '解散房间后，直接连上的朋友都会被移出。确定要离开吗？';
+  } else {
+    const active = app.view?.phase === 'playing' && app.view?.me?.alive && !app.view?.me?.spectator;
+    message = active ? '你的主城和领地会被释放给战场。确定现在退出吗？' : '确定要离开这个房间吗？';
+  }
+  if (window.confirm(message)) leaveToLanding();
+}
+
+/* ================================= lobby UI ================================= */
+
+function lobbyParticipants() {
+  if (app.role === 'host' && app.engine) return app.engine.connectedPlayers();
+  if (app.role === 'guest' && app.view && Array.isArray(app.view.players)) return app.view.players;
+  return [];
+}
+
+function renderLobby() {
+  if (app.screen !== 'lobby' || !app.role) return;
+  const code = app.code || '';
+  const codeBox = $('codeLarge');
+  const codeKey = code || '------';
+  if (codeBox.dataset.code !== codeKey) {
+    codeBox.dataset.code = codeKey;
+    codeBox.replaceChildren(...Array.from(codeKey, (letter) => h('span', '', letter)));
+  }
+  const invite = code ? currentInviteUrl(code) : '';
+  if (invite && $('inviteLink').value !== invite) $('inviteLink').value = invite;
+
+  const players = lobbyParticipants();
+  const local = localId();
+  $('lobbyCount').textContent = `${players.length} / ${MAX_PLAYERS}`;
+  const roster = $('lobbyPlayers');
+  if (!players.length) {
+    const empty = h('li', 'lobby-empty');
+    empty.append(icon('users'), h('span', '', '还没有人入席。把邀请链接发给朋友，等他们连上来。'));
+    roster.replaceChildren(empty);
+  } else {
+    const frag = document.createDocumentFragment();
+    for (const p of players) {
+      const row = h('li', 'lobby-player');
+      row.style.setProperty('--pc', safeHex(p.color && p.color.hex));
+      row.append(h('span', 'avatar', initialOf(p.name)));
+      const info = h('div', 'lp-info');
+      info.append(h('b', '', p.name));
+      const small = `指挥官 ${String(p.number).padStart(2, '0')}${p.id === local ? ' · 你' : ''}`;
+      info.append(h('small', '', small));
+      row.append(info);
+      if (p.id === 'host') {
+        const crown = h('span', 'lp-crown');
+        crown.append(icon('crown'), h('span', '', '房主'));
+        crown.lastChild.style.fontSize = '10px';
+        row.append(crown);
+      } else {
+        const tag = h('span', 'lp-tag');
+        tag.append(h('i'), h('span', '', '已入席'));
+        row.append(tag);
+      }
+      frag.append(row);
+    }
+    roster.replaceChildren(frag);
+  }
+
+  const start = $('lobbyStartBtn');
+  const label = start.querySelector('span');
+  const hint = $('lobbyHint');
+  if (app.role === 'host') {
+    start.disabled = players.length < 2 || players.length > MAX_PLAYERS || app.engine.phase !== 'waiting';
+    label.textContent = '开始对局';
+    if (players.length < 2) hint.textContent = `还差 ${2 - players.length} 位指挥官。连上一位朋友就能开战。`;
+    else hint.textContent = '已经可以开战；也可以再等朋友入席。';
+  } else {
+    start.disabled = true;
+    label.textContent = '等待房主开战';
+    if (players.length < 2) hint.textContent = `还差 ${2 - players.length} 位指挥官。稍等一下，房主会开战。`;
+    else hint.textContent = '人齐了，等房主按下开始。';
+  }
+}
+
+/* ================================= arena UI ================================= */
+
+function defaultCursorIndex(view) {
+  if (!view || !view.w || !view.h || !Array.isArray(view.grid) || !view.me) return null;
+  let general = -1;
+  let own = -1;
+  for (let i = 0; i < view.grid.length; i++) {
+    const tile = view.grid[i];
+    if (!Array.isArray(tile)) continue;
+    const owner = tile[2] >= 0 ? view.players[tile[2]] : null;
+    if (!owner || owner.id !== view.me.id) continue;
+    if (tile[0] === TILE.GENERAL) { general = i; break; }
+    if (own < 0) own = i;
+  }
+  if (general >= 0) return general;
+  if (own >= 0) return own;
+  return Math.floor(view.h / 2) * view.w + Math.floor(view.w / 2);
+}
+
+function normalizeBoardCursor(view) {
+  if (!view || !view.me || !Number.isInteger(view.w) || !Number.isInteger(view.h) || !Array.isArray(view.grid)) {
+    app.cursor = null;
+    return null;
+  }
+  const count = Math.min(view.grid.length, view.w * view.h);
+  if (!Number.isInteger(app.cursor) || app.cursor < 0 || app.cursor >= count) {
+    app.cursor = defaultCursorIndex(view);
+  }
+  return app.cursor;
+}
+
+function focusBoard() {
+  if (app.screen !== 'arena') return;
+  const canvas = $('boardCanvas');
+  if (canvas) canvas.focus({ preventScroll: true });
+}
+
+function arenaFrame() {
+  if (app.screen !== 'arena' || !app.role) return null;
+  const view = app.role === 'host' ? hostView() : app.view;
+  if (!view || !view.w || !Array.isArray(view.grid) || !view.me) return null;
+  app.view = view;
+  return view;
+}
+
+function normalizeSelection(view) {
+  const s = app.selected;
+  if (!view || !view.me || !view.me.canAct) {
+    app.selected = null;
+    return null;
+  }
+  if (!Number.isInteger(s) || s < 0 || s >= view.grid.length) {
+    app.selected = null;
+    return null;
+  }
+  const tile = view.grid[s];
+  const ownerIdx = Array.isArray(tile) ? tile[2] : -1;
+  const owner = ownerIdx >= 0 ? view.players[ownerIdx] : null;
+  if (owner && owner.id === view.me.id) return s;
+  app.selected = null;
+  return null;
+}
+
+function guestOrHostElapsedMs() {
+  if (app.role === 'host') return hostElapsed();
+  const v = app.view;
+  if (!v) return 0;
+  if (v.phase !== 'playing') return app.viewElapsedMs || 0;
+  return (app.viewElapsedMs || 0) + (performance.now() - app.viewReceivedAt);
+}
+
+function updateArenaClock() {
+  if (app.screen !== 'arena' || !app.view) return;
+  $('matchTime').textContent = formatClock(guestOrHostElapsedMs());
+}
+
+function tileSelectionText(tile) {
+  if (tile[0] === TILE.GENERAL) return '我方主城';
+  if (tile[0] === TILE.CITY) return '我方城市';
+  return '我方领地';
+}
+
+function queueTargetLabel(view, target) {
+  const tile = Number.isInteger(target) ? view.grid[target] : null;
+  if (!Array.isArray(tile)) return '推进';
+  const ownerIdx = tile[2];
+  const owner = ownerIdx >= 0 ? view.players[ownerIdx] : null;
+  if (owner && owner.id === view.me.id) return '增援';
+  if (owner) return '进攻';
+  return tile[0] === TILE.CITY ? '攻城' : '推进';
+}
+
+function renderQueue(view, me) {
+  const queue = Array.isArray(me.queue) ? me.queue : [];
+  $('queueBadge').textContent = queue.length ? `${queue.length} 步待命` : '队列空闲';
+  $('queueCount').textContent = `${queue.length} / ${MAX_MOVE_QUEUE}`;
+  const list = $('queueList');
+  const frag = document.createDocumentFragment();
+  if (!queue.length) {
+    frag.append(h('p', 'empty-line', me.canAct
+      ? '队列为空。选一块 ≥2 兵的领地，再点相邻目标。'
+      : '本局已无法再下达新指令。'));
+  } else {
+    for (let i = 0; i < queue.length; i++) {
+      const op = queue[i] || {};
+      const from = Number.isInteger(op.from) && op.from >= 0 && op.from < view.grid.length ? op.from : -1;
+      const to = Number.isInteger(op.to) && op.to >= 0 && op.to < view.grid.length ? op.to : -1;
+      const item = h('div', 'queue-item');
+      item.append(h('span', 'qi-num', '#' + String(i + 1).padStart(2, '0')));
+      item.append(h('span', 'qi-path', from >= 0 ? coordLabel(from, view.w) : '—'));
+      item.append(h('span', 'qi-arrow', '→'));
+      item.append(h('span', 'qi-path', to >= 0 ? coordLabel(to, view.w) : '—'));
+      item.append(h('span', 'qi-meta', `${i === 0 ? '下一拍' : `第 ${i + 1} 拍`} · ${queueTargetLabel(view, to)}`));
+      frag.append(item);
+    }
+  }
+  list.replaceChildren(frag);
+  if (queue.length && list.scrollHeight > list.clientHeight) list.scrollTop = list.scrollHeight;
+  $('undoQueueBtn').disabled = !me.canAct || !queue.length;
+  $('clearQueueBtn').disabled = !me.canAct || !queue.length;
+}
+
+function renderLeaderboard(view, me) {
+  const ranked = [...view.players].sort((a, b) =>
+    (Number(b.alive) - Number(a.alive)) ||
+    ((Number(b.army) || 0) - (Number(a.army) || 0)) ||
+    ((Number(b.land) || 0) - (Number(a.land) || 0)) ||
+    (a.number - b.number));
+  const frag = document.createDocumentFragment();
+  ranked.forEach((p, index) => {
+    const row = h('li', 'lb-row' + (p.id === me.id ? ' is-me' : '') + (!p.alive ? ' is-dead' : ''));
+    row.style.setProperty('--pc', safeHex(p.color && p.color.hex));
+    row.title = `${p.name} · ${p.army || 0} 兵 · ${p.land || 0} 格 · 击杀 ${p.kills || 0}`;
+    row.append(h('span', 'lb-rank', String(index + 1).padStart(2, '0')));
+    row.append(h('span', 'lb-avatar', initialOf(p.name)));
+    const info = h('span', 'lb-info');
+    info.append(h('span', 'lb-name', p.name));
+    if (p.id === 'host') info.append(icon('crown', 'lb-crown'));
+    let tag = '';
+    if (p.spectator) tag = '观战';
+    else if (p.id === me.id) tag = '你';
+    else if (!p.alive) tag = '出局';
+    info.append(h('span', 'lb-tag', tag));
+    row.append(info);
+    const army = h('span', 'lb-army');
+    army.append(h('b', '', String(p.army || 0)), h('span', '', `${p.land || 0} 格`));
+    row.append(army);
+    frag.append(row);
+  });
+  $('leaderboard').replaceChildren(frag);
+}
+
+function renderSelection(view, me, myColor) {
+  const box = $('selectionBox');
+  const glyph = box.querySelector('use');
+  const title = box.querySelector('b');
+  const desc = box.querySelector('span');
+  const sel = app.selected;
+  const tile = Number.isInteger(sel) ? view.grid[sel] : null;
+  box.style.setProperty('--pc', myColor);
+  if (!Array.isArray(tile)) {
+    box.className = 'selection-box empty';
+    glyph.setAttribute('href', '#i-shield');
+    title.textContent = '还没有选中领地';
+    desc.textContent = me.canAct
+      ? '点选色块，或移动光标后按 Enter。'
+      : (me.spectator ? '你正在观战，下一局会自动入场。' : '本局已无法下达新指令。');
+    return;
+  }
+  box.className = 'selection-box filled';
+  glyph.setAttribute('href', tile[0] === TILE.GENERAL ? '#i-crown' : '#i-shield');
+  title.textContent = `${tileSelectionText(tile)} · ${coordLabel(sel, view.w)}`;
+  const army = tile[1] || 0;
+  desc.textContent = army >= 2
+    ? `${army} 兵驻守 · 可派出 ${army - 1} 兵`
+    : `仅 ${army} 兵驻守 · 至少 2 兵才能出兵`;
+}
+
+function renderEndOverlay(view, me) {
+  const overlay = $('endOverlay');
+  const ended = view.phase === 'ended';
+  overlay.hidden = !ended;
+  if (!ended) return;
+  const winner = view.winner;
+  const isWinner = Boolean(winner && winner.id === me.id);
+  const myRow = view.players.find((p) => p.id === me.id);
+  const emblem = $('endEmblem');
+  emblem.className = 'end-emblem' + (isWinner ? '' : ' dim');
+  emblem.replaceChildren(icon('crown'));
+
+  if (winner) {
+    $('endKicker').textContent = isWinner
+      ? 'VICTORY · 你是最后的胜者'
+      : (winner.id === 'host' ? 'DEFEAT · 房主守住了战场' : 'DEFEAT · 本局已有胜者');
+    $('endTitle').textContent = isWinner ? '主城尚在，战场归你。' : `${winner.name} 赢下了这一局。`;
+    if (me.spectator) $('endDesc').textContent = '你这一局在观战席。下一局会自动上场。';
+    else if (!me.alive) $('endDesc').textContent = '你的主城已经失守。等房主开启下一局，再拿回来。';
+    else $('endDesc').textContent = '下一局会重新发牌。在线玩家都会留在战场上，观战席上的朋友也会自动入场。';
+  } else {
+    $('endKicker').textContent = 'DRAW · 战至最后';
+    $('endTitle').textContent = '战至最后，无人幸存。';
+    $('endDesc').textContent = '下一局会重新发牌，主城与领地全部重置。';
+  }
+  const frag = document.createDocumentFragment();
+  for (const [value, label] of [
+    [String(view.round).padStart(2, '0'), '本局局数'],
+    [String(view.tick), '总计拍数'],
+    [String(myRow ? myRow.kills || 0 : 0), '我的击杀'],
+  ]) {
+    const stat = h('div', 'end-stat');
+    stat.append(h('b', '', value), h('span', '', label));
+    frag.append(stat);
+  }
+  $('endStats').replaceChildren(frag);
+  $('rematchBtn').hidden = !(app.role === 'host');
+  $('rematchHint').textContent = app.role === 'host'
+    ? '会带着所有在线玩家重开；观战席上的朋友也能上场。'
+    : '等待房主开启下一局。';
+}
+
+function renderLog(entries) {
+  const log = Array.isArray(entries) ? entries : [];
+  const key = log.map((e) => e.id).join(',') || 'empty';
+  const pane = $('logPane');
+  if (key !== lastLogKey) {
+    lastLogKey = key;
+    const frag = document.createDocumentFragment();
+    if (!log.length) {
+      frag.append(h('p', 'empty-line', '等待第一份战报。'));
+    } else {
+      for (const entry of log) {
+        const tone = /^[a-z-]+$/.test(entry.tone || '') ? entry.tone : 'info';
+        const item = h('div', 'log-item' + (tone === 'info' || tone === 'muted' ? '' : ` tone-${tone}`));
+        item.append(h('span', 'log-mark'), h('span', 'log-text', String(entry.text || '')));
+        frag.append(item);
+      }
+    }
+    pane.replaceChildren(frag);
+  }
+  if (app.tab === 'log') pane.scrollTop = pane.scrollHeight;
+}
+
+function updateUnreadTag() {
+  const node = $('chatUnread');
+  node.hidden = app.unread <= 0;
+  node.textContent = app.unread > 99 ? '99+' : String(app.unread);
+}
+
+function makeChatEntry(from, name, color, text) {
+  return {
+    id: `${Date.now()}-${++app.chatSeq}`,
+    from,
+    name,
+    color,
+    text,
+    at: Date.now(),
+  };
+}
+
+function pushChat(entry) {
+  if (!entry || typeof entry !== 'object') return;
+  const id = String(entry.id ?? '');
+  if (!id || app.chat.some((e) => e.id === id)) return;
+  const clean = {
+    id: id.slice(0, 60),
+    from: String(entry.from ?? '').slice(0, 80),
+    name: cleanName(entry.name, '指挥官'),
+    color: safeHex(entry.color),
+    text: cleanChatText(entry.text),
+    at: Number(entry.at) || Date.now(),
+  };
+  if (!clean.text) return;
+  app.chat.push(clean);
+  if (app.chat.length > MAX_CHAT) app.chat.splice(0, app.chat.length - MAX_CHAT);
+  if (!(app.screen === 'arena' && app.tab === 'chat')) app.unread = Math.min(99, app.unread + 1);
+  renderChat();
+  updateUnreadTag();
+}
+
+function renderChat() {
+  const box = $('chatMessages');
+  const key = app.chat.map((e) => e.id).join(',') || `empty-${app.role || 'none'}`;
+  if (key !== lastChatKey) {
+    lastChatKey = key;
+    const frag = document.createDocumentFragment();
+    if (!app.chat.length) {
+      frag.append(h('div', 'chat-empty', '战场很安静。发一条消息，打个招呼吧。'));
+    } else {
+      for (const entry of app.chat) {
+        const mine = entry.from === localId();
+        const row = h('div', 'chat-item' + (mine ? ' mine' : ''));
+        row.style.setProperty('--pc', safeHex(entry.color));
+        const who = h('span', 'chat-who', initialOf(entry.name));
+        const main = h('div', 'chat-main');
+        main.append(h('span', 'chat-name', entry.name + (mine ? ' · 你' : '')));
+        main.append(h('span', 'chat-text', entry.text));
+        row.append(who, main);
+        frag.append(row);
+      }
+    }
+    box.replaceChildren(frag);
+  }
+  if (app.tab === 'chat') box.scrollTop = box.scrollHeight;
+  updateUnreadTag();
+}
+
+function switchTab(tab) {
+  app.tab = tab === 'chat' ? 'chat' : 'log';
+  const isChat = app.tab === 'chat';
+  $('tabLogBtn').classList.toggle('active', !isChat);
+  $('tabChatBtn').classList.toggle('active', isChat);
+  $('tabLogBtn').setAttribute('aria-selected', String(!isChat));
+  $('tabChatBtn').setAttribute('aria-selected', String(isChat));
+  $('logPane').hidden = isChat;
+  $('chatPane').hidden = !isChat;
+  if (isChat) {
+    app.unread = 0;
+    renderChat();
+  } else {
+    renderLog(app.view ? app.view.log : []);
+  }
+  updateUnreadTag();
+}
+
+function renderArena() {
+  if (app.screen !== 'arena' || !app.role) return;
+  const v = app.role === 'host' ? hostView() : app.view;
+  if (!v || !v.w || !Array.isArray(v.grid) || !v.me) return;
+  app.view = v;
+  normalizeSelection(v);
+  normalizeBoardCursor(v);
+  const me = v.me;
+  const myColor = safeHex(me.color && me.color.hex);
+  const myRow = v.players.find((p) => p.id === me.id);
+
+  const arena = $('arenaView');
+  arena.dataset.phase = v.phase;
+  $('phaseLabel').textContent = v.phase === 'ended' ? '本局已结束' : '对局进行中';
+  $('roundNumber').textContent = String(v.round).padStart(2, '0');
+  $('tickChip').textContent = `TICK ${v.tick}`;
+  const hostPlayer = v.players.find((p) => p.id === 'host');
+  $('hostNameLabel').textContent = hostPlayer ? hostPlayer.name : '—';
+
+  const indicator = $('turnIndicator');
+  let indicatorClass = 'turn-indicator';
+  let indicatorText = '可以行动 · 每 200ms 一拍';
+  if (v.phase === 'ended') {
+    indicatorText = '本局结束';
+  } else if (!me.alive && !me.spectator) {
+    indicatorClass += ' dead';
+    indicatorText = '已出局 · 观战中';
+  } else if (me.spectator) {
+    indicatorClass += ' spectating';
+    indicatorText = '观战席 · 全图可见';
+  }
+  indicator.className = indicatorClass;
+  indicator.querySelector('span').textContent = indicatorText;
+
+  $('boardTitle').textContent = v.phase === 'playing' && !me.canAct
+    ? (me.spectator ? '观战席 · 全图可见' : '你已出局 · 全图可见')
+    : '占领战场，守住主城';
+  const alertText = v.phase === 'playing' ? (me.lastError || app.localAlert || '') : '';
+  const alertNode = $('boardAlert');
+  alertNode.hidden = !alertText;
+  alertNode.textContent = alertText;
+
+  const sel = app.selected;
+  const selectedTile = Number.isInteger(sel) ? v.grid[sel] : null;
+  let tipText;
+  if (v.phase === 'ended') tipText = '本局已经结束。等房主开启下一局。';
+  else if (me.spectator) tipText = '你正在观战，下一局会自动入场。全图可见。';
+  else if (!me.alive) tipText = '你的主城已被攻占，正在观战本局。全图可见。';
+  else if (Array.isArray(selectedTile)) {
+    const army = selectedTile[1] || 0;
+    tipText = army < 2
+      ? '这块领地不足 2 兵，先攒兵或用方向键换一块领地。'
+      : `已选中 ${coordLabel(sel, v.w)} · ${army} 兵。点击相邻目标，或移动光标后按 Enter。`;
+  } else tipText = '先选一块我方领地：点击色块，或移动光标后按 Enter。';
+  $('boardTip').querySelector('span').textContent = tipText;
+  const cursorCoord = Number.isInteger(app.cursor) ? coordLabel(app.cursor, v.w) : '—';
+  $('boardCanvas').setAttribute('aria-label', me.canAct
+    ? `将军棋对战地图。键盘光标位于 ${cursorCoord}。方向键或 WASD 移动，Enter 选择我方领地或确认相邻目标出兵，Esc 取消选中。也可以用鼠标点击。`
+    : '将军棋对战地图。你正在观战或本局已无法行动，鼠标与键盘不能修改棋盘。');
+
+  renderSelection(v, me, myColor);
+  renderQueue(v, me);
+  renderLeaderboard(v, me);
+  renderEndOverlay(v, me);
+  renderLog(v.log);
+  renderChat();
+
+  if (board && (lastBoardView !== v || lastBoardSelected !== app.selected || lastBoardView === null)) {
+    lastBoardView = v;
+    lastBoardSelected = app.selected;
+    board.setState(v, app.selected, app.cursor);
+  } else if (board) {
+    board.setState(v, app.selected, app.cursor);
+  }
+  updateArenaClock();
+}
+
+/* ================================= actions ================================= */
+
+function hostAction(kind, extra = {}) {
+  if (app.role !== 'host' || !app.engine) return { ok: false, error: '当前不是房主' };
+  let result;
+  if (kind === 'queue') result = app.engine.enqueue('host', extra.from, extra.to);
+  else if (kind === 'undo') result = app.engine.cancelQueue('host', false) ? { ok: true } : { ok: false, error: '当前不能撤回指令' };
+  else if (kind === 'clear') result = app.engine.cancelQueue('host', true) ? { ok: true } : { ok: false, error: '当前不能清空队列' };
+  else result = { ok: false, error: '未知行动' };
+
+  if (result.ok) {
+    app.localAlert = '';
+    syncHostAfterChange();
+  } else {
+    app.localAlert = result.error || '这条指令没有执行';
+    if (app.screen === 'arena') renderArena();
+  }
+  return result;
+}
+
+function sendAction(action) {
+  if (app.role === 'host') {
+    if (action.kind === 'queue') hostAction('queue', action);
+    else if (action.kind === 'undo' || action.kind === 'clear') hostAction(action.kind);
+    return;
+  }
+  if (app.role !== 'guest') return;
+  const g = app.guest;
+  if (!g || !g.active || !g.dc || !g.dcOpen || !g.joined) {
+    app.localAlert = '直连还没有准备好，稍等片刻再试。';
+    if (app.screen === 'arena') renderArena();
+    return;
+  }
+  const id = ++g.actionId;
+  app.localAlert = '';
+  if (!dcSend(g.dc, { t: 'action', id, action })) {
+    app.localAlert = '这条指令没能发出去，请检查连接后再试。';
+    if (app.screen === 'arena') renderArena();
+  }
+}
+
+function handleTileClick(index) {
+  if (app.screen !== 'arena' || !app.role) return;
+  const v = app.role === 'host' ? hostView() : app.view;
+  if (!v || !v.w || !Array.isArray(v.grid) || !v.me) return;
+  app.view = v;
+  const me = v.me;
+  if (!Number.isInteger(index) || index < 0 || index >= v.grid.length) return;
+  app.cursor = index;
+  if (!me.canAct) {
+    app.localAlert = v.phase === 'ended'
+      ? '本局已结束，等待房主开启下一局。'
+      : (me.spectator ? '你正在观战，下一局会自动入场。' : '你已出局，正在观战本局。');
+    renderArena();
+    return;
+  }
+
+  const tile = v.grid[index];
+  if (!Array.isArray(tile)) {
+    app.localAlert = '战争迷雾里看不真切，暂时不能把这里选作目标。';
+    renderArena();
+    return;
+  }
+  const ownerIdx = tile[2];
+  const owner = ownerIdx >= 0 ? v.players[ownerIdx] : null;
+  const own = Boolean(owner && owner.id === me.id);
+  if (own) {
+    app.selected = index;
+    app.localAlert = (tile[1] || 0) < 2 ? '这块领地不足 2 兵，先等它增长或换一块。' : '';
+    renderArena();
+    return;
+  }
+
+  if (!Number.isInteger(app.selected)) {
+    app.localAlert = '请先选择一块我方领地，再指定相邻目标。';
+    renderArena();
+    return;
+  }
+  const source = v.grid[app.selected];
+  if (!Array.isArray(source) || source[1] < 2) {
+    app.localAlert = '出发领地不足 2 兵，先等它增长或换一块领地。';
+    renderArena();
+    return;
+  }
+  const sx = app.selected % v.w, sy = Math.floor(app.selected / v.w);
+  const tx = index % v.w, ty = Math.floor(index / v.w);
+  if (sx + sy * v.w === index || Math.abs(sx - tx) + Math.abs(sy - ty) !== 1) {
+    app.localAlert = '只能向上下左右相邻的一格出兵。';
+    renderArena();
+    return;
+  }
+  if ((me.queue || []).some((op) => op.from === app.selected)) {
+    app.localAlert = '这块领地已经有一条待执行指令。等下一拍再出兵。';
+    renderArena();
+    return;
+  }
+  if ((me.queue || []).length >= MAX_MOVE_QUEUE) {
+    app.localAlert = `出兵队列已满（最多 ${MAX_MOVE_QUEUE} 步）。先撤回或清空一些。`;
+    renderArena();
+    return;
+  }
+  app.localAlert = '';
+  sendAction({ kind: 'queue', from: app.selected, to: index });
+  if (app.role === 'guest') renderArena();
+}
+
+function moveBoardCursor(dx, dy) {
+  const view = arenaFrame();
+  if (!view || !view.me.canAct) return false;
+  const cursor = normalizeBoardCursor(view);
+  if (!Number.isInteger(cursor)) return false;
+  const col = cursor % view.w;
+  const row = Math.floor(cursor / view.w);
+  const nextCol = Math.max(0, Math.min(view.w - 1, col + dx));
+  const nextRow = Math.max(0, Math.min(view.h - 1, row + dy));
+  app.cursor = nextRow * view.w + nextCol;
+  renderArena();
+  return true;
+}
+
+function isTextEntryTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.isContentEditable) return true;
+  return Boolean(target.closest('textarea, select, input:not([type="button"]):not([type="submit"]):not([type="checkbox"]):not([type="range"])'));
+}
+
+function isNativeControl(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('button, a[href], input, select, textarea, summary, [role="button"], [contenteditable="true"]'));
+}
+
+function handleBoardKeyboard(event) {
+  if (!app.role || app.screen !== 'arena' || event.defaultPrevented || event.isComposing) return;
+  const target = event.target;
+  const textEntry = isTextEntryTarget(target);
+
+  if (event.key === 'Escape') {
+    if (textEntry) {
+      event.preventDefault();
+      target.blur();
+      focusBoard();
+      return;
+    }
+    if (Number.isInteger(app.selected)) {
+      event.preventDefault();
+      app.selected = null;
+      app.localAlert = '';
+      renderArena();
+      focusBoard();
+    }
+    return;
+  }
+  if (textEntry) return;
+
+  const plain = !event.ctrlKey && !event.altKey && !event.metaKey;
+  const code = event.code || '';
+  let dx = 0;
+  let dy = 0;
+  if (plain) {
+    if (event.key === 'ArrowLeft' || code === 'KeyA') dx = -1;
+    else if (event.key === 'ArrowRight' || code === 'KeyD') dx = 1;
+    else if (event.key === 'ArrowUp' || code === 'KeyW') dy = -1;
+    else if (event.key === 'ArrowDown' || code === 'KeyS') dy = 1;
+  }
+  if (dx || dy) {
+    const view = arenaFrame();
+    if (!view || !view.me.canAct) return;
+    event.preventDefault();
+    // 到达棋盘边缘仍吞掉方向键，页面不会突然滚动。
+    moveBoardCursor(dx, dy);
+    focusBoard();
+    return;
+  }
+
+  const view = arenaFrame();
+  if (!view || !view.me.canAct) return;
+
+  if (event.key === 'Enter' || event.key === ' ') {
+    if (event.repeat || isNativeControl(target)) return;
+    event.preventDefault();
+    normalizeBoardCursor(view);
+    handleTileClick(app.cursor);
+    focusBoard();
+    return;
+  }
+
+  if (plain && code === 'KeyZ') {
+    event.preventDefault();
+    if (event.repeat) return;
+    const queue = Array.isArray(view.me.queue) ? view.me.queue : [];
+    if (!queue.length) {
+      app.localAlert = event.shiftKey ? '队列已是空的，无需清空。' : '没有待执行的指令可以撤回。';
+      renderArena();
+      return;
+    }
+    sendAction({ kind: event.shiftKey ? 'clear' : 'undo' });
+    focusBoard();
+    return;
+  }
+
+  if (plain && code === 'KeyT' && !event.repeat) {
+    event.preventDefault();
+    switchTab('chat');
+    $('chatInput').focus();
+  }
+}
+
+function sendChat() {
+  if (app.screen !== 'arena' || !app.role) return;
+  const input = $('chatInput');
+  const text = cleanChatText(input.value);
+  if (!text) { input.focus(); return; }
+  if (app.role === 'host') {
+    const p = app.engine && app.engine.players.get('host');
+    if (!p) return;
+    const entry = makeChatEntry('host', p.name, p.color.hex, text);
+    input.value = '';
+    pushChat(entry);
+    for (const peer of app.host.peers.values()) {
+      if (peer.joined && peer.dc) dcSend(peer.dc, { t: 'chat', entry });
+    }
+  } else {
+    const g = app.guest;
+    if (!g || !g.active || !g.dcOpen || !g.dc) {
+      toast('直连还没有准备好，稍后再发。', 'error');
+      return;
+    }
+    if (!dcSend(g.dc, { t: 'chat', text })) {
+      toast('消息没有发出去，请检查连接。', 'error');
+      return;
+    }
+    input.value = '';
+  }
+  input.focus();
+}
+
+/* ================================= boot ================================= */
+
+let wasHiddenWhileHosting = false;
+
+function bindEvents() {
+  $('hostName').addEventListener('input', () => {
+    updateNameCount($('hostName'));
+    setInlineError($('landingError'), '');
+  });
+  $('hostName').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      createRoom();
+    }
+  });
+  $('createBtn').addEventListener('click', createRoom);
+  $('guestName').addEventListener('input', () => {
+    updateNameCount($('guestName'));
+    setInlineError($('joinError'), '');
+  });
+  $('guestName').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      joinRoomFromForm();
+    }
+  });
+  $('joinBtn').addEventListener('click', joinRoomFromForm);
+  $('lobbyStartBtn').addEventListener('click', startHostRound);
+  $('rematchBtn').addEventListener('click', startHostRound);
+  $('exitBtn').addEventListener('click', requestExit);
+  $('connectBackBtn').addEventListener('click', leaveToLanding);
+  $('retryJoinBtn').addEventListener('click', retryGuestJoin);
+  $('copyCodeBtn').addEventListener('click', copyRoomCode);
+  $('copyLinkBtn').addEventListener('click', copyInviteLink);
+  $('inviteLink').addEventListener('click', () => $('inviteLink').select());
+  $('undoQueueBtn').addEventListener('click', () => sendAction({ kind: 'undo' }));
+  $('clearQueueBtn').addEventListener('click', () => sendAction({ kind: 'clear' }));
+  $('tabLogBtn').addEventListener('click', () => switchTab('log'));
+  $('tabChatBtn').addEventListener('click', () => switchTab('chat'));
+  $('chatForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    sendChat();
+  });
+  document.addEventListener('keydown', handleBoardKeyboard);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (app.role === 'host' && app.engine && app.engine.phase === 'playing') wasHiddenWhileHosting = true;
+      return;
+    }
+    if (wasHiddenWhileHosting) {
+      wasHiddenWhileHosting = false;
+      toast('你刚才切走了标签页。房主页面需要在比赛时保持在前台，否则对局节奏会变慢。', 'error');
+    }
+  });
+}
+
+function initFromAddress() {
+  const room = String(qs.get('room') || '').trim().toUpperCase();
+  if (room) {
+    if (ROOM_RE.test(room)) {
+      app.pendingRoom = room;
+      $('joinCode').textContent = room;
+      showScreen('join');
+    } else {
+      showScreen('landing');
+      setInlineError($('landingError'), '邀请链接里的房间代码不完整或已经失效。请向房主再要一条新的邀请链接。');
+    }
+    return;
+  }
+  // ?hosting=... 只用于刷新时保留地址痕迹；新房间会覆盖它，直接回到入口即可。
+  showScreen('landing');
+}
+
+function init() {
+  const saved = typableName(readSavedName());
+  $('hostName').value = saved;
+  $('guestName').value = saved;
+  updateNameCount($('hostName'));
+  updateNameCount($('guestName'));
+  board = createBoard($('boardCanvas'), { onPick: handleTileClick });
+  // 轻量验收钩子：只读状态与棋盘实例，方便自动化检查，不参与游戏逻辑。
+  window.__generalsLab = { app, board };
+  bindEvents();
+  switchTab('log');
+  initFromAddress();
+  window.setInterval(updateArenaClock, 250);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+  init();
+}

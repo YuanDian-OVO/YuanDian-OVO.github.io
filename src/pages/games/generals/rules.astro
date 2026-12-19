@@ -1,0 +1,70 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  { id: 'start', title: '开一间房，等朋友来敲门', html: `
+    <p>将军棋是一场 <strong>2–8 位真人联机</strong>的即时策略对弈。无需下载或注册：打开 <a href="/games/generals/">将军棋</a>，输入指挥官名并创建房间，把邀请链接或 6 位房间码发给朋友。</p>
+    <p>朋友打开邀请链接后仍需填写自己的指挥官名并点「加入房间」，不会自动占座。至少两位玩家在线时由房主点击「开始对局」。对局中加入的人先坐观战席，下一局一起上场。</p>
+    <p class="rule-tip">这是电脑端游戏。请使用桌面 Chromium / Edge 等支持 WebRTC DataChannel 的浏览器；房主页面在对局中请保持前台。</p>` },
+  { id: 'map', title: '地图、领地与增长', html: `
+    <p>地图会按开局人数生成：2 人 <strong>30×16</strong>、4 人 <strong>36×19</strong>、6 人 <strong>42×22</strong>、8 人 <strong>48×25</strong>。地图上有普通领地、城市、主城与不可通行的山；开局时每人拥有一座 10 兵的主城，中立城市有 20–40 兵，其余格子没有驻军。</p>
+    <table><thead><tr><th>领地</th><th>增长节奏</th><th>说明</th></tr></thead><tbody><tr><td>普通领地</td><td>每 38 拍 +1 兵</td><td>一方仍然拥有的普通格</td></tr><tr><td>城市 / 主城</td><td>每 3 拍 +1 兵</td><td>中立城市也能派兵占领；被攻下的主城会变成普通城市</td></tr></tbody></table>
+    <p>200ms 为一拍。每拍开始时先结算队列中的一步，再按拍数增长。已出局或正在观战的玩家不会执行队列。</p>` },
+  { id: 'orders', title: '选格、出兵与队列', html: `
+    <ol>
+      <li><strong>选源格：</strong>选择一块属于自己、且至少有 <strong>2 兵</strong>的领地。</li>
+      <li><strong>选目标：</strong>目标必须与源格上下左右相邻，山不可通行。传给相邻友方格会合并兵力；传给其他领地就是出兵。</li>
+      <li><strong>排队：</strong>每条指令占用「源格」的位置，同一源格在队列里只能有一条待执行指令；队列最多 <strong>60 步</strong>。每拍每人只执行队首一步。</li>
+    </ol>
+    <p>出兵时源格最少留下 1 兵，其余全部出发。如果目标原有兵力是 <strong>0</strong> 或严格少于来兵，就会占领目标；相等或更多则守方留下，进攻兵力全部消耗。若这一拍指令失效（例如源格已经易主或只剩 1 兵），该玩家的整条队列会停止并清空。</p>
+    <p>选中后可以撤回队尾一步或清空全部未执行指令；只有尚未执行的指令才能撤回。</p>` },
+  { id: 'capital', title: '主城、接管与胜负', html: `
+    <p>攻破一位玩家的主城时，该玩家立即出局。你接管其在其他位置的全部领地并将其兵力减半（向上取整）；刚被攻下的主城变成城市，留下的守军按剩余来兵减半（向上取整）。攻下普通城市或中立城市时，剩余来兵会成为新的守军。</p>
+    <p>当场上只剩一位仍存活且在线的主战玩家时，他赢得这一局。若最后没有人存活，则本局平局。</p>
+    <p>对局中有人掉线会被移出本局：其领地和主城变为无主，原有守军至少保留 1，主城降为普通城市。其余玩家继续对局。观战者不能发指令，但可以查看完整战局和聊天。</p>
+    <p>房主可以点击「再来一局」，所有在线玩家带着原座位进入下一局并重新生成地图。</p>` },
+  { id: 'fog', title: '战争迷雾与视野', html: `
+    <p>对局进行中，每位参赛者能看到自己每块领地及其上下左右相邻的一圈格子。可见格会显示类型、兵力与归属；其他位置只显示迷雾，以及山或城市的轮廓，不泄露归属和兵力。</p>
+    <p>观战者和已出局的玩家可以查看完整地图。房主浏览器持有完整棋盘并负责权威结算；每位访客只会收到按自己视野裁剪过的战局快照。</p>` },
+  { id: 'controls', title: '桌面操作与键位', html: `
+    <p>进入对局后棋盘会自动接管焦点。鼠标点选我方领地，再点相邻目标格即可排队。</p>
+    <table><thead><tr><th>按键</th><th>操作</th></tr></thead><tbody>
+      <tr><td><kbd>方向键</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>在棋盘上移动光标</td></tr>
+      <tr><td><kbd>Enter</kbd> 或 <kbd>空格</kbd></td><td>选中我方领地；光标在相邻目标上时出兵</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>取消选择；在聊天框内则返回棋盘</td></tr>
+      <tr><td><kbd>Z</kbd> / <kbd>Shift</kbd>+<kbd>Z</kbd></td><td>撤回队尾一步 / 清空未执行队列</td></tr>
+      <tr><td><kbd>T</kbd></td><td>把焦点移到聊天输入框</td></tr>
+    </tbody></table>
+    <p>在聊天框打字时不会触发棋盘快捷键；来客的键盘指令同样发送到房主浏览器结算。</p>` },
+  { id: 'network', title: '联机方式与目前的边界', html: `
+    <p>将军棋采用「房主电脑当服务器，访客通过 WebRTC 直连房主」的方式。信令服务只转发短命房间码、SDP 与 ICE，不保存棋盘、成绩或账号。主站和独立试玩页都可以作为入口，邀请链接会保留当前入口地址。</p>
+    <p class="rule-tip"><strong>目前只有 STUN，没有 TURN 中继。</strong>同一 Wi-Fi 或普通家庭网络更容易直连；公司、校园网或严格对称 NAT 可能协商失败。本机测试通过不代表所有跨公网组合都能穿透。</p>
+    <ul>
+      <li>暂时没有断线续玩：刷新房主页面需要重建房间；对局中访客掉线会被移出本局。</li>
+      <li>房间创建后约 3 小时到期。</li>
+      <li>规则引擎与界面目前包含基础领地战、战争迷雾、出兵队列、聊天、观战与重赛；不含特殊城、强化药水、组队、AI 或观战回放。</li>
+      <li>电脑端专属，暂不适配手机或窄屏；建议窗口宽度至少 1100px。</li>
+    </ul>` },
+];
+---
+
+<RulePage
+  title="将军棋 · 规则"
+  lede="每一拍都要做选择：扩张、佯攻，或者把全部兵力压向对方的主城。"
+  description="将军棋：2–8 位真人的桌面联机即时策略。选择领地和相邻目标出兵，理解增长、战争迷雾、主城接管与胜负条件。"
+  path="/games/generals/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/generals/', label: '将军棋' }]}
+  sections={sections}
+  back={{ href: '/games/generals/', label: '回到战场' }}
+  aside="<p>棋盘状态保存在房主浏览器中，对局与聊天通过 WebRTC DataChannel 在玩家之间直连。信令服务不保存棋盘或成绩。</p>"
+/>
+
+<style is:global>
+  .rule-toc a[href^="#"], .rule-foot .tt-btn { min-height:44px; }
+  .rule-html table { width:100%; border-collapse:collapse; margin:18px 0; font-size:16px; }
+  .rule-html th,.rule-html td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--line); overflow-wrap:anywhere; vertical-align:top; }
+  .rule-html th { font-weight:650; }
+  .rule-html code, .rule-html kbd { overflow-wrap:anywhere; }
+  .rule-html kbd { display:inline-block; min-width:1.8em; margin:1px 2px; padding:2px 7px; text-align:center; font:600 .82em/1.55 var(--font-mono); color:var(--ink); background:var(--paper-3); border:1px solid var(--line); border-radius:7px; }
+  @media(max-width:480px) { .rule-html th,.rule-html td { padding:9px 5px; } }
+</style>
