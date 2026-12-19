@@ -80,20 +80,15 @@ function hasV(walls, r, c) {
 }
 
 /**
- * 两面墙是否冲突：同向重叠，或十字交叉。
- *
- * 用「角点坐标」推导。墙占两格，所以：
- *   横墙 (r,c) 固定角点行 r+1，跨角点列 [c, c+2]；
- *   竖墙 (r,c) 固定角点列 c+1，跨角点行 [r, r+2]。
- * 两墙交叉 ⇔ 各自的固定线落在对方的跨度里，化简后两个方向都是
- *   |w.r - r| <= 1 && |w.c - c| <= 1（与横竖次序无关）。
+ * 两面墙是否冲突：同向重叠，或横竖墙在中点十字交叉。
+ * 墙可以首尾相接、贴边或拐角相邻；只禁止墙体本身重叠/交叉。
  */
 export function wallConflicts(walls, r, c, o) {
   for (const w of walls) {
     if (w.o === o) {
       if (o === 'h' && w.r === r && Math.abs(w.c - c) <= 1) return true;
       if (o === 'v' && w.c === c && Math.abs(w.r - r) <= 1) return true;
-    } else if (Math.abs(w.r - r) <= 1 && Math.abs(w.c - c) <= 1) {
+    } else if (w.r === r && w.c === c) {
       return true;
     }
   }

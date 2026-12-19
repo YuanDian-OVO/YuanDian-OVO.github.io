@@ -59,7 +59,21 @@ check('同向重叠冲突', wallConflicts([{ r: 4, c: 3, o: 'h' }], 4, 4, 'h'));
 check('同向相邻不冲突', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 4, 5, 'h'));
 check('十字交叉冲突（横后竖）', wallConflicts([{ r: 4, c: 3, o: 'h' }], 4, 3, 'v'));
 check('十字交叉冲突（竖后横）', wallConflicts([{ r: 4, c: 3, o: 'v' }], 4, 3, 'h'));
-check('不相邻的横竖墙不冲突', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 6, 3, 'v'));
+check('不相交的横竖墙不冲突', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 6, 3, 'v'));
+check('横竖墙端点对角相接不冲突（右下）', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 3, 4, 'v'));
+check('横竖墙端点对角相接不冲突（左上）', !wallConflicts([{ r: 4, c: 3, o: 'v' }], 5, 2, 'h'));
+check('横竖墙端点相接成 T 形不冲突（竖墙贴上侧）', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 3, 3, 'v'));
+check('横竖墙端点相接成 T 形不冲突（竖墙贴下侧）', !wallConflicts([{ r: 4, c: 3, o: 'h' }], 5, 3, 'v'));
+check('横竖墙端点相接成 T 形不冲突（横墙贴左端）', !wallConflicts([{ r: 4, c: 3, o: 'v' }], 4, 2, 'h'));
+check('横竖墙端点相接成 T 形不冲突（横墙贴右端）', !wallConflicts([{ r: 4, c: 3, o: 'v' }], 4, 4, 'h'));
+
+let corner = createState();
+corner.walls.push({ r: 4, c: 3, o: 'h' });
+corner.turn = 0;
+const cornerMoves = legalMoves(corner, 0);
+check('对角贴墙的竖墙是合法着法', cornerMoves.some((m) => m.t === 'w' && m.o === 'v' && m.r === 3 && m.c === 4));
+const afterCorner = applyChecked(corner, 0, { t: 'w', r: 3, c: 4, o: 'v' });
+check('对角贴墙的竖墙可实际落子', !!afterCorner && afterCorner.walls.length === 2);
 
 console.log('墙挡路');
 let w = createState();
