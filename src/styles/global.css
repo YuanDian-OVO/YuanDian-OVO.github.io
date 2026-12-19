@@ -1921,6 +1921,40 @@ html[data-density='compact'] .hall-foot {
   color: var(--accent);
 }
 
+/* ---------- 21. Quiet game shell ----------
+   减少重复的色条、厚重标题栏和留白，把注意力留给游戏本体。 */
+.game-page-shell .tt {
+  gap: 20px;
+  margin-top: 20px;
+}
+.game-page-shell .tt-panel {
+  border-top-width: 1px;
+  border-top-color: var(--line);
+  border-radius: 8px;
+}
+.game-page-shell .tt-head {
+  padding: 11px 14px;
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+}
+.game-page-shell .prose-tool {
+  padding-top: 22px;
+}
+.game-page-shell .credit {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 680px) {
+  .game-page-shell .tt {
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .game-page-shell .tt-head {
+    padding-inline: 12px;
+  }
+}
+
 /* ---------- 20. Unified game palette ----------
    游戏大厅、单机页和规则页共用一套深蓝 / 冷白 / 蓝紫色调；状态色只保留给反馈本身。 */
 .game-page-shell[data-game],
