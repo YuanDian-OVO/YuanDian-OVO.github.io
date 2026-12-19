@@ -1,0 +1,145 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  {
+    id: 'goal',
+    title: '目标',
+    html: `
+      <p>5–10 位玩家分成<strong>好人</strong>和<strong>坏人</strong>两派。好人要在五轮任务里拿到三次成功，并躲过最后的刺杀；坏人要制造三次失败，或者找出并刺杀梅林。</p>
+      <ul>
+        <li><strong>好人胜利</strong>：完成 3 次任务，且刺客没有刺中梅林（刺客刺错或放弃也算好人胜）。</li>
+        <li><strong>坏人胜利</strong>：完成 3 次失败任务，或连续 5 次投票否决组队，或刺客刺中梅林。</li>
+      </ul>
+      <p class="rule-tip">胜负看的是每轮执行任务的人选，而不是谁在发言里更占理。发言和投票都留在本局里。</p>
+    `,
+  },
+  {
+    id: 'roles',
+    title: '身份配置',
+    html: `
+      <p>开局每人随机拿到一张身份牌，只有自己能看到。不同人数的身份配置如下：</p>
+      <table>
+        <thead><tr><th>人数</th><th>好人</th><th>坏人</th><th>身份牌</th></tr></thead>
+        <tbody>
+          <tr><td>5</td><td>3</td><td>2</td><td>梅林、派西维尔、忠臣；莫甘娜、刺客</td></tr>
+          <tr><td>6</td><td>4</td><td>2</td><td>梅林、派西维尔、忠臣 ×2；莫甘娜、刺客</td></tr>
+          <tr><td>7</td><td>4</td><td>3</td><td>梅林、派西维尔、忠臣 ×2；莫甘娜、刺客、爪牙</td></tr>
+          <tr><td>8</td><td>5</td><td>3</td><td>梅林、派西维尔、忠臣 ×3；莫甘娜、刺客、爪牙</td></tr>
+          <tr><td>9</td><td>6</td><td>3</td><td>梅林、派西维尔、忠臣 ×4；莫甘娜、刺客、爪牙</td></tr>
+          <tr><td>10</td><td>6</td><td>4</td><td>梅林、派西维尔、忠臣 ×4；莫甘娜、刺客、爪牙 ×2</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>梅林</strong>：知道所有坏人的编号，但必须藏好自己。</li>
+        <li><strong>派西维尔</strong>：知道梅林和莫甘娜是谁（看到两个编号），但不知道哪个才是梅林。</li>
+        <li><strong>忠臣</strong>：没有夜晚信息，依靠发言与投票推理。</li>
+        <li><strong>莫甘娜</strong>：坏人，在派西维尔眼中会冒充梅林。</li>
+        <li><strong>刺客</strong>：坏人，拥有一次刺杀机会。</li>
+        <li><strong>爪牙</strong>：坏人，和莫甘娜、刺客一起破坏任务。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'night',
+    title: '开局夜晚',
+    html: `
+      <p>房主点击开始后，先进入 <strong>5 秒</strong>的夜眼阶段，然后自动进入第 1 轮组队。</p>
+      <ul>
+        <li>坏人互相看见所有坏人同伴的编号。</li>
+        <li>梅林看见所有坏人的编号。</li>
+        <li>派西维尔看见梅林与莫甘娜的编号，但两者在夜里长得一样。</li>
+        <li>忠臣没有夜晚信息。</li>
+      </ul>
+      <p class="rule-tip">身份卡默认在开局后显示；嫌它碍事可以按左上角的眼睛按钮（或按 H）临时藏起来。夜晚结束后仍可点开查看自己的身份与夜眼信息。</p>
+    `,
+  },
+  {
+    id: 'team',
+    title: '组队与投票',
+    html: `
+      <p>每一轮会有一名<strong>队长</strong>，从在座玩家中挑出本轮需要的人数。各人数的任务人数如下：</p>
+      <table>
+        <thead><tr><th>人数</th><th>第 1 轮</th><th>第 2 轮</th><th>第 3 轮</th><th>第 4 轮</th><th>第 5 轮</th></tr></thead>
+        <tbody>
+          <tr><td>5</td><td>2</td><td>3</td><td>2</td><td>3</td><td>3</td></tr>
+          <tr><td>6</td><td>2</td><td>3</td><td>4</td><td>3</td><td>4</td></tr>
+          <tr><td>7</td><td>2</td><td>3</td><td>3</td><td>4</td><td>4</td></tr>
+          <tr><td>8–10</td><td>3</td><td>4</td><td>4</td><td>5</td><td>5</td></tr>
+        </tbody>
+      </table>
+      <ol>
+        <li>队长勾选本轮队伍，提交后所有人都要投票，队长也要投。</li>
+        <li>赞成票严格多于反对票，组队才通过；平票视为否决。</li>
+        <li>否决后，队长顺延给下一位玩家，重新组队。连续 5 次组队被否决，坏人直接获胜；只要有一轮通过，连续否决数清零。</li>
+        <li>公开投票结束后，所有人的选择与票数会记在轮次记录里；任务阶段的票只公布谁已经投完，不公开每个人投了什么。</li>
+      </ol>
+    `,
+  },
+  {
+    id: 'mission',
+    title: '执行任务',
+    html: `
+      <p>组队通过后，只有队伍里的成员秘密选择「成功」或「失败」。</p>
+      <ul>
+        <li>好人<strong>只能成功</strong>；坏人可以选成功，也可以选失败。</li>
+        <li>这次任务里<strong>只要有一票失败</strong>，就算任务失败，不存在多数票通过。</li>
+        <li>投票结束后公布本次任务成功或失败以及失败票数，并累计到左侧进度条。</li>
+        <li>任意一方累计到 3 次结果（成功或失败），或者 5 轮任务全部进行完后进入结算。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'assassin',
+    title: '刺杀',
+    html: `
+      <p><strong>刺客</strong>在游戏进行中任意时刻都可以点击顶栏的「刺杀」按钮，选一个人发动刺杀——通常坏人会等到好人完成三次任务后再动手，但规则并不要求等到那时。</p>
+      <ul>
+        <li>刺中<strong>梅林</strong>：坏人立刻获胜，哪怕好人已经取得三次任务成功。</li>
+        <li>刺错人：好人立刻获胜。</li>
+        <li>刺客也可以放弃刺杀（只能在与刺杀相关的终局时刻使用放弃按钮），结果同样算好人获胜。</li>
+      </ul>
+      <p class="rule-tip">刺杀弹窗里会列出除刺客本人以外的所有玩家；选择目标后确认，不能反悔。</p>
+    `,
+  },
+  {
+    id: 'online',
+    title: '联机说明',
+    html: `
+      <p>这是电脑端的<strong>房主直连</strong>版：打开页面后创建房间，把六位房间码发给朋友；朋友输入房间码加入。第一名进入的人是房主，房主拥有完整牌局并负责校验全部操作。</p>
+      <ul>
+        <li>房间通过 <code>https://arena.mathgeo.dpdns.org</code> 的 WebRTC 信令建立连接，牌局状态和身份只留在房主与各玩家的浏览器里。</li>
+        <li>只有 STUN、没有 TURN；严格对称 NAT 或部分公司网络下可能连不上。房主需要保持本页在前台。</li>
+        <li>中途有人离开，本局会作废回到大厅。桌边聊天和事件日志都在本页右侧。</li>
+        <li>房间里最多 5–10 人。开始游戏需要至少 5 人，不足时房主可以继续等待朋友加入。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'privacy',
+    title: '隐私与本地',
+    html: `
+      <p>身份、投票内容、任务票和聊天记录都只在参与本局的玩家浏览器之间传递；信令服务只转发建立连接所需的握手信息。页面不会上传整副牌局。</p>
+      <p class="rule-tip">刷新页面会回到入口，房间里的玩家可能需要重新组局。请先固定使用同一个房主页面。</p>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="阿瓦隆 · 规则手册"
+  lede="圆桌已备好，谁值得信任？身份、组队、投票、任务与刺杀，一页看完。"
+  description="阿瓦隆 5–10 人联机规则：角色配置、每轮任务人数、组队投票、任务结算、刺杀和房主直连说明。"
+  path="/games/avalon/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/avalon/', label: '阿瓦隆' }]}
+  sections={sections}
+  back={{ href: '/games/avalon/', label: '回到圆桌' }}
+  aside="<p>好人要完成任务，也要保住梅林；坏人可以混进队伍，也可以在最关键的时候亮出匕首。</p><p>规则细节以本页为准。桌边有任何不确定，先开一局试试。</p>"
+/>
+
+<style is:global>
+  .rule-html table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 15px; }
+  .rule-html th, .rule-html td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); }
+  .rule-html th { font-weight: 650; }
+  @media (max-width: 520px) { .rule-html th, .rule-html td { padding: 8px 5px; font-size: 13px; } }
+</style>

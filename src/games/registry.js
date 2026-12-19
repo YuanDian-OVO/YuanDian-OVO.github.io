@@ -153,6 +153,19 @@ GAMES.push({
   ready: true,
 });
 
+GAMES.push({
+  slug: 'avalon',
+  title: '阿瓦隆',
+  en: 'AVALON',
+  desc: '围坐圆桌，抽身份、组队、投票、做任务。在夜眼、谎言和刺杀里，找出并保护梅林。',
+  icon: 'game',
+  tags: ['联机', '推理', '社交'],
+  mode: '5–10 人在线',
+  pace: '一局 10–20 分钟',
+  rules: '/games/avalon/rules/',
+  ready: true,
+});
+
 export const READY_GAMES = GAMES.filter((g) => g.ready);
 export const GAME_COUNT = READY_GAMES.length;
 

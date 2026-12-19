@@ -141,6 +141,38 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
+  {slug === 'avalon' && (
+    <>
+      {/* 阿瓦隆：一张圆桌，一圈座位，中间是五轮任务与一把刺客的匕首。 */}
+      <g transform="translate(120 80)" fill="none" stroke="currentColor">
+        <circle r="50" stroke-width="2" opacity=".62" />
+        <circle r="43" stroke-width="1" opacity=".22" stroke-dasharray="3 7" />
+        {Array.from({ length: 8 }, (_, i) => {
+          const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+          return (
+            <circle
+              cx={Math.cos(a) * 58}
+              cy={Math.sin(a) * 46}
+              r={i === 1 || i === 4 || i === 6 ? 6.5 : 5}
+              fill={i === 1 || i === 4 || i === 6 ? 'currentColor' : 'var(--paper)'}
+              stroke="currentColor"
+              stroke-width="1.6"
+              opacity={i === 1 || i === 4 || i === 6 ? '.9' : '.75'}
+            />
+          );
+        })}
+        <path d="M0-31 8-18 24-16 13-4 16 12 0 5-16 12-13-4-24-16-8-18z" stroke-width="1.8" stroke-linejoin="round" opacity=".7" />
+        <path d="M0-23 4-10 0 1-4-10z" fill="currentColor" stroke="none" opacity=".82" />
+        <path d="M-30 38 30-34" stroke-width="2" stroke-linecap="round" opacity=".75" />
+        <path d="M-34 33l8 3-4 4z" fill="currentColor" stroke="none" opacity=".8" />
+        <circle r="7" fill="var(--paper)" stroke="none" />
+        <path d="M-4 0h8M0-4v8" stroke-width="1.8" stroke-linecap="round" opacity=".85" />
+      </g>
+      <circle cx="42" cy="36" r="3" fill="currentColor" opacity=".45" />
+      <circle cx="203" cy="121" r="4" fill="currentColor" opacity=".32" />
+    </>
+  )}
+
   {slug === 'dark-market' && (
     <>
       <g fill="none" stroke="currentColor" stroke-width="2">
@@ -250,7 +282,7 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
-  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && slug !== 'generals' && (
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && slug !== 'generals' && slug !== 'avalon' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

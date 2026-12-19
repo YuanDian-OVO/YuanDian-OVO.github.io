@@ -9,7 +9,8 @@
  * 访客只有房间码，不能抢占房主席位。
  */
 
-const MAX_GUESTS = 8;
+// 将军棋 8 个访客，阿瓦隆 5–10 人（房主也算一位）需要 9 个访客。
+const MAX_GUESTS = 9;
 const MAX_SIGNAL_BYTES = 64 * 1024;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000;
 
