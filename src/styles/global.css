@@ -1923,3 +1923,41 @@ html[data-density='compact'] .hall-foot {
 .hall-card[data-game] .hall-play {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
 }
+
+/* 游戏大厅：每张卡只保留自己的主色，装饰图不再混用全站状态色。 */
+.hall-card[data-game] .hall-svg {
+  color: var(--accent);
+  opacity: .92;
+}
+.hall-card[data-game] .hall-grid line {
+  stroke: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.hall-card[data-game] .hall-target,
+.hall-card[data-game] .hall-danger,
+.hall-card[data-game] .hall-node circle,
+.hall-card[data-game] .hall-lamp,
+.hall-card[data-game] .hall-gate {
+  fill: color-mix(in srgb, var(--accent) 10%, var(--paper-2));
+  stroke: color-mix(in srgb, var(--accent) 72%, var(--paper-2));
+}
+.hall-card[data-game] .hall-danger {
+  fill: color-mix(in srgb, var(--accent) 18%, var(--paper-2));
+  stroke: var(--accent);
+}
+.hall-card[data-game] .hall-lamp {
+  fill: color-mix(in srgb, var(--accent) 24%, var(--paper-2));
+}
+.hall-card[data-game] .hall-curve {
+  filter: none;
+}
+.hall-card[data-game] .hall-wire path,
+.hall-card[data-game] .hall-gate-mark {
+  stroke: color-mix(in srgb, var(--accent) 66%, var(--paper-2));
+}
+.hall-card[data-game] .hall-tag,
+.hall-card[data-game] .hall-rules {
+  color: var(--ink-2);
+}
+.hall-card[data-game] .hall-play {
+  color: var(--accent);
+}

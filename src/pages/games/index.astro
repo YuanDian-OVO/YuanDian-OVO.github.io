@@ -138,17 +138,17 @@ const tags = Object.entries(tagCount).sort(
 
   .hall {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
 
   .hall-card {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(128px, 35%) minmax(0, 1fr);
     min-height: 0;
-    border: 1px solid var(--line);
-    border-radius: 12px;
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
     background: var(--paper);
     box-shadow: none;
     overflow: hidden;
@@ -169,14 +169,15 @@ const tags = Object.entries(tagCount).sort(
 
   .hall-art {
     position: relative;
-    height: clamp(112px, 12vw, 140px);
+    min-height: 188px;
     flex-shrink: 0;
     background: var(--paper-2);
-    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
     overflow: hidden;
   }
   .hall-body {
-    padding: 16px 18px 17px;
+    min-width: 0;
+    padding: 16px 17px 15px;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -284,12 +285,21 @@ const tags = Object.entries(tagCount).sort(
 
   @media (max-width: 940px) {
     .hall {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 620px) {
     .hall {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .hall-card {
+      grid-template-columns: 112px minmax(0, 1fr);
+    }
+    .hall-art {
+      min-height: 158px;
+    }
+    .hall-body {
+      padding: 14px;
     }
   }
   .hall-toolbar .search-box {
