@@ -5,7 +5,7 @@ import '../../games/generals/styles.css';
 import '../../games/generals/theme.css';
 
 const game = getGame('generals');
-const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即时策略对弈。不需要下载客户端，也不需要注册账号：开一间房，把链接发给朋友。</p><ul><li><strong>实时节奏：</strong>游戏每 200ms 结算一拍。鼠标先点一格、再点相邻格，或直接按方向键 / WASD，就会把这一步加入出兵队列；按住 Shift 再按方向键只移动光标。</li><li><strong>扩张与攻防：</strong>每次移动会留在原地 1 兵；普通领地每 38 拍增长，城市每 3 拍增长。攻下敌方主城后可以接管对方的领地。右键可标记格子 10 秒（仅自己可见），Ctrl + 滚轮缩放地图，放大后可按住拖动。</li><li><strong>规则边界：</strong>支持 2–8 人对战与战争迷雾，不包含特殊城、强化药水、组队或 AI。房主浏览器负责权威结算，请在对局中保持房主页面在前台。</li><li><strong>网络说明：</strong>这是房主电脑当服务器的 WebRTC 直连联机。信令只负责牵线，不保存棋盘；目前只配置了 STUN，没有 TURN 中继。</li></ul><p>完整键位、操作规则和联机边界见 <a href=\"/games/generals/rules/\">将军棋规则手册</a>。</p>";
+const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即时策略对弈。不需要下载客户端，也不需要注册账号：开一间房，把链接发给朋友。</p><ul><li><strong>实时节奏：</strong>游戏每 200ms 结算一拍。鼠标先点一格、再点相邻格，或直接按方向键 / WASD，就会把这一步加入出兵队列；按住 Shift 再按方向键只移动光标。</li><li><strong>扩张与攻防：</strong>每次移动会留在原地 1 兵；普通领地每 38 拍增长，城市每 3 拍增长。攻下敌方主城后可以接管对方的领地。右键可标记格子 10 秒（仅自己可见），Ctrl + 滚轮缩放地图，放大后可按住拖动。</li><li><strong>规则边界：</strong>支持 2–8 人对战与战争迷雾，不包含特殊城、强化药水、组队或 AI。房主浏览器负责权威结算；对局中保持房主页面打开即可，切去别的标签页不会降低对局节奏。</li><li><strong>网络说明：</strong>这是房主电脑当服务器的 WebRTC 直连联机。信令只负责牵线，不保存棋盘；目前只配置了 STUN，没有 TURN 中继。</li></ul><p>完整键位、操作规则和联机边界见 <a href=\"/games/generals/rules/\">将军棋规则手册</a>。</p>";
 ---
 
 <GamePage game={game} lede="将军棋 · 直连战线：在浏览器里开一间房，用桌面键盘与朋友实时对弈。" howto={howto}>
@@ -56,7 +56,7 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
             </div>
             <div class="landing-note">
               <span class="note-mark">桌</span>
-              <p><b>为电脑而做。</b>请使用桌面浏览器，并让房主页面保持在前台。<br>信令只负责牵线；对局状态在房主浏览器里计算，再经直连发给每位玩家。</p>
+              <p><b>为电脑而做。</b>请使用桌面浏览器；对局中让房主页面保持打开即可，切去别的标签页不会降速。<br>信令只负责牵线；对局状态在房主浏览器里计算，再经直连发给每位玩家。</p>
             </div>
           </div>
           <div class="landing-side">
@@ -146,7 +146,7 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
               <p class="invite-label">邀请链接 <span>把这个链接发给朋友，对方打开就可以加入</span></p>
               <div class="invite-row"><input id="inviteLink" class="invite-input" type="text" readonly aria-label="邀请链接"><button id="copyLinkBtn" class="btn btn-lime btn-m" type="button"><svg class="icon"><use href="#i-copy"></use></svg><span>复制邀请链接</span></button></div>
               <div class="lobby-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="orbit-center"><svg class="icon"><use href="#i-crown"></use></svg></span></div>
-              <div class="lobby-quote"><span>提示</span><p>先让朋友打开链接。对方到齐后会出现在右侧名单里；房主页面保持在前台，对局才不会被浏览器降速。</p></div>
+              <div class="lobby-quote"><span>提示</span><p>先让朋友打开链接。对方到齐后会出现在右侧名单里；对局中房主页面保持打开即可，切去别的标签页也不会降低对局节奏。</p></div>
             </div>
             <div class="roster-panel">
               <div class="card-topline"><span>集结名单 / COMMANDERS</span><span id="lobbyCount" class="count-badge">1 / 8</span></div>

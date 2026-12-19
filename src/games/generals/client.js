@@ -61,7 +61,6 @@ let lastChatKey = '';
 let lastBoardView = null;
 let lastBoardSelected = null;
 let copyLabelTimer = 0;
-let visibilityHiddenAt = 0;
 let autoSelectedRound = null;
 
 function blankHost() {
@@ -70,6 +69,7 @@ function blankHost() {
     wsOpen: false,
     wsState: 'idle', // idle | connecting | open | closed
     peers: new Map(),
+    tickWorker: null,
     tickTimer: null,
     gameStartedAt: 0,
     elapsedFrozen: 0,
@@ -676,12 +676,90 @@ function broadcastStates() {
   }
 }
 
+/*
+ * 房主节拍不能交给页面 setInterval：浏览器会把隐藏标签页的定时器压到约 1 秒一次，
+ * 房主一切去聊天窗口，整局就变成 1 拍/秒。Worker 的定时器不受这层节流影响，
+ * 仍按 200ms 发消息，主线程只负责在收到消息后推进游戏并广播。
+ */
+const HOST_TICK_WORKER_SOURCE = `
+  var interval = ${Number(TICK_INTERVAL)};
+  var next = performance.now() + interval;
+  function schedule() {
+    setTimeout(function () {
+      var now = performance.now();
+      postMessage(0);
+      next += interval;
+      // 笔记本睡眠/长时间卡顿之后重新对齐，不补发一串积压的节拍。
+      if (now - next > interval) next = now + interval;
+      schedule();
+    }, Math.max(0, next - performance.now()));
+  }
+  schedule();
+`;
+
+function stopHostTicker() {
+  const host = app.host;
+  if (host.tickWorker) {
+    host.tickWorker.onmessage = null;
+    host.tickWorker.onerror = null;
+    try { host.tickWorker.terminate(); } catch { /* already stopped */ }
+    host.tickWorker = null;
+  }
+  if (host.tickTimer) {
+    window.clearInterval(host.tickTimer);
+    host.tickTimer = null;
+  }
+}
+
+function runHostTick() {
+  if (app.role !== 'host' || !app.engine || app.engine.phase !== 'playing') {
+    stopHostTicker();
+    return;
+  }
+  app.engine.tickOnce();
+  if (app.engine.phase !== 'playing') {
+    app.host.elapsedFrozen = Math.max(0, Date.now() - app.host.gameStartedAt);
+    stopHostTicker();
+  }
+  broadcastStates();
+  renderArena();
+  updateChrome();
+}
+
+function startHostTicker() {
+  stopHostTicker();
+  const host = app.host;
+  let worker = null;
+  let workerUrl = '';
+  if (typeof Worker === 'function') {
+    try {
+      workerUrl = URL.createObjectURL(new Blob([HOST_TICK_WORKER_SOURCE], { type: 'text/javascript' }));
+      worker = new Worker(workerUrl);
+    } catch {
+      worker = null;
+    } finally {
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
+    }
+  }
+  if (worker) {
+    host.tickWorker = worker;
+    worker.onmessage = runHostTick;
+    worker.onerror = () => {
+      if (host.tickWorker !== worker) return;
+      stopHostTicker();
+      toast('对局计时出现异常，请刷新页面后重试。', 'error');
+    };
+    return;
+  }
+  // 极老的浏览器没有 Worker 时才走这条降级路径。
+  host.tickTimer = window.setInterval(runHostTick, TICK_INTERVAL);
+}
+
 function syncHostAfterChange() {
   if (app.role !== 'host' || !app.engine) return;
   const host = app.host;
-  if (app.engine.phase !== 'playing' && host.tickTimer) {
-    window.clearInterval(host.tickTimer);
-    host.tickTimer = null;
+  if (app.engine.phase !== 'playing' && (host.tickWorker || host.tickTimer)) {
+    stopHostTicker();
     if (!host.elapsedFrozen && host.gameStartedAt) host.elapsedFrozen = Math.max(0, Date.now() - host.gameStartedAt);
   }
   broadcastStates();
@@ -711,31 +789,12 @@ function startHostRound() {
   broadcastStates();
   renderArena();
   focusBoard();
-  clearInterval(app.host.tickTimer);
-  app.host.tickTimer = window.setInterval(() => {
-    if (app.role !== 'host' || !app.engine || app.engine.phase !== 'playing') {
-      if (app.host.tickTimer) {
-        window.clearInterval(app.host.tickTimer);
-        app.host.tickTimer = null;
-      }
-      return;
-    }
-    app.engine.tickOnce();
-    if (app.engine.phase !== 'playing') {
-      app.host.elapsedFrozen = Math.max(0, Date.now() - app.host.gameStartedAt);
-      window.clearInterval(app.host.tickTimer);
-      app.host.tickTimer = null;
-    }
-    broadcastStates();
-    renderArena();
-    updateChrome();
-  }, TICK_INTERVAL);
+  startHostTicker();
 }
 
 function stopHost() {
   const host = app.host;
-  if (host.tickTimer) window.clearInterval(host.tickTimer);
-  host.tickTimer = null;
+  stopHostTicker();
   for (const peer of host.peers.values()) closeHostPeerTransport(peer);
   host.peers.clear();
   if (host.ws) {
@@ -1891,8 +1950,6 @@ function sendChat() {
 
 /* ================================= boot ================================= */
 
-let wasHiddenWhileHosting = false;
-
 function bindEvents() {
   $('hostName').addEventListener('input', () => {
     updateNameCount($('hostName'));
@@ -1999,13 +2056,9 @@ function bindEvents() {
   }, true);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      if (app.role === 'host' && app.engine && app.engine.phase === 'playing') wasHiddenWhileHosting = true;
-      return;
-    }
-    if (wasHiddenWhileHosting) {
-      wasHiddenWhileHosting = false;
-      toast('你刚才切走了标签页。房主页面需要在比赛时保持在前台，否则对局节奏会变慢。', 'error');
+    if (!document.hidden && app.role && app.screen === 'arena') {
+      renderArena();
+      updateChrome();
     }
   });
 }

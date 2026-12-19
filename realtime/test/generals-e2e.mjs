@@ -2,7 +2,7 @@
  * 真浏览器验收「将军棋 · 房主直连」线上试验版。
  *
  * 用法：node realtime/test/generals-e2e.mjs
- * 默认验 https://arena.mathgeo.dpdns.org/generals，可用 GENERALS_URL 覆盖。
+ * 默认验主站 https://yuandian-ovo.ccwu.cc/games/generals/，可用 GENERALS_URL 覆盖。
  * 需要 Microsoft Edge（Windows）与 Node 22+。三个独立 Edge 配置：
  *   房主 + 来客1 开始并打完一局；来客2 中途加入观战；随后重开一局并验证房主掉线收尾。
  * 验收只通过页面 UI 操作和 window.__generalsLab 只读钩子观察，不向页面注入游戏逻辑。
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const URL_BASE = process.env.GENERALS_URL || 'https://arena.mathgeo.dpdns.org/generals';
+const URL_BASE = process.env.GENERALS_URL || 'https://yuandian-ovo.ccwu.cc/games/generals/';
 const VIEW_WIDTH = Number(process.env.GENERALS_WIDTH || 1440);
 const VIEW_HEIGHT = Number(process.env.GENERALS_HEIGHT || 1100);
 const SHOTS = path.join(HERE, 'shots');
@@ -115,7 +115,7 @@ async function launchBrowser(name, width = VIEW_WIDTH, height = VIEW_HEIGHT) {
   }, { label: name + ' Edge DevTools' });
   const cdp = new CDP(target.webSocketDebuggerUrl, name);
   await cdp.ready;
-  const browser = { name, child, cdp };
+  const browser = { name, child, cdp, targetId: target.id };
   browsers.push(browser);
   await cdp.send('Page.enable');
   await cdp.send('Runtime.enable');
@@ -174,6 +174,7 @@ const SNAPSHOT = `(() => {
     chat: Array.isArray(a.chat) ? a.chat.map((m) => ({ from: m.from, name: m.name, text: m.text })) : [],
     unread: a.unread || 0,
     wsOpen: a.host?.wsOpen || false, wsState: a.host?.wsState || '',
+    hostTicker: !!(a.host?.tickWorker), hostFallbackTimer: !!a.host?.tickTimer,
     hostPeers: hostPeers.map((p) => ({ id: p.id || '', joined: !!p.joined, dc: p.dc?.readyState || '' })),
     guestDc: a.guest?.dc?.readyState || '', guestJoined: !!a.guest?.joined,
     enginePhase: a.engine?.phase || '', engineConnected: typeof a.engine?.connectedPlayers === 'function' ? a.engine.connectedPlayers().length : 0,
@@ -590,6 +591,25 @@ try {
   await sleep(500);
   report.screenshots.hostAfterMove = await screenshot(host, path.join(SHOTS, 'generals-host-after-move.png'));
   report.screenshots.guestAfterMove = await screenshot(guest, path.join(SHOTS, 'generals-guest-after-move.png'));
+
+  // 房主切到别的标签页（比如去群里喊人）时，节拍不能跟着掉到 1 拍/秒。
+  check('host game tick runs in a worker', ticking.hostTicker === true && ticking.hostFallbackTimer === false);
+  const hiddenBlank = await host.cdp.send('Target.createTarget', { url: 'about:blank', background: false });
+  await host.cdp.send('Target.activateTarget', { targetId: hiddenBlank.targetId });
+  await waitFor(async () => (await host.cdp.eval('document.visibilityState')) === 'hidden', { label: '房主标签页进入后台' });
+  await sleep(300);
+  const bg0h = await snap(host), bg0g = await snap(guest);
+  const bgStarted = Date.now();
+  await sleep(2400);
+  const bg1h = await snap(host), bg1g = await snap(guest);
+  const bgElapsedMs = Date.now() - bgStarted;
+  report.hiddenHost = { elapsedMs: bgElapsedMs, hostTickDelta: bg1h.tick - bg0h.tick, guestTickDelta: bg1g.tick - bg0g.tick, visibility: await host.cdp.eval('document.visibilityState') };
+  check('host tick stays at full rate while its tab is hidden', bg1h.tick - bg0h.tick >= 7 && bgElapsedMs < 3500);
+  check('guest still receives full-rate state while host tab is hidden', bg1g.tick - bg0g.tick >= 7);
+  await host.cdp.send('Target.activateTarget', { targetId: host.targetId });
+  await host.cdp.send('Target.closeTarget', { targetId: hiddenBlank.targetId });
+  await waitFor(async () => (await host.cdp.eval('document.visibilityState')) === 'visible', { label: '房主标签页回到前台' });
+  await sleep(300);
 
   // 来客也能排队并执行一步合法动作（独立权威验证）。
   const guestMoves = await waitFor(async () => {
