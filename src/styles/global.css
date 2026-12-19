@@ -1715,31 +1715,19 @@ html[data-density='compact'] .hall-foot {
 /* ---------- 18. Game studio polish ----------
    游戏页只在自己的命名空间内提升层次，棋盘和动态画布继续由各游戏掌控。 */
 .game-page-shell .tt {
-  gap: 20px;
-  margin-top: 38px;
+  gap: 26px;
+  margin-top: 30px;
 }
 .game-page-shell .tt-panel {
-  position: relative;
-  isolation: isolate;
   border-color: var(--line);
-  background: var(--glass);
-  box-shadow: var(--shadow-lg);
-}
-.game-page-shell .tt-panel::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  pointer-events: none;
-  background: var(--line-2);
-  opacity: .65;
-  z-index: 0;
+  background: var(--paper);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .game-page-shell .tt-head {
-  position: relative;
-  z-index: 1;
   padding: 14px 18px;
-  background: var(--glass-2);
+  background: var(--paper-2);
 }
 .game-page-shell .tt-label {
   color: var(--ink-2);
@@ -1749,12 +1737,15 @@ html[data-density='compact'] .hall-foot {
 .game-page-shell .tt-btn {
   min-height: 40px;
   border-color: var(--line-2);
-  background: var(--glass-2);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
   box-shadow: none;
 }
 .game-page-shell .tt-btn:hover {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2));
+  background: var(--paper-2);
   box-shadow: none;
+  transform: none;
 }
 .game-page-shell .tt-btn.primary {
   box-shadow: none;
@@ -1767,10 +1758,9 @@ html[data-density='compact'] .hall-foot {
   box-shadow: none;
 }
 .game-page-shell .tt-status {
-  padding: 9px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--glass-2);
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
 }
 .game-page-shell .prose-tool {
   padding: 30px 0 0;
@@ -1782,7 +1772,7 @@ html[data-density='compact'] .hall-foot {
 }
 
 @media (max-width: 680px) {
-  .game-page-shell .tt { margin-top: 28px; gap: 14px; }
+  .game-page-shell .tt { margin-top: 22px; gap: 18px; }
   .game-page-shell .tt-head { padding-inline: 14px; }
 }
 
