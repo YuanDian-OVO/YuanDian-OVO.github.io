@@ -158,10 +158,10 @@ export const TOOLS = [
     slug: 'image',
     title: '图片转换',
     en: 'IMAGE CONVERT',
-    desc: '转换 PNG、JPEG、WebP、AVIF，调整画质与体积，图片不上传。',
+    desc: '转换 PNG、JPEG、WebP、AVIF，手动调质量或压到指定体积，图片不上传。',
     category: 'image',
     icon: 'image',
-    tags: ['PNG', 'WebP', '压缩'],
+    tags: ['PNG', 'WebP', '压缩', '目标大小'],
     ready: true,
   },
   {
@@ -176,12 +176,12 @@ export const TOOLS = [
   },
   {
     slug: 'pdf',
-    title: 'PDF 拆分与合并',
+    title: 'PDF 页面整理',
     en: 'PDF ORGANIZER',
-    desc: '合并多个 PDF、提取指定页或重新排序，文件不上传。',
+    desc: '合并、提取、重排与旋转 PDF 页面，添加页码或水印并裁切边距，文件不上传。',
     category: 'text',
     icon: 'file',
-    tags: ['PDF', '拆分', '合并', '页码'],
+    tags: ['PDF', '拆分', '合并', '重排', '旋转', '页码', '水印', '裁切'],
     ready: true,
   },
   {

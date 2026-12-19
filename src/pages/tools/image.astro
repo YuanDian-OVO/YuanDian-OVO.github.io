@@ -8,7 +8,7 @@ const tool = getTool('image');
 
 <ToolPage
   tool={tool}
-  howto="<p>图片全程留在本地：浏览器自己解码并按你选的格式重新编码，断网也能用。</p><ul><li>能转 PNG / JPEG / WebP / AVIF 四种。AVIF 和 WebP 要浏览器支持编码才转得出来，不支持的那一张会置灰并写明原因。</li><li>反过来读都读得进来：PNG、JPEG、WebP、AVIF、GIF、BMP 都能当输入，连 SVG 也行（会先栅格化）。</li><li>输出格式和输入相同时，就是「只压缩」——把质量调低，看体积变化。</li><li>JPEG 没有透明通道，透明区域会填成你选的底色，默认是白色。</li><li>质量只在有损格式下有用；PNG 是无损的，调了也不会变。</li></ul>"
+  howto="<p>图片全程留在本地：浏览器自己解码并按你选的格式重新编码，断网也能用。</p><ul><li>能转 PNG / JPEG / WebP / AVIF 四种。AVIF 和 WebP 要浏览器支持编码才转得出来，不支持的那一张会置灰并写明原因。</li><li>反过来读都读得进来：PNG、JPEG、WebP、AVIF、GIF、BMP 都能当输入，连 SVG 也行（会先栅格化）。</li><li>输出格式和输入相同时，就是「只压缩」。有损格式可手动调质量，也可以打开「压到指定 KB」让工具自动找尽量高的质量。</li><li>目标体积是尽量达到的估算值；如果图片内容本身压不动，会提示实际大小。</li><li>JPEG 没有透明通道，透明区域会填成你选的底色，默认是白色。PNG 是无损格式，不支持按目标体积自动压缩。</li></ul>"
 >
   <div class="dropzone" id="drop">
     <input type="file" id="file" accept="image/*,.svg" hidden />
@@ -54,6 +54,18 @@ const tool = getTool('image');
           <label for="quality">质量 <b class="img-q" id="quality-value">0.85</b></label>
           <input class="tt-range" type="range" id="quality" min="10" max="100" step="5" value="85" />
           <span class="tt-note" id="quality-note">越低体积越小，画质越差。</span>
+        </div>
+
+        <div class="tt-field" id="target-mode-wrap">
+          <label class="img-target-toggle" for="target-mode">
+            <input type="checkbox" id="target-mode" />
+            尽量压到指定体积
+          </label>
+          <div class="img-target-size" id="target-size-field" hidden>
+            <label for="target-size">目标大小（KB）</label>
+            <input class="tt-input" type="number" id="target-size" min="10" max="500000" step="10" value="500" inputmode="numeric" />
+            <span class="tt-note">自动尝试多个质量档，选择不超过目标的较高画质；最低质量仍超出时会如实提示。</span>
+          </div>
         </div>
 
         <div class="tt-field" id="bg-field" hidden>
@@ -275,6 +287,24 @@ const tool = getTool('image');
     font-weight: 400;
     color: var(--accent);
   }
+  .img-target-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .img-target-toggle input { accent-color: var(--accent); }
+  .img-target-size {
+    display: grid;
+    grid-template-columns: auto minmax(100px, 150px);
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 10px;
+  }
+  .img-target-size > label { font-size: 14px; color: var(--ink-2); }
+  .img-target-size .tt-note { grid-column: 1 / -1; }
   .img-bg-row {
     display: flex;
     align-items: center;
@@ -367,6 +397,9 @@ const tool = getTool('image');
   const qualityField = $('quality-field');
   const quality = $('quality');
   const qualityValue = $('quality-value');
+  const targetMode = $('target-mode');
+  const targetSize = $('target-size');
+  const targetSizeField = $('target-size-field');
   const bgField = $('bg-field');
   const bg = $('bg');
   const previewImg = $('preview-img');
@@ -381,6 +414,7 @@ const tool = getTool('image');
   let out = null; // { blob, url, w, h, mime, ext }
   let target = 'webp';
   let token = 0; // 防抖 + 防旧结果覆盖新结果
+  let loadToken = 0;
   let timer = 0;
 
   function setStatus(kind, text) {
@@ -446,6 +480,10 @@ const tool = getTool('image');
   function syncOptions() {
     const f = FORMATS.find((x) => x.key === target) || FORMATS[0];
     qualityField.hidden = !f.lossy;
+    $('target-mode-wrap').hidden = !f.lossy;
+    targetSizeField.hidden = !targetMode.checked || !f.lossy;
+    quality.disabled = targetMode.checked && f.lossy;
+    qualityValue.textContent = targetMode.checked && f.lossy ? '自动' : (Number(quality.value) / 100).toFixed(2);
     bgField.hidden = f.key !== 'jpeg';
     // PNG 既不要质量也不要底色，整块「选项」就没必要占位
     $('opts').hidden = !f.lossy && f.key !== 'jpeg';
@@ -463,8 +501,8 @@ const tool = getTool('image');
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.src = url;
-      await img.decode();
-      URL.revokeObjectURL(url);
+      try { await img.decode(); }
+      finally { URL.revokeObjectURL(url); }
       return img;
     }
   }
@@ -481,21 +519,28 @@ const tool = getTool('image');
       setStatus('err', '这个文件不是图片');
       return;
     }
+    const currentLoad = ++loadToken;
+    ++token;
+    clearTimeout(timer);
+    btnDownload.disabled = true;
     setStatus('', '正在读图…');
     let img;
     try {
       img = await decode(file);
     } catch {
+      if (currentLoad !== loadToken) return;
+      btnDownload.disabled = !out;
       setStatus('err', '这张图读不出来，换一张试试');
       return;
     }
+    if (currentLoad !== loadToken) { img.close?.(); return; }
     let { w, h } = dimsOf(img);
     if (!w || !h) {
       w = 1024;
       h = 1024;
     }
 
-    if (source && source.url) URL.revokeObjectURL(source.url);
+    source?.bitmap.close?.();
     source = { file, bitmap: img, w, h, name: file.name, mime: file.type, size: file.size };
 
     drop.hidden = true;
@@ -514,6 +559,9 @@ const tool = getTool('image');
   /* ---------- 转换 ---------- */
   function schedule() {
     if (!source) return;
+    ++token;
+    btnDownload.disabled = true;
+    setStatus('', '等待重新编码…');
     clearTimeout(timer);
     timer = setTimeout(convert, 140);
   }
@@ -544,9 +592,19 @@ const tool = getTool('image');
       scaled = true;
     }
 
-    setStatus('', '正在编码…');
+    const useTargetSize = f.lossy && targetMode.checked;
+    const targetKB = Number(targetSize.value);
+    if (useTargetSize && (!Number.isFinite(targetKB) || targetKB < 10 || targetKB > 500000)) {
+      setStatus('err', '目标大小须在 10 到 500000 KB 之间');
+      btnDownload.disabled = true;
+      return;
+    }
+
+    setStatus('', useTargetSize ? '正在尝试不同质量以接近目标体积…' : '正在编码…');
 
     let blob;
+    let qualityUsed = q;
+    let targetMet = true;
     try {
       const canvas = document.createElement('canvas');
       canvas.width = w;
@@ -559,7 +617,38 @@ const tool = getTool('image');
         ctx.fillRect(0, 0, w, h);
       }
       ctx.drawImage(source.bitmap, 0, 0, w, h);
-      blob = await new Promise((res) => canvas.toBlob(res, f.mime, f.lossy ? q : undefined));
+      const encode = (value) => new Promise((resolve) => canvas.toBlob(resolve, f.mime, f.lossy ? value : undefined));
+      if (useTargetSize) {
+        const targetBytes = targetKB * 1024;
+        let low = 5;
+        let high = 100;
+        let best = null;
+        let bestQuality = 5;
+        for (let attempt = 0; attempt < 8 && low <= high; attempt++) {
+          const candidateQuality = Math.floor((low + high) / 2);
+          const candidate = await encode(candidateQuality / 100);
+          if (my !== token) return;
+          if (!candidate || candidate.type !== f.mime) throw new Error('浏览器编码失败');
+          if (candidate.size <= targetBytes) {
+            best = candidate;
+            bestQuality = candidateQuality;
+            low = candidateQuality + 1;
+          } else {
+            high = candidateQuality - 1;
+          }
+        }
+        if (best) {
+          blob = best;
+          qualityUsed = bestQuality / 100;
+        } else {
+          blob = await encode(0.05);
+          if (my !== token) return;
+          qualityUsed = 0.05;
+          targetMet = Boolean(blob && blob.size <= targetBytes);
+        }
+      } else {
+        blob = await encode(q);
+      }
     } catch {
       blob = null;
     }
@@ -589,6 +678,7 @@ const tool = getTool('image');
       ['输出', `${f.key.toUpperCase()} · ${w} × ${h} · ${fmtSize(blob.size)}`],
       ['体积变化', `<span class="img-${tone}">${sign}${pct}%</span>（${sign}${fmtSize(Math.abs(delta))}）`],
     ];
+    if (useTargetSize) rows.push(['自动质量', `${Math.round(qualityUsed * 100)}% · 目标 ${fmtSize(targetKB * 1024)}${targetMet ? '' : ' · 未达到目标'}`]);
     figures.innerHTML = rows
       .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`)
       .join('');
@@ -599,12 +689,14 @@ const tool = getTool('image');
       : '';
 
     btnDownload.disabled = false;
-    setStatus(delta > 0 ? '' : 'ok', `好了 · ${f.key.toUpperCase()} ${fmtSize(blob.size)}`);
+    setStatus(useTargetSize && !targetMet ? 'err' : delta > 0 ? '' : 'ok', useTargetSize && !targetMet
+      ? `已用最低质量处理，但仍为 ${fmtSize(blob.size)}，高于目标 ${fmtSize(targetKB * 1024)}`
+      : `好了 · ${f.key.toUpperCase()} ${fmtSize(blob.size)}`);
   }
 
   /* ---------- 下载 ---------- */
   btnDownload.addEventListener('click', () => {
-    if (!out) return;
+    if (!out || btnDownload.disabled) return;
     const base = (source.name || 'image').replace(/\.[^.]+$/, '');
     const a = document.createElement('a');
     a.href = out.url;
@@ -616,11 +708,14 @@ const tool = getTool('image');
 
   /* ---------- 换一张 / 拖放 / 粘贴 ---------- */
   function reset() {
-    if (source && source.url) URL.revokeObjectURL(source.url);
+    ++loadToken;
+    clearTimeout(timer);
+    source?.bitmap.close?.();
     if (out && out.url) URL.revokeObjectURL(out.url);
     source = null;
     out = null;
     token++;
+    btnDownload.disabled = true;
     drop.hidden = false;
     fileCard.hidden = true;
     work.hidden = true;
@@ -673,6 +768,8 @@ const tool = getTool('image');
     qualityValue.textContent = (Number(quality.value) / 100).toFixed(2);
     schedule();
   });
+  targetMode.addEventListener('change', () => { syncOptions(); schedule(); });
+  targetSize.addEventListener('input', schedule);
   bg.addEventListener('input', schedule);
 
   buildFormats();

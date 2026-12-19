@@ -118,10 +118,13 @@ npm run serve        # http://127.0.0.1:5180
 ### 本地文件工具
 
 - `/tools/collage/`：横向、纵向或网格拼图，支持排序、间距、背景与 PNG/JPEG 导出。
-- `/tools/pdf/`：使用 `pdf-lib` 合并 PDF、提取页码、移动或删除页面；加密文件不支持。
+- `/tools/pdf/`：使用 `pdf-lib` 合并 PDF、提取页码、移动 / 删除 / 旋转页面，可添加页码与水印、裁切页面边距；加密文件不支持。
+- `/tools/image/`：转换图片格式，可手动调质量或按目标 KB 自动选择有损编码质量；最低质量仍超标时会提示，不保证任意目标都可达到。
 - `/tools/image-privacy/`：查看常见拍摄信息，通过 Canvas 重新编码清理原文件元数据。JPEG 会重新压缩，色彩表现可能变化；可见的个人信息需另行遮挡。`exifr` 在可超时终止的 Worker 中运行。
 
-三个工具均在浏览器本地处理文件，不上传。先运行构建和 `npm run serve`，再执行 `npm run verify:files`，可检查真实导出文件的图片尺寸、元数据、PDF 页序及手机布局。该检查需要 Windows Edge，测试产物写入已忽略的 `tools/shots/file-tools/`。
+这些工具均在浏览器本地处理文件，不上传。先运行构建和 `npm run serve`，再执行 `npm run verify:files`，可检查真实导出文件的图片尺寸、元数据、PDF 页序及手机布局。该检查需要 Windows Edge，测试产物写入已忽略的 `tools/shots/file-tools/`。
+
+图片目标体积与 PDF 页面增强验收：先构建，再执行 `node tools/image-pdf-check.mjs`。脚本自带临时静态服务，使用 Windows Edge 实测导出文件、旋转页叠加与手机布局，结果保存在已忽略的 `tools/shots/image-pdf/`。PDF 裁切仅改变可见范围，不删除隐藏内容，不能用于隐私脱敏。
 
 ### OI 大样例测试器
 

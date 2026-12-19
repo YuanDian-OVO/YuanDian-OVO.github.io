@@ -7,7 +7,7 @@ const tool = getTool('pdf');
 
 <ToolPage
   tool={tool}
-  howto="<p>文件只在浏览器中读取和处理，不会上传。</p><ul><li>合并：选择多个 PDF，可调整文件顺序后合并。</li><li>提取：选一个 PDF，输入页码范围，例如 <code>1-3, 6, 8-10</code>。</li><li>整理：勾选页面后可调整顺序或删除，再导出。</li><li>页码以原 PDF 中显示的顺序从 1 开始。加密、损坏或浏览器无法读取的文件会显示错误。</li></ul>"
+  howto="<p>文件只在浏览器中读取和处理，不会上传。</p><ul><li>合并：选择多个 PDF，可调整文件顺序后合并。</li><li>提取：选一个 PDF，输入页码范围，例如 <code>1-3, 6, 8-10</code>。</li><li>整理：勾选页面后可调整顺序、删除或旋转；还可统一加页码、水印或裁切页边距，再导出。</li><li>旋转作用于勾选的原始页面；页码按导出后的顺序重新编号。加密、损坏或浏览器无法读取的文件会显示错误。</li></ul>"
 >
   <section class="pdf-drop" id="drop" aria-label="选择 PDF 文件">
     <input id="files" type="file" accept="application/pdf,.pdf" multiple hidden />
@@ -42,6 +42,8 @@ const tool = getTool('pdf');
         <button class="tt-btn" id="select-none" type="button">全不选</button>
         <button class="tt-btn" id="move-up" type="button">上移</button>
         <button class="tt-btn" id="move-down" type="button">下移</button>
+        <button class="tt-btn" id="rotate-left" type="button">左转 90°</button>
+        <button class="tt-btn" id="rotate-right" type="button">右转 90°</button>
         <button class="tt-btn danger" id="delete-pages" type="button">删除所选</button>
       </div>
     </div>
@@ -55,6 +57,20 @@ const tool = getTool('pdf');
       <span class="pdf-help" id="range-help">页码从 1 开始，多个范围用逗号分隔。</span>
     </div>
     <div class="pdf-pages" id="pages" aria-label="PDF 页面列表"></div>
+    <section class="pdf-page-edits" id="page-edits" hidden aria-label="页面增强选项">
+      <h3>页面增强</h3>
+      <p class="pdf-help">旋转作用于勾选页面；页码、水印和裁切应用到所有保留页面。裁切只改变可见范围，不会删除被遮住的内容，不能用于隐私脱敏。</p>
+      <div class="pdf-edit-grid">
+        <label class="pdf-check"><input id="add-page-numbers" type="checkbox" /> 添加页码</label>
+        <label for="crop-margin">裁切四边（毫米）</label>
+        <input class="tt-input pdf-number" id="crop-margin" type="number" min="0" max="100" step="1" value="0" />
+        <label class="pdf-check" for="watermark-enabled"><input id="watermark-enabled" type="checkbox" /> 添加水印</label>
+        <label for="watermark-text">水印文字</label>
+        <input class="tt-input" id="watermark-text" type="text" maxlength="80" placeholder="例如：仅供预览" />
+        <label for="watermark-opacity">水印浓度 <span id="watermark-opacity-value">18%</span></label>
+        <input class="tt-range" id="watermark-opacity" type="range" min="5" max="50" step="1" value="18" />
+      </div>
+    </section>
     <p class="pdf-help" id="pages-hint"></p>
   </section>
 
@@ -132,6 +148,14 @@ const tool = getTool('pdf');
   }
   :global(#pages .pdf-page:has(input:checked)) { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
   :global(#pages .pdf-page input) { width: 16px; height: 16px; accent-color: var(--accent); }
+  :global(#pages .pdf-page-rotation) { margin-left: auto; color: var(--accent); font-family: var(--font-mono); font-size: 14px; }
+  .pdf-page-edits { margin-top: 18px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--paper) 45%, transparent); }
+  .pdf-page-edits h3 { margin: 0; color: var(--ink); font-size: 15px; }
+  .pdf-edit-grid { display: grid; grid-template-columns: minmax(130px, auto) minmax(120px, 1fr); align-items: center; gap: 10px 14px; margin-top: 14px; }
+  .pdf-edit-grid > label:not(.pdf-check) { color: var(--ink-2); font-size: 14px; }
+  .pdf-edit-grid .pdf-number { max-width: 150px; }
+  .pdf-check { display: flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 14px; }
+  .pdf-check input { accent-color: var(--accent); }
   .pdf-export { margin-top: 22px; }
   .pdf-export-row { display: flex; gap: 10px; margin-top: 8px; }
   .pdf-export-row .tt-input { flex: 1; min-width: 0; }
@@ -150,6 +174,9 @@ const tool = getTool('pdf');
     .pdf-export-row { flex-direction: column; }
     .pdf-export-row .tt-btn { width: 100%; justify-content: center; }
     .pdf-pages { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+    .pdf-edit-grid { grid-template-columns: 1fr; gap: 7px; }
+    .pdf-edit-grid > label:not(.pdf-check) { margin-top: 7px; }
+    .pdf-edit-grid .pdf-number { max-width: none; }
   }
 </style>
 
@@ -176,6 +203,7 @@ const tool = getTool('pdf');
   let items = [];
   let busy = false;
   let PDFDocument;
+  let pdfLib;
   let disabledBeforeBusy = new Map();
 
   const formatBytes = (bytes) => {
@@ -209,8 +237,8 @@ const tool = getTool('pdf');
   async function loadLibrary() {
     if (PDFDocument) return PDFDocument;
     setStatus('正在加载 PDF 处理组件…');
-    const lib = await import('pdf-lib');
-    PDFDocument = lib.PDFDocument;
+    pdfLib = await import('pdf-lib');
+    PDFDocument = pdfLib.PDFDocument;
     return PDFDocument;
   }
 
@@ -234,6 +262,7 @@ const tool = getTool('pdf');
     toolbar.hidden = items.length === 0;
     fileList.hidden = items.length === 0;
     pagePanel.hidden = merge || !item;
+    $('page-edits').hidden = currentMode !== 'organize' || !item;
     rangeBox.hidden = currentMode !== 'extract';
     $('page-actions').hidden = currentMode !== 'organize';
     exportBox.hidden = !ready;
@@ -299,6 +328,8 @@ const tool = getTool('pdf');
       }
       const text = document.createElement('span'); text.textContent = `第 ${page} 页`;
       label.append(text); pagesEl.append(label);
+      const rotation = checkable ? (item.rotations.get(page - 1) || 0) : 0;
+      if (rotation) { const badge = document.createElement('small'); badge.className = 'pdf-page-rotation'; badge.textContent = `${rotation}°`; label.append(badge); }
       if (busy) label.querySelectorAll('input').forEach((control) => { if (!disabledBeforeBusy.has(control)) disabledBeforeBusy.set(control, control.disabled); control.disabled = true; });
     }
   }
@@ -337,7 +368,7 @@ const tool = getTool('pdf');
       let loaded = 0;
       for (const file of unique) {
         setProgress((loaded / unique.length) * 100, `正在读取 ${loaded + 1}/${unique.length}：${file.name}`);
-        const item = { file, pages: 0, error: '', selected: new Set(), order: [] };
+        const item = { file, pages: 0, error: '', selected: new Set(), order: [], rotations: new Map() };
         items.push(item); renderFiles();
         try {
           const doc = await PDF.load(await file.arrayBuffer(), { ignoreEncryption: false });
@@ -380,6 +411,84 @@ const tool = getTool('pdf');
     renderPages(item, true);
   }
 
+  function rotateSelected(delta) {
+    const item = activeItem();
+    if (!item?.selected.size) { setStatus('请先勾选要旋转的页面。', true); return; }
+    for (const page of item.selected) {
+      const next = ((item.rotations.get(page - 1) || 0) + delta + 360) % 360;
+      if (next) item.rotations.set(page - 1, next);
+      else item.rotations.delete(page - 1);
+    }
+    renderPages(item, true);
+    setStatus(`已旋转 ${item.selected.size} 页。`);
+  }
+
+  async function applyPageEnhancements(pages, sourceIndices, item, output) {
+    const marginMm = Number($('crop-margin').value);
+    if (!Number.isFinite(marginMm) || marginMm < 0 || marginMm > 100) throw new Error('裁切边距须在 0 到 100 毫米之间。');
+    const margin = marginMm * 72 / 25.4;
+    const numberPages = $('add-page-numbers').checked;
+    const watermarkEnabled = $('watermark-enabled').checked;
+    const watermarkText = $('watermark-text').value.trim();
+    if (watermarkEnabled && !watermarkText) throw new Error('请填写水印文字，或取消勾选添加水印。');
+
+    let font;
+    if (numberPages) font = await output.embedFont(pdfLib.StandardFonts.Helvetica);
+    let watermarkImage;
+    if (watermarkEnabled) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1200; canvas.height = 600;
+      const context = canvas.getContext('2d');
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.rotate(-Math.PI / 7);
+      context.fillStyle = `rgba(70, 78, 92, ${Number($('watermark-opacity').value) / 100})`;
+      context.font = '700 76px system-ui, sans-serif';
+      const textWidth = context.measureText(watermarkText).width;
+      context.font = `700 ${Math.min(76, 76 * 1000 / Math.max(1, textWidth))}px system-ui, sans-serif`;
+      context.textAlign = 'center'; context.textBaseline = 'middle';
+      context.fillText(watermarkText, 0, 0, 1080);
+      const png = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!png) throw new Error('无法生成水印图像。');
+      watermarkImage = await output.embedPng(await png.arrayBuffer());
+    }
+
+    for (let index = 0; index < pages.length; index++) {
+      const page = pages[index];
+      const sourceIndex = sourceIndices[index];
+      const rotation = item.rotations.get(sourceIndex) || 0;
+      if (rotation) page.setRotation(pdfLib.degrees((page.getRotation().angle + rotation) % 360));
+      if (margin > 0) {
+        const box = page.getCropBox();
+        if (box.width <= margin * 2 || box.height <= margin * 2) throw new Error(`第 ${index + 1} 页尺寸太小，不能裁切 ${marginMm} 毫米。`);
+        page.setCropBox(box.x + margin, box.y + margin, box.width - margin * 2, box.height - margin * 2);
+      }
+      const visibleBox = page.getCropBox();
+      // Draw overlays in the viewer's upright coordinate system, even on rotated pages.
+      const angle = ((page.getRotation().angle % 360) + 360) % 360;
+      const viewWidth = angle % 180 ? visibleBox.height : visibleBox.width;
+      const viewHeight = angle % 180 ? visibleBox.width : visibleBox.height;
+      const { x, y, width: boxWidth, height: boxHeight } = visibleBox;
+      const matrix = angle === 90 ? [0, 1, -1, 0, x + boxWidth, y]
+        : angle === 180 ? [-1, 0, 0, -1, x + boxWidth, y + boxHeight]
+        : angle === 270 ? [0, -1, 1, 0, x, y + boxHeight]
+        : [1, 0, 0, 1, x, y];
+      page.pushOperators(pdfLib.pushGraphicsState(), pdfLib.concatTransformationMatrix(...matrix));
+      if (numberPages) {
+        const label = String(index + 1);
+        const size = 10;
+        const width = font.widthOfTextAtSize(label, size);
+        if (viewWidth < width + 8 || viewHeight < 24) throw new Error(`第 ${index + 1} 页可见尺寸太小，无法添加页码。`);
+        page.drawText(label, { x: (viewWidth - width) / 2, y: 10, size, font, color: pdfLib.rgb(0.35, 0.38, 0.42) });
+      }
+      if (watermarkImage) {
+        const width = Math.max(1, Math.min(viewWidth * 0.8, viewHeight * 1.6, 480));
+        const height = width * watermarkImage.height / watermarkImage.width;
+        page.drawImage(watermarkImage, { x: (viewWidth - width) / 2, y: (viewHeight - height) / 2, width, height });
+      }
+      page.pushOperators(pdfLib.popGraphicsState());
+    }
+  }
+
   async function exportPdf() {
     if (busy || !items.length || items.some((item) => item.error)) return;
     let name = $('output-name').value.trim().replace(/\.pdf$/i, '').replace(/[\/:*?"<>|]/g, '').trim();
@@ -412,6 +521,7 @@ const tool = getTool('pdf');
         setProgress(40, `正在复制 ${indices.length} 页…`);
         const copied = await output.copyPages(source, indices);
         copied.forEach((page) => output.addPage(page));
+        if (currentMode === 'organize') await applyPageEnhancements(copied, indices, item, output);
       }
       setProgress(90, '正在生成 PDF 文件…');
       const bytes = await output.save();
@@ -440,6 +550,8 @@ const tool = getTool('pdf');
   $('select-none').addEventListener('click', () => { const item = activeItem(); if (item) { item.selected.clear(); renderPages(item, true); } });
   $('move-up').addEventListener('click', () => changeSelected(-1));
   $('move-down').addEventListener('click', () => changeSelected(1));
+  $('rotate-left').addEventListener('click', () => rotateSelected(-90));
+  $('rotate-right').addEventListener('click', () => rotateSelected(90));
   $('delete-pages').addEventListener('click', () => {
     const item = activeItem();
     if (!item?.selected.size) { setStatus('请先勾选要删除的页面。', true); return; }
@@ -451,4 +563,5 @@ const tool = getTool('pdf');
   for (const eventName of ['dragenter', 'dragover']) drop.addEventListener(eventName, (event) => { event.preventDefault(); drop.classList.add('over'); });
   for (const eventName of ['dragleave', 'drop']) drop.addEventListener(eventName, (event) => { event.preventDefault(); drop.classList.remove('over'); });
   drop.addEventListener('drop', (event) => addFiles(event.dataTransfer.files));
+  $('watermark-opacity').addEventListener('input', () => { $('watermark-opacity-value').textContent = `${$('watermark-opacity').value}%`; });
 </script>
