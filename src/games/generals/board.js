@@ -186,9 +186,10 @@ export function createBoard(canvas, { onPick }) {
       const ratio = `${view.w} / ${view.h}`;
       if (canvas.style.aspectRatio !== ratio) canvas.style.aspectRatio = ratio;
       const markKey = Array.isArray(view.marks) ? view.marks.map((m) => `${m.cell}:${m.color}`).join(',') : '';
-      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${selected}|${cursor}|${markKey}`;
-      // 同一张快照（例如聊天或窗口事件）不重复渲染整张棋盘。
-      if (lastKey === prevKey && view.phase !== 'playing') return;
+      const queueKey = Array.isArray(view.me?.queue) ? view.me.queue.map((op) => Number.isInteger(op?.from) ? op.from : -1).join(',') : '';
+      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${selected}|${cursor}|${markKey}|${queueKey}`;
+      // 同一张快照（例如聊天、窗口事件或本地输入合并）不重复渲染整张棋盘。
+      if (lastKey === prevKey) return;
     } else {
       lastKey = '';
     }

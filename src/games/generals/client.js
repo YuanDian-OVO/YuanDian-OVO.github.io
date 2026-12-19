@@ -91,6 +91,20 @@ function blankGuest() {
     failure: '',
     actionId: 0,
     lastRound: null,
+    pendingState: null,
+    stateRaf: 0,
+    stateRafUsesAnimationFrame: false,
+    uiRaf: 0,
+    uiRafUsesAnimationFrame: false,
+    stateReceived: 0,
+    stateApplied: 0,
+    stateDropped: 0,
+    renderMsTotal: 0,
+    renderMsMax: 0,
+    receivedRound: null,
+    chatResetRound: null,
+    optimisticQueue: null,
+    queueAckStateReceived: null,
   };
 }
 
@@ -647,6 +661,15 @@ function onHostData(peer, raw) {
       if (id != null) dcSend(peer.dc, { t: 'reject', id, message: result.error || '行动无效' });
     } else {
       syncHostAfterChange();
+      if (id != null && ['queue', 'undo', 'clear'].includes(action.kind)) {
+        const view = app.engine.view(peer.id);
+        dcSend(peer.dc, {
+          t: 'queue',
+          id,
+          tick: view?.tick,
+          queue: Array.isArray(view?.me?.queue) ? view.me.queue : [],
+        });
+      }
     }
     return;
   }
@@ -762,7 +785,9 @@ function syncHostAfterChange() {
     stopHostTicker();
     if (!host.elapsedFrozen && host.gameStartedAt) host.elapsedFrozen = Math.max(0, Date.now() - host.gameStartedAt);
   }
-  broadcastStates();
+  // 对局中的正式状态由 200ms tick 发送。操作回显不再额外广播整张视图，
+  // 否则按住方向键时会把访客推入几十次/秒的全量重绘；拒绝消息仍会即时返回。
+  if (app.engine.phase !== 'playing') broadcastStates();
   if (app.screen === 'lobby') renderLobby();
   else if (app.screen === 'arena') renderArena();
   updateChrome();
@@ -815,6 +840,9 @@ function stopHost() {
 function disposeGuestTransport(g) {
   if (!g) return;
   g.active = false;
+  cancelGuestFrame(g, 'stateRaf');
+  cancelGuestFrame(g, 'uiRaf');
+  g.pendingState = null;
   if (g.connectTimer) window.clearTimeout(g.connectTimer);
   g.connectTimer = null;
   if (g.ws) {
@@ -1035,6 +1063,128 @@ function guestFail(message) {
   updateChrome();
 }
 
+function cancelGuestFrame(guest, key) {
+  const id = guest && guest[key];
+  if (!id) return;
+  const usesAnimationFrame = Boolean(guest[`${key}UsesAnimationFrame`]);
+  if (usesAnimationFrame && typeof window.cancelAnimationFrame === 'function') window.cancelAnimationFrame(id);
+  else window.clearTimeout(id);
+  guest[key] = 0;
+  guest[`${key}UsesAnimationFrame`] = false;
+}
+
+function guestPerfSnapshot() {
+  const g = app.guest || blankGuest();
+  return {
+    stateReceived: g.stateReceived,
+    stateApplied: g.stateApplied,
+    stateDropped: g.stateDropped,
+    statePending: Boolean(g.pendingState),
+    renderMsMean: g.stateApplied ? +(g.renderMsTotal / g.stateApplied).toFixed(2) : 0,
+    renderMsMax: +g.renderMsMax.toFixed(2),
+  };
+}
+
+function scheduleGuestUiRender() {
+  if (app.role !== 'guest' || app.screen !== 'arena') return renderArena();
+  const g = app.guest;
+  if (!g || g.uiRaf) return;
+  const flush = () => {
+    g.uiRaf = 0;
+    if (g === app.guest && app.role === 'guest' && app.screen === 'arena') renderGuestInteraction();
+  };
+  g.uiRafUsesAnimationFrame = typeof window.requestAnimationFrame === 'function';
+  g.uiRaf = g.uiRafUsesAnimationFrame ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 50);
+}
+
+function renderGuestInteraction() {
+  if (app.role !== 'guest' || app.screen !== 'arena' || !app.view?.me) return;
+  const v = app.view;
+  normalizeSelection(v);
+  normalizeBoardCursor(v);
+  const me = v.me;
+  const myColor = safeHex(me.color && me.color.hex);
+  const sel = app.selected;
+  const selectedTile = Number.isInteger(sel) ? v.grid[sel] : null;
+  let tipText;
+  if (v.phase === 'ended') tipText = '本局已经结束。等房主开启下一局。';
+  else if (me.spectator) tipText = '你正在观战，下一局会自动入场。全图可见。';
+  else if (!me.alive) tipText = '你的主城已被攻占，正在观战本局。全图可见。';
+  else if (Array.isArray(selectedTile)) {
+    const army = selectedTile[1] || 0;
+    tipText = `已选中 ${coordLabel(sel, v.w)} · ${army} 兵。点击相邻格，或按方向键 / WASD 直接出兵；Shift + 方向键只移动光标。`;
+  } else if (Number.isInteger(sel)) {
+    tipText = `已选中 ${coordLabel(sel, v.w)}（${tileSelectionText(v, sel)}）。点击相邻格，或按方向键 / WASD 直接出兵。`;
+  } else tipText = '点击任意格选中；方向键 / WASD 直接向相邻格出兵，Shift + 方向键只移动光标，Q / 空格回到主城。';
+  $('boardTip').querySelector('span').textContent = tipText;
+  const alertText = v.phase === 'playing' ? (me.lastError || app.localAlert || '') : '';
+  const alertNode = $('boardAlert');
+  alertNode.hidden = !alertText;
+  alertNode.textContent = alertText;
+  const cursorCoord = Number.isInteger(app.cursor) ? coordLabel(app.cursor, v.w) : '—';
+  $('boardCanvas').setAttribute('aria-label', me.canAct
+    ? `将军棋对战地图。当前选中 ${cursorCoord}。方向键或 WASD 向相邻格出兵并移动选中，Shift 加方向键只移动光标，Q 或空格回到我方主城，Esc 取消选中，右键标记 10 秒，Ctrl 滚轮缩放。也可以点击起点再点相邻目标。`
+    : '将军棋对战地图。你正在观战或本局已无法行动，鼠标与键盘不能修改棋盘。');
+  renderSelection(v, me, myColor);
+  if (board) board.setState(v, app.selected, app.cursor);
+}
+
+function renderGuestQueueEcho() {
+  if (app.role !== 'guest' || app.screen !== 'arena' || !app.view?.me) return;
+  renderQueue(app.view, app.view.me);
+}
+
+function applyGuestState(s, elapsedMs, g) {
+  const startedAt = performance.now();
+  const roundChanged = g.lastRound !== null && g.lastRound !== s.round;
+  if (roundChanged && g.chatResetRound !== s.round) {
+    app.chat = [];
+    app.unread = 0;
+    lastChatKey = '';
+    app.cursor = null;
+    g.chatResetRound = s.round;
+  }
+  g.lastRound = s.round;
+  app.view = Array.isArray(g.optimisticQueue) ? { ...s, me: { ...s.me, queue: g.optimisticQueue } } : s;
+  app.viewElapsedMs = Number(elapsedMs) || 0;
+  app.viewReceivedAt = performance.now();
+  app.selected = normalizeSelection(app.view);
+  if (app.view.phase === 'waiting') {
+    if (app.screen !== 'lobby') {
+      showScreen('lobby');
+      toast('已进入房间，等候房主开战。', 'ok');
+    } else {
+      renderLobby();
+    }
+  } else if (app.screen !== 'arena') {
+    showScreen('arena');
+    toast(app.view.phase === 'ended' ? '已进入房间，上一局刚刚结束。' : '已进入战场。', 'ok');
+    focusBoard();
+  } else {
+    renderArena();
+    // 再来一局时，来客可能还停留在上一局的按钮或输入框上；把键盘焦点交还棋盘。
+    if (roundChanged) focusBoard();
+  }
+  updateChrome();
+  g.stateApplied++;
+  const renderMs = performance.now() - startedAt;
+  g.renderMsTotal += renderMs;
+  g.renderMsMax = Math.max(g.renderMsMax, renderMs);
+}
+
+function scheduleGuestState(g) {
+  if (g.stateRaf) return;
+  const flush = () => {
+    g.stateRaf = 0;
+    if (g !== app.guest || !g.active || !g.pendingState) return;
+    const pending = g.pendingState;
+    g.pendingState = null;
+    applyGuestState(pending.state, pending.elapsedMs, g);
+  };
+  g.stateRafUsesAnimationFrame = typeof window.requestAnimationFrame === 'function';
+  g.stateRaf = g.stateRafUsesAnimationFrame ? window.requestAnimationFrame(flush) : window.setTimeout(flush, 50);
+}
+
 function joinRoomFromForm() {
   if (app.role) return;
   if ($('joinBtn').disabled) return;
@@ -1074,41 +1224,45 @@ function onGuestData(event, g) {
     g.joined = true;
     if (g.connectTimer) window.clearTimeout(g.connectTimer);
     g.connectTimer = null;
-    const roundChanged = g.lastRound !== null && g.lastRound !== s.round;
+    g.stateReceived++;
+    const roundChanged = g.receivedRound !== null && g.receivedRound !== s.round;
     if (roundChanged) {
+      // DataChannel 按序派发；轮次边界在接收时就处理，避免新局聊天先到后又被 rAF 清掉。
       app.chat = [];
       app.unread = 0;
       lastChatKey = '';
       app.cursor = null;
+      g.chatResetRound = s.round;
+      g.optimisticQueue = null;
+      g.queueAckStateReceived = null;
     }
-    g.lastRound = s.round;
-    app.view = s;
-    app.viewElapsedMs = Number(msg.elapsedMs) || 0;
-    app.viewReceivedAt = performance.now();
-    app.selected = normalizeSelection(s);
-    if (s.phase === 'waiting') {
-      if (app.screen !== 'lobby') {
-        showScreen('lobby');
-        toast('已进入房间，等候房主开战。', 'ok');
-      } else {
-        renderLobby();
-      }
-    } else if (app.screen !== 'arena') {
-      showScreen('arena');
-      toast(s.phase === 'ended' ? '已进入房间，上一局刚刚结束。' : '已进入战场。', 'ok');
-      focusBoard();
-    } else {
-      renderArena();
-      // 再来一局时，来客可能还停留在上一局的按钮或输入框上；把键盘焦点交还棋盘。
-      if (roundChanged) focusBoard();
+    g.receivedRound = s.round;
+    if (Array.isArray(g.optimisticQueue)
+      && Number.isInteger(g.queueAckStateReceived)
+      && g.stateReceived > g.queueAckStateReceived) {
+      g.optimisticQueue = null;
+      g.queueAckStateReceived = null;
     }
-    updateChrome();
+    if (g.pendingState) g.stateDropped++;
+    g.pendingState = { state: s, elapsedMs: msg.elapsedMs };
+    scheduleGuestState(g);
     return;
   }
 
   if (msg.t === 'chat') {
     const entry = msg.entry;
     if (entry && typeof entry === 'object') pushChat(entry);
+    return;
+  }
+
+  if (msg.t === 'queue') {
+    if (app.view?.me && Array.isArray(msg.queue)) {
+      // 只回显访客自己的排队数据，避免为每个按键重新传输和绘制整张棋盘。
+      g.optimisticQueue = msg.queue;
+      g.queueAckStateReceived = g.stateReceived;
+      app.view = { ...app.view, me: { ...app.view.me, queue: g.optimisticQueue } };
+      renderGuestQueueEcho();
+    }
     return;
   }
 
@@ -1774,7 +1928,7 @@ function handleTileClick(index, event) {
   if (!(event && event.shiftKey) && Number.isInteger(prev) && prev !== index && isAdjacentCell(prev, index, v.w)) {
     sendAction({ kind: 'queue', from: prev, to: index });
   }
-  renderArena();
+  scheduleGuestUiRender();
   focusBoard();
 }
 
@@ -1801,7 +1955,7 @@ function moveBoardCursor(dx, dy, cursorOnly = false) {
   app.cursor = next;
   app.localAlert = '';
   if (!cursorOnly) sendAction({ kind: 'queue', from: current, to: next });
-  renderArena();
+  scheduleGuestUiRender();
   return true;
 }
 
@@ -1811,13 +1965,13 @@ function findMyGeneral() {
   const gi = findMyGeneralIndex(view);
   if (gi === null) {
     app.localAlert = '地图上暂时找不到你的主城。';
-    renderArena();
+    scheduleGuestUiRender();
     return;
   }
   app.selected = gi;
   app.cursor = gi;
   app.localAlert = '';
-  renderArena();
+  scheduleGuestUiRender();
   if (board) board.revealCell(gi, true);
   focusBoard();
 }
@@ -1904,7 +2058,7 @@ function handleBoardKeyboard(event) {
     const queue = Array.isArray(view.me.queue) ? view.me.queue : [];
     if (!queue.length) {
       app.localAlert = event.shiftKey ? '队列已是空的，无需清空。' : '没有待执行的指令可以撤回。';
-      renderArena();
+      scheduleGuestUiRender();
       return;
     }
     sendAction({ kind: event.shiftKey ? 'clear' : 'undo' });
@@ -2099,6 +2253,7 @@ export function initGenerals() {
   updateZoomLabel();
   // 轻量验收钩子：只读状态与棋盘实例，方便自动化检查，不参与游戏逻辑。
   window.__generalsLab = { app, board };
+  window.__generalsLab.perf = guestPerfSnapshot;
   bindEvents();
   switchTab('log');
   initFromAddress();
