@@ -1,0 +1,651 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('gpa-calculator');
+const howto = `
+  <p>在课程表中填写课程名称、学分和百分制成绩，结果会随输入实时更新。成绩留空表示这门课还未出分，不会拉低当前均分，但会计入下方的目标均分反推。</p>
+  <p>默认的“4.0 细分”只是常见的百分制到绩点换算规则之一；不同学校的分段可能不同。请按本校教务文件选择简化 4.0、线性 5.0，或切到“自定义分段”自己填写分数下限和对应绩点。低于最低分数下限的成绩按 0 绩点计算。</p>
+  <p>加权平均分 = ∑(成绩 × 学分) ÷ ∑学分；GPA = ∑(绩点 × 学分) ÷ ∑学分。所有计算仅在本机浏览器完成，成绩不会上传。</p>
+`;
+---
+<ToolPage tool={tool} howto={howto}>
+  <div class="tt-cols gpa-cols">
+    <section class="tt-panel">
+      <div class="tt-head">
+        <span class="tt-label">课程清单</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="sampleBtn" type="button">示例</button>
+          <button class="tt-btn danger" id="clearBtn" type="button">清空</button>
+          <button class="tt-btn primary" id="addBtn" type="button"><Icon name="plus" /> 添加课程</button>
+        </div>
+      </div>
+      <div class="course-wrap">
+        <table class="course-table" aria-label="课程成绩">
+          <thead>
+            <tr>
+              <th scope="col">课程名称</th>
+              <th scope="col">学分</th>
+              <th scope="col">成绩（0–100）</th>
+              <th scope="col"><span class="sr-only">操作</span></th>
+            </tr>
+          </thead>
+          <tbody id="courseBody"></tbody>
+        </table>
+      </div>
+      <div class="panel-foot">
+        <span class="hint-dot"></span>
+        成绩留空 = 未出分：不计入当前均分，但参与目标反推
+      </div>
+      <div class="tt-status" id="courseStatus" role="status" aria-live="polite"></div>
+    </section>
+
+    <div class="side-stack">
+      <section class="tt-panel">
+        <div class="tt-head">
+          <span class="tt-label">计算规则</span>
+          <span class="rule-badge" id="ruleBadge">4.0 制</span>
+        </div>
+        <div class="panel-body">
+          <div class="tt-field">
+            <label for="ruleSelect">绩点换算规则</label>
+            <select class="tt-select" id="ruleSelect">
+              <option value="fine4">4.0 细分（90 / 85 / 82 / 78 …）</option>
+              <option value="simple4">4.0 简化（90 / 80 / 70 / 60）</option>
+              <option value="linear5">5.0 线性（成绩 ÷ 10 − 5）</option>
+              <option value="weighted">仅计算加权平均（不换算 GPA）</option>
+              <option value="custom">自定义分段…</option>
+            </select>
+          </div>
+          <p class="rule-note" id="ruleNote"></p>
+          <div class="custom-rule" id="customRule" hidden>
+            <div class="tt-field">
+              <label for="customBands">每行填写“分数下限 绩点”，从高到低排列</label>
+              <textarea class="tt-input custom-box" id="customBands" spellcheck="false" rows="10"></textarea>
+            </div>
+            <p class="rule-note">例如“85 3.7”表示成绩 ≥ 85 且低于更高分段时记 3.7。低于最低下限的成绩按 0 计。</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tt-panel result-panel">
+        <div class="tt-head">
+          <span class="tt-label">当前结果</span>
+          <button class="tt-btn" id="copyBtn" type="button"><Icon name="copy" /> 复制结果</button>
+        </div>
+        <div class="panel-body">
+          <div class="metric-grid">
+            <div class="metric main-metric">
+              <span class="metric-label">加权平均分</span>
+              <div class="metric-value"><span id="avgValue">—</span><small id="avgUnit">/ 100</small></div>
+              <span class="metric-sub" id="avgSub">等待输入成绩</span>
+            </div>
+            <div class="metric main-metric gpa-metric">
+              <span class="metric-label">平均绩点（GPA）</span>
+              <div class="metric-value"><span id="gpaValue">—</span><small id="gpaUnit"></small></div>
+              <span class="metric-sub" id="gpaSub">按所选规则换算</span>
+            </div>
+          </div>
+          <div class="mini-grid">
+            <div><span>已修学分</span><strong id="doneCredits">0</strong></div>
+            <div><span>已出分课程</span><strong id="doneCount">0</strong></div>
+            <div><span>待出分学分</span><strong id="pendingCredits">0</strong></div>
+          </div>
+          <p class="rule-note result-note" id="resultNote"></p>
+          <div class="tt-status" id="resultStatus" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="tt-panel target-panel">
+    <div class="tt-head">
+      <span class="tt-label">目标均分反推</span>
+      <span class="target-tag">百分制加权平均</span>
+    </div>
+    <div class="target-body">
+      <div class="target-fields">
+        <div class="tt-field">
+          <label for="targetScore">目标加权平均分</label>
+          <div class="input-suffix">
+            <input class="tt-input" id="targetScore" type="number" inputmode="decimal" min="0.01" max="100" step="0.1" value="85" />
+            <span>分</span>
+          </div>
+        </div>
+        <div class="tt-field">
+          <label for="plannedCredits">额外计划修读学分（可选）</label>
+          <div class="input-suffix">
+            <input class="tt-input" id="plannedCredits" type="number" inputmode="decimal" min="0" step="0.5" placeholder="例如 6" />
+            <span>学分</span>
+          </div>
+        </div>
+        <div class="tt-field target-formula">
+          <span class="tt-label">反推范围</span>
+          <p>成绩留空的课程 + 额外计划学分</p>
+        </div>
+      </div>
+      <div class="target-answer" id="targetAnswer" aria-live="polite">
+        <span class="target-kicker">剩余课程需要平均</span>
+        <div class="target-number"><span id="needValue">—</span><small>分</small></div>
+        <p id="targetDetail">先在上方填写已有成绩。</p>
+      </div>
+    </div>
+  </section>
+</ToolPage>
+
+<script>
+  const RULE_DEFS = {
+    fine4: {
+      label: '4.0 制',
+      summary:
+        '90 及以上 4.0 · 85 及以上 3.7 · 82 及以上 3.3 · 78 及以上 3.0 · 75 及以上 2.7 · 72 及以上 2.3 · 68 及以上 2.0 · 64 及以上 1.5 · 60 及以上 1.0 · 低于 60 为 0。',
+      bands: [
+        [90, 4], [85, 3.7], [82, 3.3], [78, 3], [75, 2.7],
+        [72, 2.3], [68, 2], [64, 1.5], [60, 1], [0, 0],
+      ],
+    },
+    simple4: {
+      label: '4.0 制',
+      summary: '90 及以上 4.0 · 80 及以上 3.0 · 70 及以上 2.0 · 60 及以上 1.0 · 低于 60 为 0。',
+      bands: [[90, 4], [80, 3], [70, 2], [60, 1], [0, 0]],
+    },
+    linear5: {
+      label: '5.0 制',
+      summary: '60–100 分：绩点 = 成绩 ÷ 10 − 5（60 分 1.0，100 分 5.0）；低于 60 分为 0。',
+      linear: true,
+    },
+    weighted: {
+      label: '仅均分',
+      summary: '不换算绩点，只计算百分制加权平均分。',
+      none: true,
+    },
+    custom: {
+      label: '自定义',
+      summary: '',
+    },
+  };
+
+  const DEFAULT_CUSTOM = [
+    '90 4.0', '85 3.7', '82 3.3', '78 3.0', '75 2.7',
+    '72 2.3', '68 2.0', '64 1.5', '60 1.0', '0 0',
+  ].join('\n');
+  const SAMPLES = [
+    { name: '高等数学', credit: '5', score: '88' },
+    { name: '大学英语', credit: '3', score: '92' },
+    { name: '数据结构', credit: '4', score: '85' },
+    { name: '线性代数', credit: '3', score: '78' },
+  ];
+
+  const $ = (selector) => document.querySelector(selector);
+  const body = $('#courseBody');
+  const ruleSelect = $('#ruleSelect');
+  const customRule = $('#customRule');
+  const customBands = $('#customBands');
+  const courseStatus = $('#courseStatus');
+  const resultStatus = $('#resultStatus');
+  const targetScore = $('#targetScore');
+  const plannedCredits = $('#plannedCredits');
+  let customCheck = { ok: true, bands: [], error: '' };
+
+  const fmt = (value, digits = 2) => {
+    if (!Number.isFinite(value)) return '—';
+    const out = Math.abs(value) < 0.0000001 ? 0 : value;
+    return out.toFixed(digits);
+  };
+  const fmtCredits = (value) => {
+    if (!Number.isFinite(value)) return '—';
+    return String(Math.round(value * 100) / 100);
+  };
+
+  function makeRow(data = { name: '', credit: '2', score: '' }) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="name-cell"><input class="tt-input" data-key="name" type="text" placeholder="例如：高等数学" aria-label="课程名称" autocomplete="off" /></td>
+      <td class="credit-cell"><input class="tt-input" data-key="credit" type="number" inputmode="decimal" min="0.1" step="0.5" aria-label="学分" /></td>
+      <td class="score-cell"><input class="tt-input" data-key="score" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="未出分" aria-label="成绩，留空表示未出分" /></td>
+      <td class="remove-cell"><button class="icon-btn" type="button" data-action="remove" aria-label="删除这门课" title="删除这门课"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button></td>`;
+    tr.querySelector('[data-key="name"]').value = data.name;
+    tr.querySelector('[data-key="credit"]').value = data.credit;
+    tr.querySelector('[data-key="score"]').value = data.score;
+    return tr;
+  }
+
+  function loadRows(list) {
+    body.replaceChildren(...list.map((row) => makeRow(row)));
+    update();
+  }
+
+  function addRow(data, focus = true) {
+    const tr = makeRow(data);
+    body.appendChild(tr);
+    update();
+    if (focus) tr.querySelector('[data-key="name"]').focus();
+  }
+
+  function parseCustomRule() {
+    const seen = new Set();
+    const bands = [];
+    const lines = customBands.value.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || line.startsWith('#')) continue;
+      const parts = line.replace(/[，,：:=→]/g, ' ').split(/\s+/).filter(Boolean);
+      if (parts.length !== 2) {
+        return { ok: false, bands: [], error: `第 ${i + 1} 行需要两个数字：分数下限 和 绩点。` };
+      }
+      const min = Number(parts[0]);
+      const point = Number(parts[1]);
+      if (!Number.isFinite(min) || !Number.isFinite(point)) {
+        return { ok: false, bands: [], error: `第 ${i + 1} 行含有无法识别的数字。` };
+      }
+      if (min < 0 || min > 100) {
+        return { ok: false, bands: [], error: `第 ${i + 1} 行的分数下限应在 0–100 之间。` };
+      }
+      if (point < 0 || point > 10) {
+        return { ok: false, bands: [], error: `第 ${i + 1} 行的绩点应在 0–10 之间。` };
+      }
+      if (seen.has(min)) {
+        return { ok: false, bands: [], error: `第 ${i + 1} 行的分数下限 ${min} 重复了。` };
+      }
+      seen.add(min);
+      bands.push([min, point]);
+    }
+    if (bands.length === 0) {
+      return { ok: false, bands: [], error: '至少填写一条分段，例如“90 4.0”。' };
+    }
+    bands.sort((a, b) => b[0] - a[0]);
+    return { ok: true, bands, error: '' };
+  }
+
+  function activeRule() {
+    const key = ruleSelect.value;
+    const def = RULE_DEFS[key];
+    if (key === 'custom') {
+      customCheck = parseCustomRule();
+      if (!customCheck.ok) {
+        return { key, def, labels: {}, badge: '自定义', summary: '', error: customCheck.error, point: null };
+      }
+      const labels = {};
+      customCheck.bands.forEach(([min, point]) => { labels[min] = String(point); });
+      return {
+        key, def, labels, badge: '自定义', summary: '', error: '', point: null,
+        bands: customCheck.bands,
+      };
+    }
+    return { key, def, labels: {}, badge: def.label, summary: def.summary, error: '', point: null };
+  }
+
+  function readCourses() {
+    const courses = [];
+    const errors = [];
+    [...body.rows].forEach((tr, index) => {
+      const nameInput = tr.querySelector('[data-key="name"]');
+      const creditInput = tr.querySelector('[data-key="credit"]');
+      const scoreInput = tr.querySelector('[data-key="score"]');
+      const rawName = nameInput.value.trim();
+      const rawCredit = creditInput.value.trim();
+      const rawScore = scoreInput.value.trim();
+      const active = rawName !== '' || rawScore !== '';
+      tr.classList.remove('invalid');
+      nameInput.removeAttribute('aria-invalid');
+      creditInput.removeAttribute('aria-invalid');
+      scoreInput.removeAttribute('aria-invalid');
+      if (!active) return;
+
+      let failed = false;
+      const rowLabel = rawName || `第 ${index + 1} 行`;
+      const credit = rawCredit === '' ? NaN : Number(rawCredit);
+      if (!Number.isFinite(credit) || credit <= 0) {
+        errors.push(`${rowLabel}：学分需要是大于 0 的数字。`);
+        creditInput.setAttribute('aria-invalid', 'true');
+        failed = true;
+      }
+      let score = null;
+      if (rawScore !== '') {
+        score = Number(rawScore);
+        if (!Number.isFinite(score) || score < 0 || score > 100) {
+          errors.push(`${rowLabel}：成绩需要在 0–100 之间。`);
+          scoreInput.setAttribute('aria-invalid', 'true');
+          failed = true;
+        }
+      }
+      if (failed) tr.classList.add('invalid');
+      courses.push({ name: rowLabel, credit, score });
+    });
+    return { courses, errors };
+  }
+
+  function updateRuleUI(rule) {
+    const custom = rule.key === 'custom';
+    customRule.hidden = !custom;
+    $('#ruleBadge').textContent = rule.badge;
+    const note = $('#ruleNote');
+    if (custom) {
+      note.textContent = rule.error
+        ? '自定义分段有误，请按下方提示修改。'
+        : '按分数下限从高到低匹配；分数达到某一档下限即取该档绩点。';
+    } else {
+      note.textContent = rule.summary;
+    }
+    if (custom) {
+      customBands.setAttribute('aria-invalid', rule.error ? 'true' : 'false');
+      if (rule.error) note.textContent = '自定义分段有误，请按下方提示修改。';
+    } else {
+      customBands.removeAttribute('aria-invalid');
+    }
+  }
+
+  function update() {
+    const rule = activeRule();
+    updateRuleUI(rule);
+    const { courses, errors } = readCourses();
+    const active = courses.filter((c) => c.score !== null);
+    const pending = courses.filter((c) => c.score === null);
+    const doneCredits = active.reduce((sum, c) => sum + c.credit, 0);
+    const pendingCredits = pending.reduce((sum, c) => sum + c.credit, 0);
+    const weightedSum = active.reduce((sum, c) => sum + c.score * c.credit, 0);
+    const avg = doneCredits > 0 ? weightedSum / doneCredits : null;
+    let gpa = null;
+    let gpaSum = 0;
+    let hasGpa = false;
+    const ruleError = rule.key === 'custom' && !customCheck.ok ? customCheck.error : '';
+
+    if (ruleError) errors.push(`自定义分段：${ruleError}`);
+    if (rule.def.none) {
+      hasGpa = false;
+    } else if (rule.def.linear) {
+      hasGpa = true;
+      gpaSum = active.reduce((sum, c) => sum + (c.score < 60 ? 0 : c.score / 10 - 5) * c.credit, 0);
+    } else if (rule.key === 'custom') {
+      if (customCheck.ok) {
+        hasGpa = true;
+        gpaSum = active.reduce((sum, c) => {
+          const hit = customCheck.bands.find(([min]) => c.score >= min);
+          return sum + (hit ? hit[1] : 0) * c.credit;
+        }, 0);
+      }
+    } else {
+      hasGpa = true;
+      gpaSum = active.reduce((sum, c) => {
+        const hit = rule.def.bands.find(([min]) => c.score >= min);
+        return sum + (hit ? hit[1] : 0) * c.credit;
+      }, 0);
+    }
+    if (hasGpa && doneCredits > 0 && errors.length === 0) gpa = gpaSum / doneCredits;
+
+    const hardError = errors.length > 0;
+    const avgEl = $('#avgValue');
+    const gpaEl = $('#gpaValue');
+    const gpaUnit = $('#gpaUnit');
+    const avgUnit = $('#avgUnit');
+    const avgSub = $('#avgSub');
+    const gpaSub = $('#gpaSub');
+    const resultNote = $('#resultNote');
+    const copyBtn = $('#copyBtn');
+
+    if (hardError) {
+      avgEl.textContent = '—';
+      gpaEl.textContent = '—';
+      avgUnit.textContent = '/ 100';
+      gpaUnit.textContent = '';
+      avgSub.textContent = '先修正标红的输入项';
+      gpaSub.textContent = '暂不能计算';
+      courseStatus.className = 'tt-status err';
+      courseStatus.innerHTML = `<span class="dot"></span><span>${errors.length} 处需要修改：${errors[0]}</span>`;
+      resultStatus.className = 'tt-status err';
+      resultStatus.innerHTML = '<span class="dot"></span><span>输入有误，修正后自动重新计算。</span>';
+      resultNote.textContent = '';
+    } else {
+      courseStatus.className = 'tt-status ok';
+      courseStatus.innerHTML = courses.length
+        ? `<span class="dot"></span><span>已读取 ${courses.length} 门课程${pending.length ? `，其中 ${pending.length} 门待出分` : ''}。</span>`
+        : '<span class="dot"></span><span>还没有课程，点“添加课程”开始。</span>';
+      avgEl.textContent = avg === null ? '—' : fmt(avg);
+      avgSub.textContent = avg === null ? '等待输入百分制成绩' : `${active.length} 门已出分课程 · 按学分加权`;
+      if (rule.def.none) {
+        gpaEl.textContent = '—';
+        gpaUnit.textContent = '';
+        gpaSub.textContent = '当前规则仅计算加权平均分';
+      } else if (gpa === null) {
+        gpaEl.textContent = '—';
+        gpaUnit.textContent = '';
+        gpaSub.textContent = '需要至少一门已出分课程';
+      } else {
+        gpaEl.textContent = fmt(gpa);
+        gpaUnit.textContent = `/ ${rule.def.linear ? '5.0' : rule.key === 'custom' ? `${Math.max(...customCheck.bands.map((b) => b[1])) || 0} 制` : '4.0'}`;
+        gpaSub.textContent = `按「${rule.badge}」规则换算`;
+      }
+      if (rule.def.none) {
+        resultNote.textContent = '加权平均分已按百分制计算；当前没有 GPA 结果。';
+      } else if (avg !== null) {
+        resultNote.textContent = '加权平均分保留 2 位小数，GPA 由未四舍五入的分项计算后显示 2 位小数。';
+      } else {
+        resultNote.textContent = '当前还没有已出分的课程。';
+      }
+      resultStatus.className = 'tt-status';
+      resultStatus.innerHTML = '';
+    }
+
+    $('#doneCredits').textContent = hardError ? '—' : fmtCredits(doneCredits);
+    $('#doneCount').textContent = hardError ? '—' : String(active.length);
+    $('#pendingCredits').textContent = hardError ? '—' : fmtCredits(pendingCredits);
+
+    copyBtn.disabled = hardError || courses.length === 0;
+    copyBtn.dataset.summary = buildSummary(rule, courses, errors, avg, gpa, doneCredits, pendingCredits, active.length, hasGpa);
+    updateTarget(rule, courses, errors, doneCredits, weightedSum, pendingCredits);
+  }
+
+  function buildSummary(rule, courses, errors, avg, gpa, doneCredits, pendingCredits, activeCount, hasGpa) {
+    if (errors.length) return '';
+    const lines = [
+      `加权平均分：${avg === null ? '—' : fmt(avg)}`,
+      `GPA：${gpa === null ? '—' : `${fmt(gpa)}（${rule.def.none ? rule.badge : rule.def.linear ? '5.0 制' : rule.key === 'custom' ? '自定义' : '4.0 制'}）`}`,
+      `已修学分：${fmtCredits(doneCredits)}`,
+      `已出分课程：${activeCount} 门`,
+      `待出分学分：${fmtCredits(pendingCredits)}`,
+    ];
+    return lines.join('\n');
+  }
+
+  function updateTarget(rule, courses, errors, doneCredits, weightedSum, pendingCredits) {
+    const needEl = $('#needValue');
+    const detailEl = $('#targetDetail');
+    const answer = $('#targetAnswer');
+    const rawTarget = targetScore.value.trim();
+    const rawPlanned = plannedCredits.value.trim();
+    const target = rawTarget === '' ? NaN : Number(rawTarget);
+    const planned = rawPlanned === '' ? 0 : Number(rawPlanned);
+    answer.classList.remove('unreachable', 'reached');
+
+    if (errors.length) {
+      needEl.textContent = '—';
+      needEl.parentElement.querySelector('small').textContent = '分';
+      detailEl.textContent = '先修正上方课程表或计算规则中的错误。';
+      return;
+    }
+    if (!Number.isFinite(target) || target <= 0 || target > 100) {
+      needEl.textContent = '—';
+      needEl.parentElement.querySelector('small').textContent = '分';
+      detailEl.textContent = '请输入 0–100 之间的目标加权平均分。';
+      return;
+    }
+    if (!Number.isFinite(planned) || planned < 0) {
+      needEl.textContent = '—';
+      needEl.parentElement.querySelector('small').textContent = '分';
+      detailEl.textContent = '额外计划学分需要是大于或等于 0 的数字。';
+      return;
+    }
+    const remaining = pendingCredits + planned;
+    if (remaining <= 0) {
+      needEl.textContent = '—';
+      needEl.parentElement.querySelector('small').textContent = '分';
+      detailEl.textContent = '没有待出分课程或额外计划学分。请把想反推的课程的“成绩”留空，或在右侧填写额外计划学分。';
+      return;
+    }
+    if (doneCredits === 0 && pendingCredits === 0 && planned > 0) {
+      // No completed courses: the planned credits alone must average to the target.
+    }
+    const totalCredits = doneCredits + remaining;
+    const needed = (target * totalCredits - weightedSum) / remaining;
+    needEl.parentElement.querySelector('small').textContent = '分';
+
+    if (needed > 100 + 1e-9) {
+      const best = (weightedSum + 100 * remaining) / totalCredits;
+      needEl.textContent = '不可达';
+      needEl.parentElement.querySelector('small').textContent = '';
+      answer.classList.add('unreachable');
+      detailEl.textContent = `剩余 ${fmtCredits(remaining)} 学分即使全部考 100 分，总均分最高也只有 ${fmt(best)} 分，仍低于目标 ${fmt(target)} 分（差 ${fmt(target - best)} 分）。`;
+    } else if (needed <= 0) {
+      const predicted = weightedSum / totalCredits;
+      needEl.textContent = '0.00';
+      answer.classList.add('reached');
+      detailEl.textContent = `已完成成绩已经够用：剩余 ${fmtCredits(remaining)} 学分即使都考 0 分，总均分约为 ${fmt(predicted)} 分，仍不低于目标 ${fmt(target)} 分。`;
+    } else {
+      needEl.textContent = fmt(needed);
+      detailEl.textContent = `剩余 ${fmtCredits(remaining)} 学分（待出分 ${fmtCredits(pendingCredits)} + 计划 ${fmtCredits(planned)}）平均需要 ${fmt(needed)} 分，才可达到加权均分 ${fmt(target)} 分。`;
+    }
+  }
+
+  body.addEventListener('input', update);
+  body.addEventListener('click', (event) => {
+    const btn = event.target.closest('[data-action="remove"]');
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    const hadFocus = tr.contains(document.activeElement);
+    const next = tr.nextElementSibling || tr.previousElementSibling;
+    tr.remove();
+    update();
+    if (hadFocus) {
+      const target = next ? next.querySelector('input') : $('#addBtn');
+      target?.focus();
+    }
+  });
+  body.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches('input')) {
+      const tr = event.target.closest('tr');
+      if (tr === body.lastElementChild) {
+        event.preventDefault();
+        addRow();
+      }
+    }
+  });
+
+  $('#addBtn').addEventListener('click', () => addRow());
+  $('#sampleBtn').addEventListener('click', () => {
+    loadRows(SAMPLES);
+    targetScore.value = '85';
+    plannedCredits.value = '';
+  });
+  $('#clearBtn').addEventListener('click', () => {
+    loadRows([]);
+    addRow();
+  });
+  ruleSelect.addEventListener('change', update);
+  customBands.addEventListener('input', update);
+  targetScore.addEventListener('input', update);
+  plannedCredits.addEventListener('input', update);
+  $('#copyBtn').addEventListener('click', async () => {
+    const btn = $('#copyBtn');
+    const text = btn.dataset.summary || '';
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      const old = btn.innerHTML;
+      btn.textContent = '已复制';
+      setTimeout(() => { btn.innerHTML = old; }, 1200);
+    } catch {
+      resultStatus.className = 'tt-status err';
+      resultStatus.innerHTML = '<span class="dot"></span><span>复制被浏览器拦截，请手动选择结果。</span>';
+    }
+  });
+
+  customBands.value = DEFAULT_CUSTOM;
+  loadRows(SAMPLES);
+</script>
+
+<style>
+  .gpa-cols { align-items: start; }
+  .side-stack { display: grid; gap: 18px; align-content: start; }
+  .panel-body { display: grid; gap: 16px; padding: 20px; }
+  .panel-body > .tt-status:empty { display: none; }
+  .course-wrap { overflow-x: auto; }
+  .course-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .course-table th {
+    padding: 11px 8px; text-align: left; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 13px; font-weight: 500;
+    color: var(--ink-3); border-bottom: 1px solid var(--line);
+  }
+  .course-table th:first-child { padding-left: 16px; width: auto; }
+  .course-table th:nth-child(2) { width: 96px; }
+  .course-table th:nth-child(3) { width: 138px; }
+  .course-table th:nth-child(4) { width: 48px; }
+  .course-table td { padding: 9px 5px; border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent); vertical-align: middle; }
+  .course-table td:first-child { padding-left: 16px; }
+  .course-table td:last-child { padding-right: 12px; }
+  .course-table tr:last-child td { border-bottom: 0; }
+  .course-table .tt-input { padding: 9px 11px; font-size: 15px; min-width: 0; }
+  .course-table .score-cell .tt-input { font-family: var(--font-mono); }
+  .course-table tr.invalid td { background: color-mix(in srgb, var(--err) 6%, transparent); }
+  .course-table .tt-input[aria-invalid="true"] { border-color: var(--err); box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 12%, transparent); }
+  .icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--ink-3); transition: color .15s, background .15s; }
+  .icon-btn:hover { color: var(--err); background: color-mix(in srgb, var(--err) 9%, transparent); }
+  .icon-btn :global(svg) { width: 16px; height: 16px; }
+  .panel-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; line-height: 1.6; }
+  .hint-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+  .panel-body .tt-status { padding: 11px 20px 15px; font-family: var(--font-body); font-size: 14px; line-height: 1.6; }
+  .course-wrap + .panel-foot + .tt-status { padding: 0 16px 14px; font-family: var(--font-body); }
+
+  .rule-badge, .target-tag { font-family: var(--font-mono); font-size: 12px; padding: 3px 9px; border-radius: 99px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .rule-note { margin: 0; font-size: 14px; line-height: 1.75; color: var(--ink-3); }
+  .custom-rule { display: grid; gap: 12px; padding-top: 15px; border-top: 1px dashed var(--line); }
+  .custom-rule[hidden] { display: none; }
+  .custom-box { min-height: 180px; resize: vertical; font-family: var(--font-mono); font-size: 15px; line-height: 1.7; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .metric { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--paper) 35%, transparent); }
+  .metric.main-metric { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 11%, transparent), color-mix(in srgb, var(--paper) 28%, transparent)); }
+  .metric-label { font-size: 13px; color: var(--ink-3); }
+  .metric-value { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; font-family: var(--font-mono); font-size: clamp(32px, 4.4vw, 46px); font-weight: 600; line-height: 1.12; letter-spacing: -.04em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .metric-value small { font-family: var(--font-body); font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--ink-3); }
+  .metric-sub { font-size: 12px; line-height: 1.55; color: var(--ink-4); }
+  .mini-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .mini-grid > div { display: grid; gap: 5px; padding: 11px 13px; border: 1px solid var(--line); border-radius: 11px; background: color-mix(in srgb, var(--paper) 26%, transparent); }
+  .mini-grid span { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .mini-grid strong { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #copyBtn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .target-tag { font-family: var(--font-body); }
+  .target-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .9fr); gap: 20px; padding: 22px; align-items: stretch; }
+  .target-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-content: start; }
+  .input-suffix { position: relative; display: flex; align-items: center; }
+  .input-suffix .tt-input { padding-right: 52px; font-family: var(--font-mono); }
+  .input-suffix > span { position: absolute; right: 13px; pointer-events: none; color: var(--ink-4); font-size: 13px; }
+  .target-formula { grid-column: 1 / -1; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .target-formula p { margin: 0; font-size: 14px; color: var(--ink-3); }
+  .target-answer { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 22px 24px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); background: linear-gradient(140deg, color-mix(in srgb, var(--accent) 12%, transparent), color-mix(in srgb, var(--paper) 30%, transparent)); }
+  .target-kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--ink-3); }
+  .target-number { display: flex; align-items: baseline; gap: 8px; margin: 5px 0 4px; font-family: var(--font-mono); font-weight: 600; }
+  .target-number > span { font-size: clamp(34px, 4.2vw, 52px); line-height: 1.2; letter-spacing: -.04em; color: var(--accent); }
+  .target-number small { font-family: var(--font-body); font-size: 15px; color: var(--ink-3); font-weight: 400; }
+  .target-answer p { margin: 0; color: var(--ink-3); font-size: 14px; line-height: 1.75; }
+  .target-answer.unreachable .target-number > span { color: var(--err); font-family: var(--font-body); font-size: 34px; letter-spacing: 0; }
+  .target-answer.reached .target-number > span { color: var(--ok); }
+
+  @media (max-width: 980px) {
+    .target-body { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .metric-grid { grid-template-columns: 1fr; }
+    .target-fields { grid-template-columns: 1fr; }
+    .target-body { padding: 16px; }
+    .panel-body { padding: 16px; }
+    .tt-head-actions { width: 100%; justify-content: flex-end; }
+    .course-table { min-width: 500px; }
+    .course-table th:first-child, .course-table td:first-child { padding-left: 12px; }
+    .mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .mini-grid > div { padding: 10px 9px; }
+    .mini-grid span { font-size: 11px; }
+    .mini-grid strong { font-size: 18px; }
+  }
+</style>

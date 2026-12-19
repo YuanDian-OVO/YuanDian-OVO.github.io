@@ -1,0 +1,525 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('latex-screenshot');
+const initialFormula = String.raw`\int_{-\infty}^{+\infty} e^{-x^2}\,\mathrm{d}x = \sqrt{\pi}`;
+const howto = `
+  <p>在左侧输入 LaTeX 数学公式，右侧会实时显示排版结果。可以直接输入 <code>$...$</code>、<code>$$...$$</code> 或 <code>\\[...\\]</code>，粘贴时会自动去掉外层定界符。多行公式、矩阵和分段函数可使用 <code>aligned</code>、<code>pmatrix</code>、<code>cases</code> 等环境，符号面板里也有现成模板。</p>
+  <p>下载的 PNG 没有背景色，可直接叠在白底课件或文档上；导出倍率越高像素越多。SVG 也是透明背景的矢量文件，可在 Word 2016 或更新版本中通过“插入 → 图片”添加，放大不会模糊。</p>
+  <p>公式渲染使用本地托管的 MathJax（Apache-2.0），不依赖在线公式服务；输入的公式不会上传。</p>
+`;
+---
+<ToolPage tool={tool} howto={howto}>
+  <div class="tex-layout">
+    <section class="tt-panel editor-panel">
+      <div class="tt-head">
+        <span class="tt-label">公式编辑</span>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="clearBtn" type="button">清空</button>
+        </div>
+      </div>
+      <div class="editor-body">
+        <div class="tt-field">
+          <label for="exampleSelect">从示例模板开始</label>
+          <select class="tt-select" id="exampleSelect">
+            <option value="">选择一个示例模板…</option>
+            <option value="integral">定积分</option>
+            <option value="quadratic">二次方程求根公式</option>
+            <option value="matrix">矩阵</option>
+            <option value="piecewise">分段函数</option>
+            <option value="aligned">多行推导</option>
+            <option value="sum">求和与均值</option>
+            <option value="taylor">泰勒展开</option>
+            <option value="maxwell">方程组</option>
+          </select>
+        </div>
+        <div class="tt-field">
+          <label for="formulaInput">LaTeX 公式</label>
+          <textarea class="tt-ta formula-input" id="formulaInput" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="formulaHint">{initialFormula}</textarea>
+        </div>
+        <div class="formula-hint" id="formulaHint">直接写 TeX；支持 <code>aligned</code>、<code>pmatrix</code>、<code>cases</code> 等环境。外层 <code>$</code> 会自动去掉。</div>
+        <div class="font-row">
+          <label for="fontSize">预览字号</label>
+          <input id="fontSize" type="range" min="16" max="48" step="2" value="24" />
+          <output id="fontSizeOut" for="fontSize">24 px</output>
+        </div>
+        <div class="symbol-panel">
+          <div class="symbol-heading">
+            <span class="tt-label">符号与模板</span>
+            <span>点击插入到光标处</span>
+          </div>
+          <div id="symbolGroups" class="symbol-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="tt-panel preview-panel">
+      <div class="tt-head">
+        <span class="tt-label">实时预览</span>
+        <span class="transparent-tag">透明背景导出</span>
+      </div>
+      <div class="preview-body">
+        <div class="formula-frame">
+          <div class="formula-preview" id="formulaPreview">
+            <div class="formula-message">正在加载公式引擎…</div>
+          </div>
+        </div>
+        <p class="preview-caption">白底只用于预览；导出的 PNG 与 SVG 均为透明背景，公式颜色为深墨色 <code>#111827</code>。</p>
+        <div class="export-options">
+          <label for="scaleSelect">PNG 清晰度</label>
+          <select class="tt-select" id="scaleSelect">
+            <option value="2">2×（适合网页）</option>
+            <option value="3" selected>3×（推荐，高清）</option>
+            <option value="4">4×（超清）</option>
+          </select>
+        </div>
+        <div class="export-row">
+          <button class="tt-btn primary" id="pngBtn" type="button" disabled><Icon name="download" /> 下载透明 PNG</button>
+          <button class="tt-btn" id="svgBtn" type="button" disabled><Icon name="download" /> 下载 SVG（矢量）</button>
+        </div>
+        <div class="tt-status" id="previewStatus" role="status" aria-live="polite"></div>
+        <p class="tt-note word-note">需要放进 Word？推荐下载 SVG，在 Word 2016 及以上版本中选择“插入 → 图片”，放大后仍然清晰。</p>
+      </div>
+    </section>
+  </div>
+</ToolPage>
+
+<script>
+  const EXAMPLES = {
+    integral: '\\int_{-\\infty}^{+\\infty} e^{-x^2}\\,\\mathrm{d}x = \\sqrt{\\pi}',
+    quadratic: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}',
+    matrix: 'A = \\begin{pmatrix} a_{11} & a_{12} & \\cdots & a_{1n} \\\\ a_{21} & a_{22} & \\cdots & a_{2n} \\\\ \\vdots & \\vdots & \\ddots & \\vdots \\\\ a_{m1} & a_{m2} & \\cdots & a_{mn} \\end{pmatrix}',
+    piecewise: 'f(x) = \\begin{cases} x^2, & x \\ge 0 \\\\ -x, & x < 0 \\end{cases}',
+    aligned: '\\begin{aligned} (a+b)^2 &= a^2 + 2ab + b^2 \\\\ &= b^2 + 2ab + a^2 \\end{aligned}',
+    sum: '\\bar{x} = \\frac{1}{n}\\sum_{i=1}^{n} x_i',
+    taylor: 'e^x = 1 + x + \\frac{x^2}{2!} + \\frac{x^3}{3!} + \\cdots + \\frac{x^n}{n!} + o(x^n)',
+    maxwell: '\\begin{aligned} \\nabla \\cdot \\mathbf{E} &= \\frac{\\rho}{\\varepsilon_0} \\\\ \\nabla \\times \\mathbf{B} &= \\mu_0\\mathbf{J} + \\mu_0\\varepsilon_0 \\frac{\\partial \\mathbf{E}}{\\partial t} \\end{aligned}',
+  };
+  const SYMBOL_GROUPS = [
+    {
+      name: '结构模板',
+      items: [
+        { label: '分数', tex: '\\frac{▮}{}' },
+        { label: '上标', tex: '^{▮}' },
+        { label: '下标', tex: '_{▮}' },
+        { label: '根号', tex: '\\sqrt{▮}' },
+        { label: 'n 次根', tex: '\\sqrt[n]{▮}' },
+        { label: '求和', tex: '\\sum_{i=1}^{n} ▮' },
+        { label: '连乘', tex: '\\prod_{i=1}^{n} ▮' },
+        { label: '积分', tex: '\\int_{a}^{b} ▮\\,\\mathrm{d}x' },
+        { label: '极限', tex: '\\lim_{x \\to 0} ▮' },
+        { label: '括号', tex: '\\left( ▮ \\right)' },
+        { label: '2×2 矩阵', tex: '\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}' },
+        { label: '行列式', tex: '\\begin{vmatrix} a & b \\\\ c & d \\end{vmatrix}' },
+        { label: '分段函数', tex: '\\begin{cases} x, & x \\ge 0 \\\\ -x, & x < 0 \\end{cases}' },
+        { label: '多行对齐', tex: '\\begin{aligned} a &= b + c \\\\ &= ▮ \\end{aligned}' },
+        { label: '向量', tex: '\\vec{▮}' },
+        { label: '上划线', tex: '\\overline{▮}' },
+        { label: '文本', tex: '\\text{▮}' },
+      ],
+    },
+    {
+      name: '希腊字母',
+      items: [
+        { label: 'α', tex: '\\alpha' }, { label: 'β', tex: '\\beta' }, { label: 'γ', tex: '\\gamma' },
+        { label: 'δ', tex: '\\delta' }, { label: 'ε', tex: '\\varepsilon' }, { label: 'ζ', tex: '\\zeta' },
+        { label: 'η', tex: '\\eta' }, { label: 'θ', tex: '\\theta' }, { label: 'λ', tex: '\\lambda' },
+        { label: 'μ', tex: '\\mu' }, { label: 'ν', tex: '\\nu' }, { label: 'ξ', tex: '\\xi' },
+        { label: 'π', tex: '\\pi' }, { label: 'ρ', tex: '\\rho' }, { label: 'σ', tex: '\\sigma' },
+        { label: 'τ', tex: '\\tau' }, { label: 'φ', tex: '\\varphi' }, { label: 'χ', tex: '\\chi' },
+        { label: 'ψ', tex: '\\psi' }, { label: 'ω', tex: '\\omega' }, { label: 'Γ', tex: '\\Gamma' },
+        { label: 'Δ', tex: '\\Delta' }, { label: 'Θ', tex: '\\Theta' }, { label: 'Λ', tex: '\\Lambda' },
+        { label: 'Π', tex: '\\Pi' }, { label: 'Σ', tex: '\\Sigma' }, { label: 'Φ', tex: '\\Phi' },
+        { label: 'Ψ', tex: '\\Psi' }, { label: 'Ω', tex: '\\Omega' },
+      ],
+    },
+    {
+      name: '运算符、关系与函数',
+      items: [
+        { label: '±', tex: '\\pm' }, { label: '∓', tex: '\\mp' }, { label: '×', tex: '\\times' },
+        { label: '÷', tex: '\\div' }, { label: '·', tex: '\\cdot' }, { label: '∘', tex: '\\circ' },
+        { label: '≤', tex: '\\le' }, { label: '≥', tex: '\\ge' }, { label: '≠', tex: '\\ne' },
+        { label: '≈', tex: '\\approx' }, { label: '≡', tex: '\\equiv' }, { label: '∝', tex: '\\propto' },
+        { label: '∞', tex: '\\infty' }, { label: '∂', tex: '\\partial' }, { label: '∇', tex: '\\nabla' },
+        { label: '∈', tex: '\\in' }, { label: '∉', tex: '\\notin' }, { label: '⊂', tex: '\\subset' },
+        { label: '⊆', tex: '\\subseteq' }, { label: '∪', tex: '\\cup' }, { label: '∩', tex: '\\cap' },
+        { label: '∀', tex: '\\forall' }, { label: '∃', tex: '\\exists' }, { label: '→', tex: '\\to' },
+        { label: '⇒', tex: '\\Rightarrow' }, { label: '⇔', tex: '\\Leftrightarrow' }, { label: '↦', tex: '\\mapsto' },
+        { label: '…', tex: '\\ldots' }, { label: '⋯', tex: '\\cdots' }, { label: '⋮', tex: '\\vdots' },
+        { label: '⋱', tex: '\\ddots' }, { label: 'sin', tex: '\\sin' }, { label: 'cos', tex: '\\cos' },
+        { label: 'tan', tex: '\\tan' }, { label: 'log', tex: '\\log' }, { label: 'ln', tex: '\\ln' },
+        { label: 'exp', tex: '\\exp' }, { label: 'max', tex: '\\max' }, { label: 'min', tex: '\\min' },
+        { label: '组合数', tex: '\\binom{n}{k}' }, { label: 'ℝ', tex: '\\mathbb{R}' }, { label: '正体 d', tex: '\\mathrm{d}' },
+      ],
+    },
+  ];
+
+  const $ = (selector) => document.querySelector(selector);
+  const formulaInput = $('#formulaInput');
+  const formulaPreview = $('#formulaPreview');
+  const previewStatus = $('#previewStatus');
+  const pngBtn = $('#pngBtn');
+  const svgBtn = $('#svgBtn');
+  const fontSizeInput = $('#fontSize');
+  const CURSOR = '▮';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  let mathJaxPromise = null;
+  let renderTimer = 0;
+  let renderToken = 0;
+  let currentMathSvg = null;
+  let renderedFontSize = 24;
+  let exporting = false;
+
+  function setStatus(text, kind = '') {
+    previewStatus.className = `tt-status ${kind}`.trim();
+    previewStatus.replaceChildren();
+    if (!text) return;
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const span = document.createElement('span');
+    span.textContent = text;
+    previewStatus.append(dot, span);
+  }
+  function setExportEnabled(enabled) {
+    pngBtn.disabled = !enabled || exporting;
+    svgBtn.disabled = !enabled || exporting;
+  }
+  function showMessage(message, kind = '') {
+    currentMathSvg = null;
+    formulaPreview.innerHTML = '<div class="formula-message"></div>';
+    formulaPreview.querySelector('.formula-message').textContent = message;
+    setExportEnabled(false);
+    setStatus(kind === 'err' ? message : '', kind);
+  }
+
+  function loadMathJax() {
+    if (mathJaxPromise) return mathJaxPromise;
+    mathJaxPromise = new Promise((resolve, reject) => {
+      const finish = async () => {
+        try {
+          const mathJax = window.MathJax;
+          if (!mathJax) throw new Error('公式引擎没有加载成功，请刷新页面重试。');
+          if (mathJax.startup?.promise) await mathJax.startup.promise;
+          if (typeof mathJax.tex2svg !== 'function') throw new Error('公式引擎尚未就绪，请刷新页面重试。');
+          resolve(mathJax);
+        } catch (error) {
+          reject(error);
+        }
+      };
+      if (window.MathJax) { finish(); return; }
+      const existing = document.getElementById('mathjax-loader');
+      if (existing) {
+        existing.addEventListener('load', finish, { once: true });
+        existing.addEventListener('error', () => reject(new Error('公式引擎加载失败，请检查网络后重试。')), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.id = 'mathjax-loader';
+      script.src = '/vendor/mathjax/tex-svg-full.js';
+      script.async = true;
+      script.addEventListener('load', finish, { once: true });
+      script.addEventListener('error', () => reject(new Error('公式引擎加载失败，请检查网络后重试。')), { once: true });
+      document.head.appendChild(script);
+    });
+    return mathJaxPromise;
+  }
+
+  function normalizeFormula(input) {
+    let text = input.replace(/\r\n?/g, '\n').trim();
+    if (!text) return '';
+    if (text.length >= 4 && text.startsWith('$$') && text.endsWith('$$')) return text.slice(2, -2).trim();
+    if (text.length >= 4 && text.startsWith('\\[') && text.endsWith('\\]')) return text.slice(2, -2).trim();
+    if (text.length >= 4 && text.startsWith('\\(') && text.endsWith('\\)')) return text.slice(2, -2).trim();
+    if (text.length >= 2 && text.startsWith('$') && text.endsWith('$') && !text.startsWith('$$')) return text.slice(1, -1).trim();
+    return text;
+  }
+  function findMathError(container) {
+    const error = container.querySelector('[data-mjx-error]') || container.querySelector('[data-mml-node="merror"]');
+    if (!error) return '';
+    const raw = error.getAttribute('data-mjx-error') || error.getAttribute('aria-label') || error.textContent || '';
+    return raw.replace(/^MathJax error:\s*/i, '').trim() || 'TeX 公式语法有误，请检查括号、反斜杠和命令拼写。';
+  }
+
+  function parseLengthInPx(length, fontSize) {
+    const match = /^\s*([+-]?(?:\d+\.?\d*|\.\d+))\s*(ex|em|px|pt)?\s*$/i.exec(length || '');
+    if (!match) return 0;
+    const value = Number(match[1]);
+    const unit = (match[2] || 'px').toLowerCase();
+    if (unit === 'ex') return value * fontSize * 0.5;
+    if (unit === 'em') return value * fontSize;
+    if (unit === 'pt') return value * 96 / 72;
+    return value;
+  }
+  function naturalSize(svg, fontSize) {
+    let width = parseLengthInPx(svg.getAttribute('width'), fontSize);
+    let height = parseLengthInPx(svg.getAttribute('height'), fontSize);
+    if ((!width || !height) && svg.viewBox?.baseVal?.width) {
+      const viewBox = svg.viewBox.baseVal;
+      width = width || viewBox.width * fontSize / 1000;
+      height = height || viewBox.height * fontSize / 1000;
+    }
+    if (!(width > 0) || !(height > 0)) throw new Error('无法计算公式图片尺寸，请换一个公式重试。');
+    return { width, height };
+  }
+
+  function buildStandaloneSvg(mathSvg, fontSize, scale) {
+    const size = naturalSize(mathSvg, fontSize);
+    const padding = Math.max(12, Math.round(fontSize * 0.55));
+    const baseWidth = Math.ceil(size.width + padding * 2);
+    const baseHeight = Math.ceil(size.height + padding * 2);
+    const clone = mathSvg.cloneNode(true);
+    clone.removeAttribute('style');
+    clone.removeAttribute('role');
+    clone.removeAttribute('aria-labelledby');
+    clone.setAttribute('x', String(padding));
+    clone.setAttribute('y', String(padding));
+    clone.setAttribute('width', String(size.width));
+    clone.setAttribute('height', String(size.height));
+    clone.setAttribute('overflow', 'visible');
+    clone.setAttribute('aria-hidden', 'true');
+    const wrapper = document.createElementNS(SVG_NS, 'svg');
+    wrapper.setAttribute('xmlns', SVG_NS);
+    wrapper.setAttribute('width', String(Math.round(baseWidth * scale)));
+    wrapper.setAttribute('height', String(Math.round(baseHeight * scale)));
+    wrapper.setAttribute('viewBox', `0 0 ${baseWidth} ${baseHeight}`);
+    wrapper.setAttribute('role', 'img');
+    wrapper.setAttribute('aria-label', 'LaTeX 公式');
+    wrapper.setAttribute('style', 'color:#111827;background:transparent');
+    wrapper.appendChild(clone);
+    return {
+      svg: new XMLSerializer().serializeToString(wrapper),
+      width: baseWidth,
+      height: baseHeight,
+    };
+  }
+
+  async function renderNow() {
+    const token = ++renderToken;
+    const tex = normalizeFormula(formulaInput.value);
+    if (!tex) {
+      showMessage('在上方输入 LaTeX 公式后，这里会实时显示预览。');
+      setStatus('等待输入公式。');
+      return;
+    }
+    if (!currentMathSvg) showMessage('正在加载公式引擎…');
+    try {
+      const mathJax = await loadMathJax();
+      if (token !== renderToken) return;
+      const fontSize = Number(fontSizeInput.value) || 24;
+      const node = mathJax.tex2svg(tex, {
+        display: true,
+        em: fontSize,
+        ex: fontSize * 0.5,
+        containerWidth: 1000000,
+      });
+      if (token !== renderToken) return;
+      const error = findMathError(node);
+      if (error) throw new Error(error);
+      const svg = node.querySelector('svg');
+      if (!svg) throw new Error('没有生成可导出的公式图像，请检查公式写法。');
+      formulaPreview.replaceChildren(node);
+      currentMathSvg = svg;
+      renderedFontSize = fontSize;
+      setExportEnabled(true);
+      setStatus(`公式已渲染 · 字号 ${fontSize} px · 可导出透明 PNG 或 SVG。`, 'ok');
+    } catch (error) {
+      if (token !== renderToken) return;
+      const message = error instanceof Error ? error.message : '公式渲染失败，请检查语法。';
+      currentMathSvg = null;
+      formulaPreview.innerHTML = '<div class="formula-message formula-error"><strong>公式暂时无法渲染</strong><p></p><small>请检查反斜杠、花括号是否成对，或换一个更简单的写法。</small></div>';
+      formulaPreview.querySelector('p').textContent = message;
+      setExportEnabled(false);
+      setStatus(message, 'err');
+    }
+  }
+  function scheduleRender(delay = 100) {
+    clearTimeout(renderTimer);
+    renderTimer = setTimeout(renderNow, delay);
+  }
+
+  function makeSymbolButton(item) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sym-btn';
+    button.textContent = item.label;
+    button.dataset.tex = item.tex;
+    button.title = item.tex.includes(CURSOR) ? `${item.tex.replace(CURSOR, '').replace(/\s+/g, ' ')}（点击插入）` : `${item.tex}（点击插入）`;
+    if (item.tex.includes(CURSOR)) button.dataset.cursor = '1';
+    return button;
+  }
+  function renderSymbols() {
+    const host = $('#symbolGroups');
+    for (const group of SYMBOL_GROUPS) {
+      const section = document.createElement('section');
+      section.className = 'symbol-group';
+      const heading = document.createElement('h3');
+      heading.textContent = group.name;
+      const grid = document.createElement('div');
+      grid.className = 'symbol-grid';
+      for (const item of group.items) grid.appendChild(makeSymbolButton(item));
+      section.append(heading, grid);
+      host.appendChild(section);
+    }
+  }
+  function insertAtCursor(tex) {
+    const start = formulaInput.selectionStart ?? formulaInput.value.length;
+    const end = formulaInput.selectionEnd ?? start;
+    const marker = tex.indexOf(CURSOR);
+    const clean = marker >= 0 ? tex.slice(0, marker) + tex.slice(marker + CURSOR.length) : tex;
+    const cursorOffset = marker >= 0 ? marker : clean.length;
+    const before = formulaInput.value.slice(0, start);
+    const after = formulaInput.value.slice(end);
+    formulaInput.value = before + clean + after;
+    const position = start + cursorOffset;
+    formulaInput.focus();
+    formulaInput.setSelectionRange(position, position);
+    scheduleRender(0);
+  }
+  $('#symbolGroups').addEventListener('click', (event) => {
+    const button = event.target.closest('.sym-btn');
+    if (button) insertAtCursor(button.dataset.tex);
+  });
+
+  formulaInput.addEventListener('input', () => scheduleRender());
+  fontSizeInput.addEventListener('input', () => {
+    $('#fontSizeOut').textContent = `${fontSizeInput.value} px`;
+    scheduleRender(60);
+  });
+  $('#exampleSelect').addEventListener('change', (event) => {
+    const key = event.target.value;
+    if (!key || !EXAMPLES[key]) return;
+    formulaInput.value = EXAMPLES[key];
+    event.target.value = '';
+    scheduleRender(0);
+  });
+  $('#clearBtn').addEventListener('click', () => {
+    formulaInput.value = '';
+    formulaInput.focus();
+    scheduleRender(0);
+  });
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  async function exportPng() {
+    if (!currentMathSvg || exporting) return;
+    exporting = true;
+    setExportEnabled(false);
+    const original = pngBtn.innerHTML;
+    pngBtn.textContent = '正在生成 PNG…';
+    const mathSvg = currentMathSvg;
+    const fontSize = renderedFontSize;
+    let url = '';
+    try {
+      const requestedScale = Number($('#scaleSelect').value) || 3;
+      const base = buildStandaloneSvg(mathSvg, fontSize, 1);
+      const safeScale = Math.min(requestedScale, 8192 / base.width, 8192 / base.height, Math.sqrt(36000000 / (base.width * base.height)));
+      const scale = Math.max(0.5, Math.floor(safeScale * 100) / 100);
+      const output = buildStandaloneSvg(mathSvg, fontSize, scale);
+      const svgBlob = new Blob([output.svg], { type: 'image/svg+xml;charset=utf-8' });
+      url = URL.createObjectURL(svgBlob);
+      const image = new Image();
+      image.decoding = 'async';
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error('SVG 光栅化失败'));
+        image.src = url;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(base.width * scale);
+      canvas.height = Math.round(base.height * scale);
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('浏览器无法创建透明画布');
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!pngBlob) throw new Error('PNG 编码失败');
+      downloadBlob(pngBlob, 'latex-formula.png');
+      const reduced = scale + 0.001 < requestedScale ? '（公式较大，已自动调整倍率以适配画布）' : '';
+      setStatus(`已导出透明 PNG：${canvas.width} × ${canvas.height} px${reduced}。`, 'ok');
+    } catch (error) {
+      setStatus(`导出失败：${error instanceof Error ? error.message : '请重试'}。`, 'err');
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      exporting = false;
+      pngBtn.innerHTML = original;
+      setExportEnabled(!!currentMathSvg);
+    }
+  }
+  pngBtn.addEventListener('click', exportPng);
+  svgBtn.addEventListener('click', () => {
+    if (!currentMathSvg || exporting) return;
+    try {
+      const output = buildStandaloneSvg(currentMathSvg, renderedFontSize, 1);
+      downloadBlob(new Blob([output.svg], { type: 'image/svg+xml;charset=utf-8' }), 'latex-formula.svg');
+      setStatus(`已导出透明 SVG（${output.width} × ${output.height} px）。`, 'ok');
+    } catch (error) {
+      setStatus(`导出失败：${error instanceof Error ? error.message : '请重试'}。`, 'err');
+    }
+  });
+
+  renderSymbols();
+  renderNow();
+</script>
+
+<style>
+  .tex-layout { display: grid; grid-template-columns: minmax(320px, .92fr) minmax(0, 1.08fr); gap: 18px; align-items: start; }
+  .preview-panel { min-width: 0; position: sticky; top: 84px; }
+  .editor-body { display: grid; gap: 16px; padding: 20px; min-width: 0; }
+  .formula-input { min-height: 168px; padding: 15px 16px; font-family: var(--font-mono); font-size: 15.5px; line-height: 1.8; white-space: pre; overflow: auto; resize: vertical; }
+  .formula-hint { font-size: 13px; line-height: 1.75; color: var(--ink-3); }
+  .formula-hint code, .preview-caption code { font-family: var(--font-mono); font-size: .92em; color: var(--ink-2); background: color-mix(in srgb, var(--paper) 40%, transparent); border-radius: 5px; padding: 1px 5px; }
+  .font-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 15px; border-top: 1px dashed var(--line); font-size: 14px; color: var(--ink-3); }
+  .font-row input[type="range"] { flex: 1; min-width: 120px; accent-color: var(--accent); }
+  .font-row output { min-width: 46px; text-align: right; font-family: var(--font-mono); color: var(--ink-2); }
+  .symbol-panel { border-top: 1px dashed var(--line); padding-top: 16px; }
+  .symbol-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .symbol-heading > span:last-child { font-size: 12px; color: var(--ink-4); }
+  .symbol-scroll { display: grid; gap: 15px; max-height: 340px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+  .symbol-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+  .symbol-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sym-btn { min-width: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: color-mix(in srgb, var(--paper) 35%, transparent); color: var(--ink-2); font-size: 14px; line-height: 1.45; transition: border-color .15s, color .15s, background .15s, transform .15s; }
+  .sym-btn:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, transparent); transform: translateY(-1px); }
+  .transparent-tag { font-family: var(--font-mono); font-size: 12px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 99px; padding: 3px 9px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .preview-body { display: grid; gap: 15px; padding: 20px; min-width: 0; }
+  .formula-frame { border: 1px solid var(--line); border-radius: 14px; background: #f1f5f9; padding: 10px; overflow: hidden; }
+  .formula-preview { display: flex; align-items: center; justify-content: center; min-height: 260px; padding: 28px 18px; border-radius: 9px; background: #ffffff; overflow: auto; color: #111827; }
+  .formula-preview :global(mjx-container) { display: inline-block !important; max-width: 100%; margin: 0 !important; color: #111827; text-align: center; }
+  .formula-preview :global(mjx-container svg) { display: block; max-width: 100%; height: auto; }
+  .formula-message { max-width: 430px; margin: auto; text-align: center; color: #64748b; font-size: 14px; line-height: 1.8; }
+  .formula-error strong { display: block; color: #b91c1c; font-size: 17px; margin-bottom: 6px; }
+  .formula-error p { margin: 0 0 7px; color: #991b1b; overflow-wrap: anywhere; }
+  .formula-error small { color: #64748b; font-size: 12px; }
+  .preview-caption { margin: 0; font-size: 13px; line-height: 1.75; color: var(--ink-3); }
+  .export-options { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; color: var(--ink-3); }
+  .export-options select { width: auto; min-width: 170px; flex: 1; max-width: 260px; padding: 8px 11px; font-size: 14px; }
+  .export-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  .export-row .tt-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+  .preview-body > .tt-status { font-family: var(--font-body); font-size: 14px; line-height: 1.7; align-items: flex-start; }
+  .preview-body > .tt-status .dot { margin-top: 7px; }
+  .preview-body > .tt-status:empty { display: none; }
+  .word-note { margin: 0; padding-top: 13px; border-top: 1px dashed var(--line); }
+
+  @media (max-width: 980px) {
+    .tex-layout { grid-template-columns: minmax(0, 1fr); }
+    .preview-panel { position: static; order: -1; }
+  }
+  @media (max-width: 560px) {
+    .editor-body, .preview-body { padding: 15px; }
+    .formula-preview { min-height: 190px; padding: 20px 10px; }
+    .formula-frame { padding: 6px; }
+    .tt-head-actions { width: 100%; justify-content: flex-end; }
+    .symbol-scroll { max-height: 300px; }
+    .export-options select { min-width: 0; max-width: none; }
+    .export-row .tt-btn { flex: 1; justify-content: center; }
+  }
+</style>
