@@ -345,28 +345,59 @@ export function createBoard(canvas, { onPick }) {
       const owner = Number.isInteger(ownerIdx) && ownerIdx >= 0 ? players[ownerIdx] : null;
       const ownerHex = owner?.color?.hex || '#6f96ff';
       const isOwn = Boolean(owner && me && owner.id === me.id);
+      const isGeneral = type === TILE.GENERAL;
+      const isCity = type === TILE.CITY;
 
       roundRect(ctx, tx, ty, tw, th, rad);
       if (owner) {
         ctx.fillStyle = ownerHex;
         ctx.fill();
-        ctx.strokeStyle = type === TILE.GENERAL ? 'rgba(255, 255, 255, 0.73)' : rgba('#ffffff', 0.18);
-        ctx.lineWidth = type === TILE.GENERAL ? Math.min(1.5, Math.max(0.9, tw * 0.055)) : 0.65;
+        if (isCity) {
+          ctx.fillStyle = 'rgba(255, 201, 104, 0.18)';
+          ctx.fill();
+        }
+        ctx.strokeStyle = isGeneral
+          ? 'rgba(255, 244, 190, 0.96)'
+          : isCity ? 'rgba(255, 211, 119, 0.92)' : rgba('#ffffff', 0.18);
+        ctx.lineWidth = isGeneral
+          ? Math.min(2.1, Math.max(1.2, tw * 0.075))
+          : isCity ? Math.min(1.6, Math.max(0.95, tw * 0.06)) : 0.65;
         ctx.stroke();
-        ctx.save();
-        ctx.globalAlpha = type === TILE.GENERAL ? 0.26 : 0.2;
-        if (type === TILE.GENERAL) drawCrown(ctx, tx + tw / 2, ty + th / 2, Math.min(tw, th) * 0.82, '#07101c');
-        else if (type === TILE.CITY) drawCity(ctx, tx + tw / 2, ty + th * 0.52, Math.min(tw, th) * 0.78, '#07101c');
-        ctx.restore();
-      } else if (type === TILE.CITY) {
+        if (isGeneral) {
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 214, 114, 0.72)';
+          ctx.shadowBlur = Math.max(3, Math.min(10, tw * 0.35));
+          drawCrown(ctx, tx + tw / 2, ty + th / 2, Math.min(tw, th) * 0.78, '#fff0b0');
+          ctx.restore();
+          roundRect(ctx, tx + 1.5, ty + 1.5, tw - 3, th - 3, Math.max(1, rad - 1.5));
+          ctx.strokeStyle = 'rgba(255, 231, 157, 0.48)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        } else if (isCity) {
+          roundRect(ctx, tx + 1.4, ty + 1.4, tw - 2.8, th - 2.8, Math.max(1, rad - 1.4));
+          ctx.strokeStyle = 'rgba(255, 238, 178, 0.48)';
+          ctx.lineWidth = 0.75;
+          ctx.stroke();
+          ctx.save();
+          ctx.shadowColor = 'rgba(255, 211, 119, 0.48)';
+          ctx.shadowBlur = Math.max(2, Math.min(7, tw * 0.24));
+          drawCity(ctx, tx + tw / 2, ty + th * 0.51, Math.min(tw, th) * 0.72, '#fff0b0');
+          ctx.restore();
+        }
+      } else if (isCity) {
         ctx.fillStyle = '#3e3420';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 201, 104, 0.48)';
-        ctx.lineWidth = Math.max(0.8, Math.min(1.25, tw * 0.05));
+        ctx.strokeStyle = 'rgba(255, 211, 119, 0.92)';
+        ctx.lineWidth = Math.max(1, Math.min(1.6, tw * 0.065));
+        ctx.stroke();
+        roundRect(ctx, tx + 1.5, ty + 1.5, tw - 3, th - 3, Math.max(1, rad - 1.5));
+        ctx.strokeStyle = 'rgba(255, 236, 171, 0.44)';
+        ctx.lineWidth = 0.75;
         ctx.stroke();
         ctx.save();
-        ctx.globalAlpha = 0.27;
-        drawCity(ctx, tx + tw / 2, ty + th * 0.52, Math.min(tw, th) * 0.8, '#ffc968');
+        ctx.shadowColor = 'rgba(255, 201, 104, 0.72)';
+        ctx.shadowBlur = Math.max(3, Math.min(9, tw * 0.32));
+        drawCity(ctx, tx + tw / 2, ty + th * 0.51, Math.min(tw, th) * 0.78, '#ffd477');
         ctx.restore();
       } else {
         ctx.fillStyle = '#0c1a2d';
@@ -387,7 +418,7 @@ export function createBoard(canvas, { onPick }) {
         ctx.fillStyle = owner ? '#07111c' : '#ffe1a1';
         ctx.fillText(text, tx + tw / 2, ty + th / 2 + 0.6);
       }
-      if (isOwn && type === TILE.GENERAL) {
+      if (isOwn && isGeneral) {
         ctx.fillStyle = myColor;
         // 主城边界留白，方便在混战中一眼定位自己的老巢。
         ctx.strokeStyle = 'rgba(255,255,255,.47)';

@@ -291,7 +291,7 @@
    Arena · make the board the brightest thing in the room
    -------------------------------------------------------------------------- */
 .ga .arena { max-width: none; gap: 14px; padding-top: 18px; padding-bottom: 26px; }
-.ga .left-rail .card, .ga .right-rail .card { padding: 16px; border-radius: 20px; }
+.ga .arena-sidebar .card { padding: 16px; border-radius: 20px; }
 .ga .match-card { background: linear-gradient(155deg, rgba(23, 39, 67, 0.94), rgba(10, 18, 33, 0.94)); }
 .ga .phase-tag { font-size: 11px; }
 .ga .board-meta { margin-bottom: 11px; }

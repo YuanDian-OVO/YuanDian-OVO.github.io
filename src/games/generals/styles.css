@@ -332,22 +332,20 @@
 .ga .lg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 3px; }
 .ga .lg-dot.own { background: #6f96ff; }
 .ga .lg-dot.enemies { background: #ff7d7d; }
-.ga .lg-dot.neutral { background: #ffc968; opacity: 0.8; }
 .ga .lg-dot.neutral { background: #8294b9; }
+.ga .lg-city { display: inline-block; width: 9px; height: 9px; border-radius: 3px; border: 1px solid #ffd477; background: rgba(255, 201, 104, 0.32); box-shadow: inset 0 0 0 2px rgba(255, 223, 150, 0.14); }
 .ga .lg-peak { display: inline-block; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 8px solid #7789ad; }
 .ga .lg-fog { display: inline-block; width: 8px; height: 8px; border-radius: 3px; border: 1px dashed #62718d; }
 
 /* ============================== Arena ============================== */
 .ga .arena {
   display: grid;
-  grid-template-columns: minmax(190px, 222px) minmax(0, 1fr) minmax(268px, 302px);
+  grid-template-columns: minmax(0, 1fr) minmax(286px, 326px);
   gap: 16px; align-items: start; padding-top: 7px; max-width: 1580px;
 }
-.ga .left-rail,
-.ga .right-rail { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
-.ga .left-rail .card,
-.ga .right-rail .card { padding: 16px; }
-.ga .right-rail .card { padding: 16px; }
+.ga .board-column { grid-column: 1; grid-row: 1; min-width: 0; }
+.ga .arena-sidebar { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+.ga .arena-sidebar .card { padding: 16px; }
 .ga .match-card { background: linear-gradient(160deg, rgba(21, 36, 62, 0.93), rgba(10, 17, 31, 0.9)); }
 .ga .phase-tag { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 6px; color: #c6e1d6; background: rgba(73, 219, 162, 0.1); border: 1px solid rgba(73, 219, 162, 0.13); font-family: var(--sans); font-size: 10px; letter-spacing: 0; text-transform: none; }
 .ga .phase-tag::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
@@ -525,9 +523,8 @@
 .ga .desktop-gate { display: none; }
 
 @media (max-width: 1320px) {
-  .ga .arena { grid-template-columns: minmax(178px, 204px) minmax(0, 1fr) minmax(250px, 278px); gap: 12px; }
-  .ga .left-rail .card,
-.ga .right-rail .card { padding: 14px; }
+  .ga .arena { grid-template-columns: minmax(0, 1fr) minmax(268px, 294px); gap: 12px; }
+  .ga .arena-sidebar .card { padding: 14px; }
   .ga .feed-card { height: clamp(250px, 30vh, 320px); }
   .ga .queue-actions { flex-wrap: wrap; }
   .ga .queue-actions .btn { flex-basis: 100%; }

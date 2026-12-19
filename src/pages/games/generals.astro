@@ -168,7 +168,7 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
 
         <!-- ============================== 对局 ============================== -->
         <section id="arenaView" class="screen arena" data-screen="arena" hidden>
-          <aside class="left-rail">
+          <aside class="arena-sidebar">
             <section class="card match-card">
               <div class="card-topline"><span>MATCH</span><span id="phaseLabel" class="phase-tag">进行中</span></div>
               <div class="round-line"><span>第 <b id="roundNumber">1</b> 局</span><span class="tick-chip" id="tickChip">TICK 0</span></div>
@@ -186,8 +186,37 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
             <section class="card legend-card" aria-label="图例">
               <div class="card-topline"><span>图例</span><span class="tiny">战争迷雾已开启</span></div>
               <div class="legend-items">
-                <span><i class="lg-dot own"></i>我方</span><span><i class="lg-dot enemies"></i>其他</span><span><i class="lg-dot neutral"></i>中立</span>
+                <span><i class="lg-dot own"></i>我方</span><span><i class="lg-dot enemies"></i>其他</span><span><i class="lg-city"></i>城市</span><span><i class="lg-dot neutral"></i>中立</span>
                 <span><svg class="legend-crown"><use href="#i-crown"></use></svg>主城</span><span><i class="lg-peak"></i>山脉</span><span><i class="lg-fog"></i>迷雾</span>
+              </div>
+            </section>
+            <section class="card order-card">
+              <div class="card-topline"><span>COMMAND</span><span class="tiny" id="queueBadge">队列空闲</span></div>
+              <h2 class="panel-title">行动指令</h2>
+              <div id="selectionBox" class="selection-box empty">
+                <div class="tile-glyph"><svg class="icon"><use href="#i-shield"></use></svg></div>
+                <div><b>还没有选中领地</b><span>点击任意格选中，或按 Q / 空格回到主城。</span></div>
+              </div>
+              <div class="queue-head"><span>出兵队列</span><b id="queueCount">0 / 60</b></div>
+              <div id="queueList" class="queue-list"><p class="empty-line">队列为空。点相邻格，或按方向键 / WASD 直接出兵。</p></div>
+              <div class="queue-actions">
+                <button id="undoQueueBtn" class="btn btn-ghost btn-s" type="button" aria-keyshortcuts="Z" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤回一步</button>
+                <button id="clearQueueBtn" class="btn btn-quiet btn-s" type="button" aria-keyshortcuts="Shift+Z" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空</button>
+              </div>
+            </section>
+            <section class="card feed-card">
+              <div class="feed-tabs" role="tablist" aria-label="房间信息">
+                <button id="tabLogBtn" class="feed-tab active" type="button" role="tab" aria-selected="true">战报</button>
+                <button id="tabChatBtn" class="feed-tab" type="button" role="tab" aria-selected="false" aria-keyshortcuts="T">聊天<span id="chatUnread" class="unread" hidden>1</span></button>
+                <span class="feed-live"><i></i>实时</span>
+              </div>
+              <div id="logPane" class="feed-pane" role="log" aria-live="polite"></div>
+              <div id="chatPane" class="feed-pane chat-pane" hidden>
+                <div id="chatMessages" class="chat-messages"></div>
+                <form id="chatForm" class="chat-form" autocomplete="off">
+                  <input id="chatInput" type="text" maxlength="120" placeholder="和房间里的指挥官说点什么…" aria-label="聊天内容">
+                  <button class="send-btn" type="submit" aria-label="发送消息"><svg class="icon"><use href="#i-send"></use></svg></button>
+                </form>
               </div>
             </section>
           </aside>
@@ -236,37 +265,6 @@ const howto = "<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
             </div>
           </section>
 
-          <aside class="right-rail">
-            <section class="card order-card">
-              <div class="card-topline"><span>COMMAND</span><span class="tiny" id="queueBadge">队列空闲</span></div>
-              <h2 class="panel-title">行动指令</h2>
-              <div id="selectionBox" class="selection-box empty">
-                <div class="tile-glyph"><svg class="icon"><use href="#i-shield"></use></svg></div>
-                <div><b>还没有选中领地</b><span>点击任意格选中，或按 Q / 空格回到主城。</span></div>
-              </div>
-              <div class="queue-head"><span>出兵队列</span><b id="queueCount">0 / 60</b></div>
-              <div id="queueList" class="queue-list"><p class="empty-line">队列为空。点相邻格，或按方向键 / WASD 直接出兵。</p></div>
-              <div class="queue-actions">
-                <button id="undoQueueBtn" class="btn btn-ghost btn-s" type="button" aria-keyshortcuts="Z" disabled><svg class="icon"><use href="#i-undo"></use></svg>撤回一步</button>
-                <button id="clearQueueBtn" class="btn btn-quiet btn-s" type="button" aria-keyshortcuts="Shift+Z" disabled><svg class="icon"><use href="#i-trash"></use></svg>清空</button>
-              </div>
-            </section>
-            <section class="card feed-card">
-              <div class="feed-tabs" role="tablist" aria-label="房间信息">
-                <button id="tabLogBtn" class="feed-tab active" type="button" role="tab" aria-selected="true">战报</button>
-                <button id="tabChatBtn" class="feed-tab" type="button" role="tab" aria-selected="false" aria-keyshortcuts="T">聊天<span id="chatUnread" class="unread" hidden>1</span></button>
-                <span class="feed-live"><i></i>实时</span>
-              </div>
-              <div id="logPane" class="feed-pane" role="log" aria-live="polite"></div>
-              <div id="chatPane" class="feed-pane chat-pane" hidden>
-                <div id="chatMessages" class="chat-messages"></div>
-                <form id="chatForm" class="chat-form" autocomplete="off">
-                  <input id="chatInput" type="text" maxlength="120" placeholder="和房间里的指挥官说点什么…" aria-label="聊天内容">
-                  <button class="send-btn" type="submit" aria-label="发送消息"><svg class="icon"><use href="#i-send"></use></svg></button>
-                </form>
-              </div>
-            </section>
-          </aside>
         </section>
       </main>
 
