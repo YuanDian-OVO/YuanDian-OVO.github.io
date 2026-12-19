@@ -139,20 +139,18 @@ const tags = Object.entries(tagCount).sort(
   .hall {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: 14px;
   }
 
   .hall-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 340px;
+    min-height: 0;
     border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: var(--shadow);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: none;
     overflow: hidden;
     transition:
       transform 0.4s var(--ease-out),
@@ -161,31 +159,24 @@ const tags = Object.entries(tagCount).sort(
     color: var(--accent);
   }
   .hall-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: color-mix(in srgb, var(--ink) 2%, transparent);
-    opacity: .35;
-    z-index: 0;
+    display: none;
   }
   .hall-card:hover {
-    transform: translateY(-2px);
+    transform: translateY(-1px);
     border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg);
+    box-shadow: 0 8px 24px -20px color-mix(in srgb, var(--ink) 45%, transparent);
   }
 
   .hall-art {
     position: relative;
-    height: clamp(138px, 15vw, 170px);
+    height: clamp(112px, 12vw, 140px);
     flex-shrink: 0;
-    background: var(--glass-2);
+    background: var(--paper-2);
     border-bottom: 1px solid var(--line);
     overflow: hidden;
   }
   .hall-body {
-    padding: 20px 22px 22px;
+    padding: 16px 18px 17px;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -211,22 +202,22 @@ const tags = Object.entries(tagCount).sort(
     font-weight: 750;
     letter-spacing: -0.02em;
     color: var(--ink);
-    margin-top: 14px;
+    margin-top: 10px;
     display: flex;
     align-items: baseline;
     gap: 10px;
     flex-wrap: wrap;
   }
   .hall-desc {
-    margin-top: 8px;
-    font-size: 16px;
-    line-height: 1.7;
+    margin-top: 6px;
+    font-size: 15px;
+    line-height: 1.6;
     color: var(--ink-2);
     flex: 1;
   }
   .hall-foot {
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 16px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
