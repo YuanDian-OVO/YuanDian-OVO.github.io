@@ -13,6 +13,13 @@ for (const g of READY_GAMES) for (const t of g.tags) tagCount[t] = (tagCount[t] 
 const tags = Object.entries(tagCount).sort(
   (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh')
 );
+
+const shelves = [
+  { id: 'puzzle', index: '01', title: '解谜工作台', note: '把规则拆开，再找到唯一的走法。', slugs: ['chuange', 'gate-workshop', 'tape', 'kenken'] },
+  { id: 'strategy', index: '02', title: '策略棋桌', note: '每一步都留下痕迹，先读局面再落子。', slugs: ['connect-four', 'quoridor', 'gomoku'] },
+  { id: 'math', index: '03', title: '算数牌桌', note: '短回合、快判断，把数字组合成答案。', slugs: ['twentyfour'] },
+  { id: 'social', index: '04', title: '联机交易', note: '把信息藏在报价和承诺之间。', slugs: ['dark-market'] },
+];
 ---
 
 <Base
@@ -28,7 +35,7 @@ const tags = Object.entries(tagCount).sort(
     </div>
   </section>
 
-  <section class="section" style="padding-top: 32px;">
+  <section class="section games-catalog" style="padding-top: 32px;">
     <div class="wrap">
       <div class="hall-toolbar">
         <div class="search-box">
@@ -54,66 +61,64 @@ const tags = Object.entries(tagCount).sort(
       <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
 
       <div class="hall" id="hall">
-        {READY_GAMES.map((g) => (
-          <div
-            class="hall-card reveal"
-            data-game={g.slug}
-            data-tags={g.tags.join(' ')}
-            data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
-          >
-            <a
-              class="hall-cover"
-              href={`/games/${g.slug}/`}
-              aria-label={`打开 ${g.title}`}
-            ></a>
-            <div class="hall-art" aria-hidden="true">
-              <GameArt slug={g.slug} cls="hall" />
-            </div>
-
-            <div class="hall-body">
-              <div class="hall-top">
-                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
-                <span class="hall-tag">{g.mode}</span>
-              </div>
-              <h2 class="hall-title">{g.title}</h2>
-              <p class="hall-desc">{g.desc}</p>
-              <div class="hall-foot">
-                <div class="tool-tags">
-                  {g.tags.map((t) => <span class="tag" data-tag={t}>{t}</span>)}
-                  <span class="tag tag-pace">{g.pace}</span>
+        {shelves.map((shelf) => {
+          const games = READY_GAMES.filter((g) => shelf.slugs.includes(g.slug));
+          return (
+            <section class="game-shelf" data-shelf={shelf.id}>
+              <header class="shelf-head">
+                <span class="shelf-index">{shelf.index}</span>
+                <div>
+                  <h2>{shelf.title}</h2>
+                  <p>{shelf.note}</p>
                 </div>
-                <div class="hall-links">
-                  {g.rules && (
-                    <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>
-                      <Icon name="info" size={12} /> 规则
-                    </a>
-                  )}
-                  {g.arena && (
-                    <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>
-                      <Icon name="link" size={12} /> 对战
-                    </a>
-                  )}
-                  <span class="hall-play" aria-hidden="true">
-                    <Icon name="play" size={12} /> 开始
-                  </span>
-                </div>
+                <span class="shelf-count">{games.length} 款</span>
+              </header>
+              <div class="shelf-grid">
+                {games.map((g) => (
+                  <div
+                    class="hall-card reveal"
+                    data-game={g.slug}
+                    data-shelf={shelf.id}
+                    data-tags={g.tags.join(' ')}
+                    data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
+                  >
+                    <a class="hall-cover" href={`/games/${g.slug}/`} aria-label={`打开 ${g.title}`}></a>
+                    <div class="hall-art" aria-hidden="true"><GameArt slug={g.slug} cls="hall" /></div>
+                    <div class="hall-body">
+                      <div class="hall-top">
+                        <span class="tool-glyph"><Icon name={g.icon} size={17} /></span>
+                        <span class="hall-tag">{g.mode}</span>
+                      </div>
+                      <h3 class="hall-title">{g.title}</h3>
+                      <p class="hall-desc">{g.desc}</p>
+                      <div class="hall-foot">
+                        <div class="tool-tags">
+                          <span class="tag tag-pace">{g.pace}</span>
+                        </div>
+                        <div class="hall-links">
+                          {g.rules && <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}><Icon name="info" size={12} /> 规则</a>}
+                          {g.arena && <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}><Icon name="link" size={12} /> 对战</a>}
+                          <span class="hall-play" aria-hidden="true"><Icon name="play" size={12} /> 开始</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
-            </div>
-          </div>
-        ))}
+            </section>
+          );
+        })}
 
-        {upcoming.map((g) => (
-          <div class="hall-card is-soon" data-soon="1">
-            <div class="hall-body">
-              <div class="hall-top">
-                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
-                <span class="hall-tag">筹备中</span>
-              </div>
-              <h2 class="hall-title">{g.title}</h2>
-              <p class="hall-desc">{g.desc}</p>
+        {upcoming.length > 0 && (
+          <section class="game-shelf game-shelf-soon" data-shelf="soon">
+            <header class="shelf-head"><span class="shelf-index">05</span><div><h2>筹备中的作品</h2><p>还在打磨规则，完成后会出现在这里。</p></div></header>
+            <div class="shelf-grid">
+              {upcoming.map((g) => (
+                <div class="hall-card is-soon" data-soon="1"><div class="hall-body"><div class="hall-top"><span class="tool-glyph"><Icon name={g.icon} size={17} /></span><span class="hall-tag">筹备中</span></div><h3 class="hall-title">{g.title}</h3><p class="hall-desc">{g.desc}</p></div></div>
+              ))}
             </div>
-          </div>
-        ))}
+          </section>
+        )}
       </div>
 
     </div>
@@ -135,20 +140,87 @@ const tags = Object.entries(tagCount).sort(
     letter-spacing: 0.04em;
     color: var(--ink-2);
   }
+  .games-catalog {
+    --catalog-bg: #0c1726;
+    --paper: #112338;
+    --paper-2: #162b42;
+    --line: rgba(235, 224, 201, .13);
+    --line-2: rgba(235, 224, 201, .22);
+    --ink: #f3ead7;
+    --ink-2: #b8bfca;
+    --ink-3: #8c99a8;
+    --ink-4: #6d7b8b;
+    --accent: #c8954b;
+    --accent-2: #9a6a31;
+    --accent-3: #e0b574;
+    --accent-soft: rgba(200, 149, 75, .14);
+    position: relative;
+    margin-top: 18px;
+    padding-bottom: 46px;
+    background: var(--catalog-bg);
+    border-block: 1px solid rgba(235, 224, 201, .08);
+  }
+  html[data-theme='light'] .games-catalog {
+    --catalog-bg: #f2ede3;
+    --paper: #fbf8f0;
+    --paper-2: #f5efe4;
+    --line: rgba(38, 45, 55, .13);
+    --line-2: rgba(38, 45, 55, .22);
+    --ink: #202735;
+    --ink-2: #5d6673;
+    --ink-3: #7b8490;
+    --ink-4: #9aa2ac;
+  }
 
   .hall {
+    display: flex;
+    flex-direction: column;
+    gap: 34px;
+  }
+  .game-shelf { min-width: 0; }
+  .shelf-head {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+    padding-bottom: 11px;
+    border-bottom: 1px solid var(--line-2);
+  }
+  .shelf-index {
+    color: var(--accent);
+    font: 600 13px/1 var(--font-mono);
+    letter-spacing: .12em;
+  }
+  .shelf-head h2 {
+    margin: 0;
+    color: var(--ink);
+    font-size: 20px;
+    letter-spacing: -.02em;
+  }
+  .shelf-head p {
+    margin: 4px 0 0;
+    color: var(--ink-3);
+    font-size: 13px;
+  }
+  .shelf-count {
+    color: var(--ink-3);
+    font: 13px var(--font-mono);
+    white-space: nowrap;
+  }
+  .shelf-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 12px;
+    margin-top: 12px;
   }
 
   .hall-card {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(128px, 35%) minmax(0, 1fr);
+    grid-template-columns: minmax(112px, 31%) minmax(0, 1fr);
     min-height: 0;
-    border: 1px solid var(--line-2);
-    border-radius: 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
     background: var(--paper);
     box-shadow: none;
     overflow: hidden;
@@ -169,7 +241,7 @@ const tags = Object.entries(tagCount).sort(
 
   .hall-art {
     position: relative;
-    min-height: 188px;
+    min-height: 154px;
     flex-shrink: 0;
     background: var(--paper-2);
     border-right: 1px solid var(--line);
@@ -284,19 +356,19 @@ const tags = Object.entries(tagCount).sort(
   }
 
   @media (max-width: 940px) {
-    .hall {
+    .shelf-grid {
       grid-template-columns: minmax(0, 1fr);
     }
   }
   @media (max-width: 620px) {
-    .hall {
-      grid-template-columns: minmax(0, 1fr);
+    .shelf-head {
+      grid-template-columns: 32px minmax(0, 1fr) auto;
     }
     .hall-card {
-      grid-template-columns: 112px minmax(0, 1fr);
+      grid-template-columns: 94px minmax(0, 1fr);
     }
     .hall-art {
-      min-height: 158px;
+      min-height: 136px;
     }
     .hall-body {
       padding: 14px;
