@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>词汇随缘小测</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;min-height:100vh;background:linear-gradient(135deg,#eef2ff,#fdf2f8);color:#1f2937;padding:24px}
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:12px}
+  h1{font-size:30px;font-weight:800;background:linear-gradient(90deg,#4f46e5,#db2777);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:#6b7280;font-size:14px;margin-top:6px}
+  button{font-family:inherit;cursor:pointer;border:none;border-radius:12px;padding:11px 18px;font-size:15px;font-weight:700;transition:.2s}
+  .btn-main{background:linear-gradient(90deg,#4f46e5,#7c3aed);color:#fff;box-shadow:0 8px 20px rgba(79,70,229,.28)}
+  .btn-main:hover{transform:translateY(-2px)}
+  .btn-pink{background:linear-gradient(90deg,#db2777,#f472b6);color:#fff;box-shadow:0 8px 20px rgba(219,39,119,.24)}
+  .btn-pink:hover{transform:translateY(-2px)}
+  .btn-ghost{background:#eef2ff;color:#4338ca}
+  .btn-ghost:hover{background:#e0e7ff}
+  .grid{display:grid;grid-template-columns:330px 1fr;gap:22px}
+  .card{background:#fff;border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(79,70,229,.10)}
+  .card h3{font-size:16px;margin-bottom:12px;color:#374151}
+  textarea{width:100%;min-height:330px;resize:vertical;border:2px solid #e5e7eb;border-radius:12px;padding:14px;font-size:14px;line-height:1.8;font-family:ui-monospace,Consolas,monospace;outline:none}
+  textarea:focus{border-color:#818cf8}
+  .tip{font-size:12px;color:#9ca3af;margin-top:8px;line-height:1.6}
+  .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .row button{flex:1;min-width:100px}
+  .stage{perspective:1400px;min-height:360px;display:flex;align-items:center;justify-content:center}
+  .flashcard{width:100%;max-width:640px;height:340px;position:relative;transition:transform .6s;transform-style:preserve-3d;cursor:pointer}
+  .flashcard.flipped{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;box-shadow:0 12px 34px rgba(79,70,229,.16)}
+  .front{background:linear-gradient(160deg,#f5f3ff,#eef2ff)}
+  .back{background:linear-gradient(160deg,#fdf2f8,#fff1f2);transform:rotateY(180deg)}
+  .kicker{font-size:13px;letter-spacing:2px;color:#8b5cf6;font-weight:700;margin-bottom:14px}
+  .back .kicker{color:#db2777}
+  .word{font-size:62px;font-weight:900;color:#4f46e5;word-break:break-word;line-height:1.2}
+  .meaning{font-size:30px;font-weight:800;color:#be185d;margin-bottom:18px}
+  .example{font-size:18px;color:#4b5563;font-style:italic;line-height:1.7}
+  .face .foot{position:absolute;bottom:18px;font-size:12px;color:#9ca3af}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
+  .actions .btn-main{flex:1;min-width:170px;font-size:17px;padding:14px}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:14px;color:#4b5563;cursor:pointer;user-select:none}
+  .toggle input{width:18px;height:18px;accent-color:#4f46e5}
+  .history{margin-top:18px}
+  .history .list{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:36px}
+  .chip{background:#eef2ff;color:#4338ca;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .chip:hover{background:#e0e7ff}
+  .meta{color:#6b7280;font-size:14px;margin-top:10px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}.word{font-size:48px}.flashcard{height:320px}}
+  :root{--class-ink:#172b3a;--class-muted:#526873;--class-line:#d6e0e3;--class-accent:#126c67}
+  body{background:#eef2f4;color:var(--class-ink)}h1{background:none;color:var(--class-ink);font-size:28px;letter-spacing:-.03em}
+  .sub,.meta{color:var(--class-muted)}button{border-radius:6px;box-shadow:none!important;transform:none!important}
+  .btn-main{background:var(--class-accent);color:#fff}.btn-main:hover{background:#0c5955}.btn-pink{background:#385f8a;color:#fff}
+  .btn-ghost,.chip{background:#f0f5f6;color:#20565a}.btn-ghost:hover,.chip:hover{background:#e3efef}
+  .card{border:1px solid var(--class-line);border-radius:10px;box-shadow:0 3px 12px #1b32400c}
+  textarea{border:1px solid #9aadb4;border-radius:6px;color:var(--class-ink);line-height:1.7}textarea:focus{border-color:var(--class-accent);box-shadow:0 0 0 3px #126c6720}
+  .front,.back{background:#fff;border:1px solid var(--class-line);border-radius:10px;box-shadow:0 5px 18px #1b324015}
+  .kicker,.back .kicker{color:#526873}.word{color:#143f5c}.meaning{color:#8a3551}.example{color:#344d58}.face .foot,.tip{color:#526873}
+  .chip{border:1px solid var(--class-line);border-radius:5px}.toggle{color:#344d58}
+  button:focus-visible,a:focus-visible,.flashcard:focus-visible{outline:3px solid var(--class-accent);outline-offset:3px}
+   .home-link{display:inline-flex;align-items:center;padding:9px 12px;text-decoration:none;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>词汇随缘小测</h1><div class="sub">随机翻出单词卡片 · 点击卡片查看释义与例句</div></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn-ghost" id="fullBtn">全屏展示</button>
+      <a class="btn-ghost home-link" href="./index.html">返回工具箱</a>
+    </div>
+  </header>
+  <div class="grid">
+    <div class="card">
+      <h3>词库编辑（每行一个词）</h3>
+      <textarea id="vocabInput" spellcheck="false"></textarea>
+      <div class="tip">格式：单词 | 释义 | 例句（释义和例句可省略，用竖线、Tab 或逗号分隔均可）</div>
+      <div class="tip" id="countTip"></div>
+      <div class="row">
+        <button class="btn-main" id="saveBtn">保存词库</button>
+        <button class="btn-ghost" id="resetBtn">恢复示例</button>
+      </div>
+      <div class="history">
+        <h3>本轮呈现记录</h3>
+        <div class="list" id="history"></div>
+      </div>
+      <div class="row">
+        <button class="btn-ghost" id="prevBtn">上一个</button>
+        <button class="btn-ghost" id="clearBtn">清空记录</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stage">
+        <div class="flashcard" id="card">
+          <div class="face front">
+            <div class="kicker">点击卡片 / 按空格键 显示释义</div>
+            <div class="word" id="wordText">准备开始</div>
+            <div class="foot" id="frontFoot"></div>
+          </div>
+          <div class="face back">
+            <div class="kicker">释义与例句</div>
+            <div class="meaning" id="meaningText"></div>
+            <div class="example" id="exampleText"></div>
+            <div class="foot">再次点击卡片返回单词</div>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn-main" id="drawBtn">随机呈现</button>
+        <button class="btn-pink" id="speakBtn">朗读单词</button>
+        <label class="toggle"><input type="checkbox" id="noRepeat">不重复</label>
+        <label class="toggle"><input type="checkbox" id="autoSpeak" checked>呈现时自动朗读</label>
+      </div>
+      <div class="meta" id="meta"></div>
+    </div>
+  </div>
+</div>
+<script>
+const DEFAULT_VOCAB=[
+  "abandon | 放弃；抛弃 | He abandoned the plan at the last minute.",
+  "achieve | 实现；达成 | She achieved her goal through hard work.",
+  "balance | 平衡 | It is important to balance study and rest.",
+  "confident | 自信的 | He felt confident before the exam.",
+  "develop | 发展；培养 | The school develops students' interest in reading.",
+  "efficient | 高效的 | This is a more efficient way to learn words.",
+  "focus | 集中（注意力） | Please focus on the key points.",
+  "generous | 慷慨的 | She is generous with her time and help.",
+  "improve | 改进；提高 | My English has improved a lot this term.",
+  "journey | 旅程 | Learning is a long but wonderful journey.",
+  "knowledge | 知识 | Knowledge can change your life.",
+  "maintain | 保持；维持 | Try to maintain a positive attitude.",
+  "notice | 注意到 | Did you notice the difference?",
+  "opportunity | 机会 | Don't miss this good opportunity.",
+  "patient | 有耐心的 | Our teacher is very patient with us.",
+  "quality | 质量；品质 | Quality matters more than quantity.",
+  "reflect | 反思；反映 | We should reflect on our mistakes.",
+  "struggle | 奋斗；挣扎 | He struggled but never gave up.",
+  "support | 支持 | My friends always support me.",
+  "valuable | 有价值的 | This is a valuable lesson for us."
+];
+const $=id=>document.getElementById(id);
+const input=$("vocabInput"),card=$("card"),wordEl=$("wordText"),meaningEl=$("meaningText"),exampleEl=$("exampleText");
+let vocab=[],history=[],idx=-1,drawnSet=new Set();
+function parseLine(line){
+  const parts=line.split(/\s*[|｜\t,，]\s*/).filter(Boolean);
+  return {word:(parts[0]||"").trim(),meaning:(parts[1]||"暂无释义").trim(),example:(parts[2]||"").trim()};
+}
+function load(){
+  try{const d=JSON.parse(localStorage.getItem("eng-vocab")||"{}");vocab=(Array.isArray(d.vocab)&&d.vocab.length)?d.vocab.map(o=>parseLine(typeof o==="string"?o:[o.word,o.meaning,o.example].filter(Boolean).join(" | "))):DEFAULT_VOCAB.map(parseLine);history=Array.isArray(d.history)?d.history:[]}
+  catch(e){vocab=DEFAULT_VOCAB.map(parseLine);history=[]}
+  input.value=vocab.map(v=>[v.word,v.meaning,v.example].filter(Boolean).join(" | ")).join("\n");
+  updateCount();renderHistory();
+  if(history.length){idx=history.length-1;show(vocab.find(v=>v.word===history[idx])||vocab[0])}
+  else{wordEl.textContent="准备开始";$("frontFoot").textContent="共 "+vocab.length+" 个词汇";$("meta").textContent="按空格键随机抽取，点击卡片翻面"}
+}
+function save(){localStorage.setItem("eng-vocab",JSON.stringify({vocab,history}))}
+function updateCount(){$("countTip").textContent="共 "+vocab.length+" 个词汇"}
+function show(v){
+  wordEl.textContent=v.word;meaningEl.textContent=v.meaning;exampleEl.textContent=v.example?"“ "+v.example+" ”":"";
+  $("frontFoot").textContent="点击卡片查看释义";card.classList.remove("flipped");
+}
+function speak(){
+  if(!("speechSynthesis" in window))return;
+  const u=new SpeechSynthesisUtterance(wordEl.textContent==="准备开始"?"":wordEl.textContent);
+  if(!u.text)return;
+  u.lang="en-US";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function draw(){
+  if(!vocab.length){alert("请先填写词库");return}
+  let pool=vocab,newRound=false;
+  if($("noRepeat").checked){
+    let remaining=vocab.filter(v=>!drawnSet.has(v.word));
+    if(!remaining.length){drawnSet.clear();remaining=vocab;newRound=true}
+    pool=remaining;
+  }
+  const v=pool[Math.floor(Math.random()*pool.length)];show(v);
+  drawnSet.add(v.word);
+  history.push(v.word);if(history.length>100)history.shift();idx=history.length-1;
+  renderHistory();save();
+  const left=vocab.filter(x=>!drawnSet.has(x.word)).length;
+  $("meta").textContent=$("noRepeat").checked
+    ?(newRound?"本轮词汇已全部呈现，已开启新一轮 · ":"")+"本轮剩余 "+left+" 个未呈现（累计 "+history.length+" 次）"
+    :"已呈现 "+history.length+" 次";
+  if($("autoSpeak").checked)setTimeout(speak,150);
+}
+function renderHistory(){
+  const box=$("history");box.innerHTML="";
+  history.slice(-20).reverse().forEach((w,i)=>{
+    const c=document.createElement("div");c.className="chip";c.textContent=w;
+    c.onclick=()=>{const v=vocab.find(x=>x.word===w);if(v){show(v);idx=history.length-1-i;speak()}};
+    box.appendChild(c);
+  });
+  if(!history.length)box.innerHTML='<span style="color:#9ca3af;font-size:13px">暂无记录</span>';
+}
+$("card").onclick=()=>{if(wordEl.textContent!=="准备开始")card.classList.toggle("flipped")};
+$("drawBtn").onclick=draw;
+$("speakBtn").onclick=speak;
+$("noRepeat").onchange=()=>{drawnSet.clear();$("meta").textContent=$("noRepeat").checked?"不重复已开启，本轮将从全部词汇开始":"不重复已关闭"};
+$("saveBtn").onclick=()=>{
+  const lines=input.value.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){alert("词库不能为空");return}
+  vocab=lines.map(parseLine).filter(v=>v.word);history=[];drawnSet.clear();save();updateCount();renderHistory();
+  wordEl.textContent="词库已保存";$("frontFoot").textContent="共 "+vocab.length+" 个词汇";$("meta").textContent="";card.classList.remove("flipped");
+};
+$("resetBtn").onclick=()=>{input.value=DEFAULT_VOCAB.join("\n");$("saveBtn").click()};
+$("clearBtn").onclick=()=>{history=[];idx=-1;drawnSet.clear();save();renderHistory();$("meta").textContent=""};
+$("prevBtn").onclick=()=>{
+  if(idx>0){idx--;const v=vocab.find(x=>x.word===history[idx]);if(v){show(v);speak()}}
+};
+$("fullBtn").onclick=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen();else document.exitFullscreen()};
+document.addEventListener("keydown",e=>{
+  if(e.code==="Space"&&!["TEXTAREA","INPUT"].includes(document.activeElement.tagName)){e.preventDefault();draw()}
+});
+load();
+</script>
+</body>
+</html>

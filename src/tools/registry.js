@@ -256,6 +256,17 @@ export const TOOLS = [
     tags: ['LaTeX', '公式', '截图', 'PNG', 'SVG', '透明背景', 'Word'],
     ready: true,
   },
+  {
+    slug: 'english-classroom',
+    title: '英语课堂工具箱',
+    en: 'ENGLISH CLASSROOM',
+    desc: '离线可用的词汇闯关、随机抽签、单词卡片和填字游戏，附高中英语词表。',
+    category: 'text',
+    icon: 'text',
+    tags: ['英语', '课堂', '词汇', '抽签', '填字', '离线'],
+    featured: true,
+    ready: true,
+  },
 ];
 
 /** 按分类分组 */

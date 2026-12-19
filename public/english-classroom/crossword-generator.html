@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>填字游戏生成器 · Crossword Maker</title>
+<style>
+  :root {
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --paper: #ffffff;
+    --bg: #f3f4f6;
+    --line: #4b5563;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --good: #dcfce7;
+    --bad: #fee2e2;
+    --cell: 38px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    padding: 24px 16px 48px;
+  }
+  .app { max-width: 1060px; margin: 0 auto; }
+  header { margin-bottom: 22px; }
+  header h1 { font-size: 24px; margin: 0 0 6px; }
+  header p { margin: 0; color: var(--muted); font-size: 14px; }
+  .card {
+    background: var(--paper);
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    padding: 24px;
+    box-shadow: 0 1px 6px rgba(0,0,0,.04);
+    margin-bottom: 20px;
+  }
+  label { display: block; font-weight: 600; font-size: 14px; margin: 0 0 8px; }
+  label span { font-weight: normal; color: var(--muted); }
+  input[type=text], textarea {
+    width: 100%;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    outline: none;
+    margin-bottom: 18px;
+  }
+  input[type=text]:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  textarea {
+    height: 230px;
+    resize: vertical;
+    font-family: "Consolas", "Courier New", monospace;
+    line-height: 1.7;
+  }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 18px;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    border-radius: 6px;
+  }
+  button:hover { background: #f9fafb; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #1d4ed8; }
+  .hint, .status { font-size: 13px; color: var(--muted); }
+
+  #gameTitle { font-size: 17px; line-height: 1.6; margin: 0 0 22px; }
+  .grid-wrap { overflow-x: auto; display: flex; justify-content: center; margin-bottom: 28px; }
+  .grid {
+    display: grid;
+    border: 3px solid var(--line);
+    background: var(--line);
+    gap: 1px;
+    flex: 0 0 auto;
+  }
+  .cell {
+    width: var(--cell);
+    height: var(--cell);
+    background: #fff;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 20px;
+    font-weight: bold;
+    text-transform: uppercase;
+    user-select: none;
+  }
+  .cell.blocked { background: var(--line); }
+  .cell .num {
+    position: absolute; top: 1px; left: 2px;
+    font-size: 9px; line-height: 1; color: #6b7280;
+    font-family: Arial, sans-serif; font-weight: normal;
+  }
+  .cell.selected { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+  .cell.correct { background: var(--good); }
+  .cell.wrong { background: var(--bad); }
+  .cell input {
+    width: 100%; height: 100%;
+    border: 0; padding: 0;
+    text-align: center; font: inherit;
+    text-transform: uppercase;
+    background: transparent; outline: none;
+  }
+  .clues { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 24px; }
+  .clues h3 { font-size: 16px; margin: 0 0 10px; font-style: italic; }
+  .clue { display: flex; gap: 8px; margin-bottom: 9px; font-size: 14px; line-height: 1.55; }
+  .clue .n { font-weight: bold; min-width: 22px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; border-top: 1px solid #e5e7eb; padding-top: 18px; }
+  @media (max-width: 720px) {
+    :root { --cell: 30px; }
+    .clues { grid-template-columns: 1fr; }
+    .card { padding: 16px; }
+  }
+  body{background:#eef2f4;color:#172b3a}.app{max-width:1120px}header{padding:14px 0 18px;border-bottom:1px solid #d6e0e3;margin-bottom:18px}
+  .card{border-color:#d6e0e3;border-radius:9px;box-shadow:0 3px 12px rgba(27,50,64,.07)}
+  button{border-radius:5px}button.primary{background:#126c67;border-color:#126c67}button.primary:hover{background:#0c5955}
+  input[type=text],textarea{border-color:#9aadb4;border-radius:5px}input[type=text]:focus,textarea:focus{box-shadow:0 0 0 3px rgba(18,108,103,.16)}
+  .grid{border-color:#314653}.cell.blocked{background:#314653}.cell.selected{background:#d9efed}
+  .cell input{font-weight:700;color:#142b3a}.cell.correct{background:#d8efe2}.cell.wrong{background:#f8dfdc}
+  .hint,.status,label span{color:#526873}.clues h3{color:#174f5a}
+  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #126c67;outline-offset:2px}
+ .home-link{color:#126c67;font-size:13px;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>填字游戏生成器</h1>
+    <p>自由输入单词与提示，自动排布成交叉填字网格，一键生成可交互的英语字谜小游戏</p>
+    <a class="home-link" href="./index.html">← 返回英语课堂工具箱</a>
+  </header>
+
+  <section class="card" id="builder">
+    <label for="sheetTitle">题目标题</label>
+    <input id="sheetTitle" type="text" value="根据提示完成字谜，每格填一个字母，并将单词填写到对应题号的答题卡。（每个单词 1 分）">
+
+    <label for="wordInput">词汇列表 <span>每行一个词条，格式：单词 | 提示（提示可省略，冒号 : 或 ：也可作分隔符）</span></label>
+    <textarea id="wordInput" spellcheck="false">scholarship | an amount of money given to someone by an organization to help pay for his/her education
+stress | difficulties and feelings of anxiety that are caused by the need to achieve or to behave in a particular way
+entrance | a door, gate, passage, etc. used for entering a room, building or place
+faith | trust in someone's ability or knowledge; strong religious belief
+talent | the natural ability to do something well
+harmony | a state of peaceful existence and agreement
+creativity | the ability to create
+agriculture | the science or practice of farming
+flood | a large amount of water covering an area that is usually dry
+currency | the money used in a particular country</textarea>
+
+    <div class="row">
+      <button class="primary" onclick="generate()">生成字谜</button>
+      <button onclick="loadDemo()">恢复示例</button>
+      <span class="hint" id="inputStatus">提示：单词区分大小写不敏感，仅保留 A–Z 字母；重复单词会自动去重。</span>
+    </div>
+  </section>
+
+  <section class="card" id="gameSection" hidden>
+    <h2 id="gameTitle"></h2>
+    <div class="grid-wrap"><div class="grid" id="grid"></div></div>
+    <div class="clues">
+      <div><h3>Across</h3><div id="acrossClues"></div></div>
+      <div><h3>Down</h3><div id="downClues"></div></div>
+    </div>
+    <div class="toolbar">
+      <button class="primary" onclick="checkAnswers()">检查答案</button>
+      <button onclick="showAnswers(true)">显示答案</button>
+      <button onclick="showAnswers(false)">清空重填</button>
+      <button onclick="editAgain()">返回编辑</button>
+      <span class="status" id="status"></span>
+    </div>
+  </section>
+</div>
+
+<script>
+const DEMO = document.getElementById('wordInput').value;
+let CURRENT = null;
+let currentDir = 'A';
+
+function loadDemo() {
+  document.getElementById('wordInput').value = DEMO;
+  document.getElementById('inputStatus').textContent = '已恢复示例词汇。';
+}
+
+function parseInput() {
+  const lines = document.getElementById('wordInput').value.split(/\r?\n/);
+  const entries = [];
+  const skipped = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    let sep = null;
+    if (line.indexOf('|') >= 0) sep = '|';
+    else if (line.indexOf('：') >= 0) sep = '：';
+    else if (line.indexOf(':') >= 0) sep = ':';
+    let wordPart = line, clue = '';
+    if (sep) {
+      const idx = line.indexOf(sep);
+      wordPart = line.slice(0, idx);
+      clue = line.slice(idx + 1).trim();
+    }
+    const word = wordPart.toUpperCase().replace(/[^A-Z]/g, '');
+    if (word.length < 2 || word.length > 20) { skipped.push(wordPart.trim()); continue; }
+    entries.push({ word, clue: clue || '（无提示）' });
+  }
+  return { entries, skipped };
+}
+
+function buildCrossword(entries) {
+  const seen = new Set();
+  const words = [];
+  for (const e of entries) {
+    if (seen.has(e.word)) continue;
+    seen.add(e.word);
+    words.push({ word: e.word, clue: e.clue });
+  }
+  words.sort((a, b) => b.word.length - a.word.length || a.word.localeCompare(b.word));
+
+  const grid = new Map();   // "r,c" -> letter
+  const owners = new Map(); // "r,c" -> direction of the word occupying it
+  const placed = [];
+  const K = (r, c) => r + ',' + c;
+
+  function regionArea(extra) {
+    let minR = Infinity, maxR = -Infinity, minC = Infinity, maxC = -Infinity;
+    const use = (r, c) => {
+      minR = Math.min(minR, r); maxR = Math.max(maxR, r);
+      minC = Math.min(minC, c); maxC = Math.max(maxC, c);
+    };
+    for (const k of grid.keys()) { const p = k.split(',').map(Number); use(p[0], p[1]); }
+    for (const p of extra) use(p[0], p[1]);
+    return (maxR - minR + 1) * (maxC - minC + 1);
+  }
+
+  function evaluate(word, dir, r, c) {
+    let crossings = 0, prevCross = false;
+    const cells = [];
+    for (let i = 0; i < word.length; i++) {
+      const rr = dir === 'A' ? r : r + i;
+      const cc = dir === 'A' ? c + i : c;
+      const k = K(rr, cc);
+      const ex = grid.get(k);
+      if (ex) {
+        if (ex !== word[i]) return null;
+        if (owners.get(k) === dir) return null;
+        if (prevCross) return null;
+        crossings++; prevCross = true;
+      } else {
+        prevCross = false;
+        if (dir === 'A') {
+          if (grid.has(K(rr - 1, cc)) || grid.has(K(rr + 1, cc))) return null;
+        } else {
+          if (grid.has(K(rr, cc - 1)) || grid.has(K(rr, cc + 1))) return null;
+        }
+      }
+      cells.push([rr, cc]);
+    }
+    const sr = dir === 'A' ? r : r - 1;
+    const sc = dir === 'A' ? c - 1 : c;
+    const er = dir === 'A' ? r : r + word.length;
+    const ec = dir === 'A' ? c + word.length : c;
+    if (grid.has(K(sr, sc)) || grid.has(K(er, ec))) return null;
+    return { crossings, cells };
+  }
+
+  function commit(entry, dir, r, c) {
+    for (let i = 0; i < entry.word.length; i++) {
+      const rr = dir === 'A' ? r : r + i;
+      const cc = dir === 'A' ? c + i : c;
+      grid.set(K(rr, cc), entry.word[i]);
+      owners.set(K(rr, cc), dir);
+    }
+    placed.push({ word: entry.word, clue: entry.clue, dir, row: r, col: c });
+  }
+
+  commit(words.shift(), 'A', 0, 0);
+
+  for (const entry of words) {
+    let best = null;
+    for (const pw of placed) {
+      for (let j = 0; j < pw.word.length; j++) {
+        for (let i = 0; i < entry.word.length; i++) {
+          if (pw.word[j] !== entry.word[i]) continue;
+          const dir = pw.dir === 'A' ? 'D' : 'A';
+          const r = pw.dir === 'A' ? pw.row - i : pw.row + j;
+          const c = pw.dir === 'A' ? pw.col + j : pw.col - i;
+          const res = evaluate(entry.word, dir, r, c);
+          if (!res || res.crossings < 1) continue;
+          const score = res.crossings * 1000 - regionArea(res.cells) - (dir === 'A' ? 0 : 1);
+          if (!best || score > best.score) best = { dir, r, c, score };
+        }
+      }
+    }
+    if (best) commit(entry, best.dir, best.r, best.c);
+    else {
+      let maxR = -Infinity, minC = Infinity;
+      for (const k of grid.keys()) {
+        const p = k.split(',').map(Number);
+        maxR = Math.max(maxR, p[0]); minC = Math.min(minC, p[1]);
+      }
+      commit(entry, 'A', maxR + 2, minC);
+    }
+  }
+
+  let minR = Infinity, minC = Infinity, maxR = -Infinity, maxC = -Infinity;
+  for (const k of grid.keys()) {
+    const p = k.split(',').map(Number);
+    minR = Math.min(minR, p[0]); maxR = Math.max(maxR, p[0]);
+    minC = Math.min(minC, p[1]); maxC = Math.max(maxC, p[1]);
+  }
+  const dR = -minR, dC = -minC;
+  placed.forEach(p => { p.row += dR; p.col += dC; });
+  const rows = maxR - minR + 1, cols = maxC - minC + 1;
+
+  const startMap = new Map();
+  placed.forEach((p, i) => {
+    const k = p.row + ',' + p.col;
+    if (!startMap.has(k)) startMap.set(k, []);
+    startMap.get(k).push(i);
+  });
+  const startKeys = [...startMap.keys()].sort((a, b) => {
+    const x = a.split(',').map(Number), y = b.split(',').map(Number);
+    return x[0] - y[0] || x[1] - y[1];
+  });
+  const numMap = new Map();
+  startKeys.forEach((k, i) => numMap.set(k, i + 1));
+  placed.forEach(p => { p.num = numMap.get(p.row + ',' + p.col); });
+
+  const cellData = new Map();
+  placed.forEach(p => {
+    for (let i = 0; i < p.word.length; i++) {
+      const r = p.dir === 'A' ? p.row : p.row + i;
+      const c = p.dir === 'A' ? p.col + i : p.col;
+      const k = r + ',' + c;
+      if (!cellData.has(k)) cellData.set(k, { answer: p.word[i], label: null });
+      if (startMap.has(k)) cellData.get(k).label = numMap.get(k);
+    }
+  });
+
+  return { rows, cols, words: placed, cells: cellData };
+}
+
+function generate() {
+  const { entries, skipped } = parseInput();
+  if (entries.length < 2) {
+    document.getElementById('inputStatus').textContent = '请至少输入 2 个有效单词（每个 2–20 个英文字母）。';
+    return;
+  }
+  CURRENT = buildCrossword(entries);
+  const msg = '已生成：' + entries.length + ' 个词条，' + CURRENT.words.length + ' 个不同单词，网格 ' + CURRENT.rows + '×' + CURRENT.cols + '。';
+  document.getElementById('inputStatus').textContent = msg + (skipped.length ? '（已忽略：' + skipped.join('、') + '）' : '');
+
+  document.getElementById('gameTitle').textContent = document.getElementById('sheetTitle').value.trim() || '根据提示完成字谜';
+  renderGame();
+  document.getElementById('builder').hidden = true;
+  document.getElementById('gameSection').hidden = false;
+  window.scrollTo(0, 0);
+}
+
+function renderGame() {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = 'repeat(' + CURRENT.cols + ', var(--cell))';
+  grid.style.gridTemplateRows = 'repeat(' + CURRENT.rows + ', var(--cell))';
+
+  for (let r = 0; r < CURRENT.rows; r++) {
+    for (let c = 0; c < CURRENT.cols; c++) {
+      const div = document.createElement('div');
+      const k = r + ',' + c;
+      const data = CURRENT.cells.get(k);
+      if (data) {
+        div.className = 'cell';
+        div.dataset.answer = data.answer;
+        if (data.label !== null) {
+          const s = document.createElement('span');
+          s.className = 'num';
+          s.textContent = data.label;
+          div.appendChild(s);
+        }
+        const input = document.createElement('input');
+        input.maxLength = 1;
+        input.dataset.r = r;
+        input.dataset.c = c;
+        input.autocomplete = 'off';
+        div.appendChild(input);
+      } else {
+        div.className = 'cell blocked';
+      }
+      grid.appendChild(div);
+    }
+  }
+
+  const ac = document.getElementById('acrossClues');
+  const dc = document.getElementById('downClues');
+  ac.innerHTML = ''; dc.innerHTML = '';
+  CURRENT.words.slice().sort((a, b) => a.num - b.num).forEach(w => {
+    const div = document.createElement('div');
+    div.className = 'clue';
+    div.innerHTML = '<span class="n">' + w.num + '.</span><span>' + w.clue + '</span>';
+    (w.dir === 'A' ? ac : dc).appendChild(div);
+  });
+  document.getElementById('status').textContent = '';
+}
+
+function isPlayable(r, c) { return CURRENT.cells.has(r + ',' + c); }
+function cellAt(r, c) { return document.querySelectorAll('#grid .cell')[r * CURRENT.cols + c]; }
+function selectedInput() {
+  const el = document.activeElement;
+  return el && el.tagName === 'INPUT' ? el : null;
+}
+
+const gridEl = document.getElementById('grid');
+gridEl.addEventListener('focusin', e => {
+  if (e.target.tagName === 'INPUT') {
+    document.querySelectorAll('#grid .cell.selected').forEach(x => x.classList.remove('selected'));
+    e.target.parentElement.classList.add('selected');
+  }
+});
+
+gridEl.addEventListener('keydown', e => {
+  const input = e.target;
+  if (input.tagName !== 'INPUT' || e.key === 'Tab') return;
+  if (e.key === 'Backspace' || e.key === 'Delete') input.value = '';
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    currentDir = 'A'; move(input, e.key === 'ArrowRight' ? 1 : -1, 'A'); e.preventDefault();
+  } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    currentDir = 'D'; move(input, e.key === 'ArrowDown' ? 1 : -1, 'D'); e.preventDefault();
+  }
+});
+
+gridEl.addEventListener('keypress', e => {
+  const input = e.target;
+  if (input.tagName !== 'INPUT') return;
+  if (e.key.length === 1 && /[a-zA-Z]/.test(e.key)) {
+    input.value = e.key.toUpperCase();
+    const list = neighbors(input, currentDir);
+    const idx = list.indexOf(input);
+    if (idx > -1 && idx < list.length - 1) list[idx + 1].focus();
+    e.preventDefault();
+  }
+});
+
+function neighbors(input, dir) {
+  const r = +input.dataset.r, c = +input.dataset.c;
+  const list = [];
+  if (dir === 'A') {
+    let cc = c - 1;
+    while (cc >= 0 && isPlayable(r, cc)) { list.unshift(cellAt(r, cc).querySelector('input')); cc--; }
+    let cf = c;
+    while (cf < CURRENT.cols && isPlayable(r, cf)) { list.push(cellAt(r, cf).querySelector('input')); cf++; }
+  } else {
+    let rr = r - 1;
+    while (rr >= 0 && isPlayable(rr, c)) { list.unshift(cellAt(rr, c).querySelector('input')); rr--; }
+    let rf = r;
+    while (rf < CURRENT.rows && isPlayable(rf, c)) { list.push(cellAt(rf, c).querySelector('input')); rf++; }
+  }
+  return list;
+}
+
+function move(input, step, dir) {
+  const r = +input.dataset.r, c = +input.dataset.c;
+  let nr = dir === 'D' ? r + step : r;
+  let nc = dir === 'A' ? c + step : c;
+  while (nr >= 0 && nr < CURRENT.rows && nc >= 0 && nc < CURRENT.cols && !isPlayable(nr, nc)) {
+    nr = dir === 'D' ? nr + step : nr;
+    nc = dir === 'A' ? nc + step : nc;
+  }
+  if (nr >= 0 && nr < CURRENT.rows && nc >= 0 && nc < CURRENT.cols) cellAt(nr, nc).querySelector('input').focus();
+}
+
+function clearMarks() {
+  document.querySelectorAll('#grid .cell').forEach(c => c.classList.remove('correct', 'wrong'));
+}
+
+function checkAnswers() {
+  if (!CURRENT) return;
+  clearMarks();
+  let right = 0;
+  CURRENT.words.forEach(w => {
+    let ok = true;
+    for (let i = 0; i < w.word.length; i++) {
+      const r = w.dir === 'A' ? w.row : w.row + i;
+      const c = w.dir === 'A' ? w.col + i : w.col;
+      const cell = cellAt(r, c);
+      const good = cell.querySelector('input').value.toUpperCase() === w.word[i];
+      if (!good) ok = false;
+      cell.classList.add(good ? 'correct' : 'wrong');
+    }
+    if (ok) right++;
+  });
+  document.getElementById('status').textContent = '答对 ' + right + ' / ' + CURRENT.words.length + ' 个单词';
+}
+
+function showAnswers(show) {
+  if (!CURRENT) return;
+  CURRENT.cells.forEach((data, k) => {
+    const p = k.split(',').map(Number);
+    cellAt(p[0], p[1]).querySelector('input').value = show ? data.answer : '';
+  });
+  clearMarks();
+  document.getElementById('status').textContent = show ? '答案已填入' : '已清空';
+}
+
+function editAgain() {
+  document.getElementById('gameSection').hidden = true;
+  document.getElementById('builder').hidden = false;
+  window.scrollTo(0, 0);
+}
+</script>
+</body>
+</html>
