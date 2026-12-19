@@ -33,6 +33,7 @@ const {
 ---
 
 <Base title={title} description={description || lede} path={pagePath}>
+  <div class="rule-page-shell">
   <section class="page-head">
     <div class="wrap">
       <div class="crumb">
@@ -46,6 +47,7 @@ const {
         <span>/</span>
         <span class="crumb-here">{crumbLabel}</span>
       </div>
+      <div class="rule-head-kicker">FIELD NOTES · {crumbLabel.toUpperCase()}</div>
       <h1>{title}</h1>
       {lede && <p class="lede">{lede}</p>}
     </div>
@@ -97,6 +99,7 @@ const {
       </div>
     </div>
   </section>
+  </div>
 </Base>
 
 <style>
@@ -106,6 +109,24 @@ const {
   }
   .crumb-here {
     color: var(--ink);
+  }
+
+  .rule-page-shell { position: relative; isolation: isolate; }
+  .rule-page-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 430px;
+    pointer-events: none;
+    z-index: -1;
+    background: radial-gradient(40rem 22rem at 12% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 72%);
+  }
+  .rule-head-kicker {
+    margin-bottom: 16px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .16em;
   }
 
   .rule-layout {
@@ -128,7 +149,8 @@ const {
     background: var(--glass);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--glass) 88%, var(--accent) 12%), var(--glass));
   }
   .rule-toc-title {
     font-family: var(--font-mono);
@@ -190,6 +212,13 @@ const {
   .rule-body {
     min-width: 0;
     max-width: 74ch;
+    padding: clamp(22px, 3vw, 34px) clamp(20px, 4vw, 46px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: color-mix(in srgb, var(--glass) 72%, transparent);
+    box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255,255,255,.05);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
   }
   .rule-sec + .rule-sec {
     margin-top: 46px;

@@ -24,6 +24,7 @@ const tags = Object.entries(tagCount).sort(
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
       <h1>游戏厅</h1>
+      <p class="lede">精选一组无需注册的互动作品。每一局都在本机即时运行，打开就能进入状态。</p>
     </div>
   </section>
 
@@ -158,6 +159,16 @@ const tags = Object.entries(tagCount).sort(
       border-color 0.35s var(--ease);
     color: var(--accent);
   }
+  .hall-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(145deg, rgba(255,255,255,.08), transparent 34%, transparent 72%, color-mix(in srgb, var(--accent) 5%, transparent));
+    opacity: .8;
+    z-index: 0;
+  }
   .hall-card:hover {
     transform: translateY(-4px);
     border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
@@ -166,7 +177,7 @@ const tags = Object.entries(tagCount).sort(
 
   .hall-art {
     position: relative;
-    height: 150px;
+    height: clamp(138px, 15vw, 170px);
     flex-shrink: 0;
     background: var(--grad-soft);
     border-bottom: 1px solid var(--line);
@@ -177,6 +188,8 @@ const tags = Object.entries(tagCount).sort(
     display: flex;
     flex-direction: column;
     flex: 1;
+    position: relative;
+    z-index: 2;
   }
   .hall-top {
     display: flex;
@@ -258,14 +271,21 @@ const tags = Object.entries(tagCount).sort(
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--accent);
+    padding: 7px 11px;
+    border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+    border-radius: var(--radius-pill);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
     white-space: nowrap;
-    transition: gap .25s var(--ease);
+    transition: gap .25s var(--ease), background-color .25s var(--ease), border-color .25s var(--ease), transform .25s var(--ease-out);
   }
   .hall-card:hover .hall-play {
     gap: 10px;
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    transform: translateY(-1px);
   }
 
   .hall-card.is-soon {

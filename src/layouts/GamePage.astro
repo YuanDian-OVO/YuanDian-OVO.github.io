@@ -9,6 +9,7 @@ import Icon from '../components/Icon.astro';
 const { game, howto, lede } = Astro.props;
 ---
 <Base title={game.title} description={game.desc} path={`/games/${game.slug}/`}>
+  <div class="game-page-shell" data-game={game.slug}>
   <section class="page-head">
     <div class="wrap">
       <div class="crumb">
@@ -16,8 +17,19 @@ const { game, howto, lede } = Astro.props;
         <a href="/games/">游戏</a><span>/</span>
         {game.title}
       </div>
+      <div class="game-head-kicker">
+        <span class="game-head-dot" aria-hidden="true"></span>
+        <span>{game.en}</span>
+        <span class="game-head-rule" aria-hidden="true"></span>
+        <span>{game.mode}</span>
+      </div>
       <h1>{game.title}</h1>
       <p class="lede">{lede || game.desc}</p>
+      <div class="game-head-meta" aria-label="游戏信息">
+        <span><b>节奏</b>{game.pace}</span>
+        <span><b>模式</b>{game.mode}</span>
+        <span><b>本地</b>无需注册</span>
+      </div>
     </div>
   </section>
 
@@ -50,6 +62,7 @@ const { game, howto, lede } = Astro.props;
       )}
     </div>
   </section>
+  </div>
 </Base>
 
 <style>
@@ -68,5 +81,53 @@ const { game, howto, lede } = Astro.props;
   }
   .prose-tool :global(code) {
     font-size: 14px;
+  }
+  .game-page-shell { position: relative; isolation: isolate; }
+  .game-page-shell::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 560px;
+    pointer-events: none;
+    z-index: -1;
+    background:
+      radial-gradient(42rem 22rem at 12% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%),
+      radial-gradient(36rem 20rem at 90% 4%, color-mix(in srgb, var(--accent-3) 12%, transparent), transparent 74%);
+    opacity: .85;
+  }
+  .game-head-kicker {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 18px;
+    color: var(--ink-4);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+  }
+  .game-head-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--grad);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+  .game-head-rule { width: 34px; height: 1px; background: var(--line-2); }
+  .game-head-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin-top: 20px;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: .02em;
+  }
+  .game-head-meta span { display: inline-flex; align-items: baseline; gap: 7px; }
+  .game-head-meta b { color: var(--ink-4); font-weight: 500; }
+  @media (max-width: 540px) {
+    .game-head-kicker { gap: 7px; letter-spacing: .08em; }
+    .game-head-meta { gap: 7px 12px; }
   }
 </style>
