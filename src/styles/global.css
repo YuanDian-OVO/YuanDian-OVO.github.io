@@ -1922,39 +1922,39 @@ html[data-density='compact'] .hall-foot {
 }
 
 /* ---------- 20. Unified game palette ----------
-   游戏大厅、单机页和规则页共用一套墨蓝 / 米白 / 琥珀色调；状态色只保留给反馈本身。 */
+   游戏大厅、单机页和规则页共用一套深蓝 / 冷白 / 蓝紫色调；状态色只保留给反馈本身。 */
 .game-page-shell[data-game],
 .rule-page-shell[data-game],
 .hall-card[data-game] {
-  --accent: #c8954b;
-  --accent-2: #9a6a31;
-  --accent-3: #e0b574;
-  --accent-soft: color-mix(in srgb, #c8954b 14%, transparent);
-  --grad: #c8954b;
-  --grad-soft: color-mix(in srgb, #c8954b 14%, transparent);
-  --grad-line: #c8954b;
+  --accent: #8179e8;
+  --accent-2: #5750b5;
+  --accent-3: #b2afff;
+  --accent-soft: color-mix(in srgb, #8179e8 16%, transparent);
+  --grad: #8179e8;
+  --grad-soft: color-mix(in srgb, #8179e8 16%, transparent);
+  --grad-line: #8179e8;
 }
 html[data-theme='dark'] .game-page-shell[data-game],
 html[data-theme='dark'] .rule-page-shell[data-game] {
-  --paper: #112338;
-  --paper-2: #162b42;
-  --line: rgba(235, 224, 201, .13);
-  --line-2: rgba(235, 224, 201, .22);
-  --ink: #f3ead7;
-  --ink-2: #b8bfca;
-  --ink-3: #8c99a8;
-  --ink-4: #6d7b8b;
+  --paper: #17223c;
+  --paper-2: #1d2b49;
+  --line: rgba(213, 215, 255, .14);
+  --line-2: rgba(213, 215, 255, .24);
+  --ink: #f0efff;
+  --ink-2: #bdc0d7;
+  --ink-3: #9298b5;
+  --ink-4: #707796;
 }
 html[data-theme='light'] .game-page-shell[data-game],
 html[data-theme='light'] .rule-page-shell[data-game] {
-  --paper: #fbf8f0;
-  --paper-2: #f5efe4;
-  --line: rgba(38, 45, 55, .13);
-  --line-2: rgba(38, 45, 55, .22);
-  --ink: #202735;
-  --ink-2: #5d6673;
-  --ink-3: #7b8490;
-  --ink-4: #9aa2ac;
+  --paper: #fbfbff;
+  --paper-2: #f2f3fc;
+  --line: rgba(42, 44, 76, .14);
+  --line-2: rgba(42, 44, 76, .24);
+  --ink: #252743;
+  --ink-2: #626783;
+  --ink-3: #7d829e;
+  --ink-4: #9da2bb;
 }
 .game-page-shell[data-game] .tt-panel {
   border-top-color: color-mix(in srgb, var(--accent) 72%, var(--line));
