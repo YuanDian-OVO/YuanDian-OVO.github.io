@@ -749,6 +749,29 @@ const howto = `
     flex-direction: column;
     gap: 14px;
   }
+
+  /* 墙体棋盘：让墙数和走子状态贴近棋盘，不做浮动卡片堆叠。 */
+  .qd-stage { max-width: 840px; }
+  .qd-tabs { gap: 12px; border-bottom: 1px solid var(--line); }
+  .qd-tab {
+    padding: 9px 4px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    background: transparent;
+  }
+  .qd-tab.is-on {
+    background: transparent;
+    border-bottom-color: var(--accent);
+    color: var(--accent);
+  }
+  .qd-score {
+    justify-content: space-between;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .qd-board-wrap { padding-top: 8px; }
+  .qd-room { border-radius: 8px; box-shadow: none; }
   .qd-score,
   .qd-scoreboard {
     display: flex;

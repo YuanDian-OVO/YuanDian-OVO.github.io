@@ -666,6 +666,46 @@ const levelData = LEVELS.map((l) => ({
   .tp-empty {
     font-size: 15px;
   }
+
+  /* 磁带编辑台：时间线和棋盘优先，控制键固定在右侧。 */
+  .tp-stage {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .tp-head {
+    padding: 12px 0 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tp-main {
+    grid-template-columns: minmax(0, 1fr) 250px;
+    gap: 18px;
+    align-items: start;
+  }
+  .tp-board-wrap {
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: 8px;
+    background: var(--paper-2);
+  }
+  .tp-side {
+    gap: 14px;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+  .tp-pad,
+  .tp-actions,
+  .tp-tapes {
+    border-radius: 6px;
+  }
+  @media (max-width: 760px) {
+    .tp-main { grid-template-columns: 1fr; }
+    .tp-side { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+  }
 </style>
 
 <script>

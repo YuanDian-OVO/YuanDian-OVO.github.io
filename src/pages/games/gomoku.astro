@@ -208,6 +208,21 @@ const howto = `
     .gm-scoreboard { grid-template-columns: 1fr 1fr; }
     .gm-vs { grid-column: 1 / -1; }
   }
+
+  /* 围棋桌：模式切换和战绩是薄工具栏，棋盘保持最大面积。 */
+  .gm-stage { max-width: 840px; }
+  .gm-tabs { margin-bottom: 14px; }
+  .gm-score {
+    justify-content: space-between;
+    padding: 10px 0;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+  }
+  .gm-bar { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .gm-board-wrap { padding-top: 8px; }
+  .gm-room { border-radius: 8px; box-shadow: none; }
 </style>
 
 <script>

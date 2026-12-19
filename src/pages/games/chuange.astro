@@ -717,6 +717,47 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
   .fc-input {
     font-size: 16px;
   }
+
+  /* 数学工作台：棋盘是主画面，输入台是第二层。 */
+  .fc {
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  .fc-stats {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .fc-stat {
+    border: 0;
+    border-left: 2px solid var(--accent);
+    border-radius: 0;
+    background: transparent;
+    padding: 0 14px 0 10px;
+  }
+  .fc-layout {
+    grid-template-columns: minmax(0, 1.18fr) minmax(320px, .82fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .fc-board-panel,
+  .fc-side > .tt-panel {
+    border-radius: 8px;
+    box-shadow: none;
+  }
+  .fc-board-panel {
+    border-left: 3px solid var(--accent);
+    background: var(--paper);
+  }
+  .fc-side > .tt-panel {
+    background: var(--paper-2);
+  }
+  .fc-key,
+  .fc-input-wrap {
+    border-radius: 4px;
+  }
+  @media (max-width: 860px) {
+    .fc-layout { grid-template-columns: 1fr; }
+  }
 </style>
 
 <script>

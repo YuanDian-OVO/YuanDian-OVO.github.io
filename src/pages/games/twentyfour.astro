@@ -818,6 +818,32 @@ const MODES = [
   .tf-expr::placeholder {
     font-size: 16px;
   }
+
+  /* 牌桌：先看到牌，再看到输入，不做多层浮动容器。 */
+  .tf-stage {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+  .tf-bar {
+    padding: 10px 0 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .tf-main { gap: 18px; }
+  .tf-board-wrap {
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: 8px;
+    background: var(--paper-2);
+  }
+  .tf-side { border-radius: 8px; box-shadow: none; }
+  .tf-card { border-radius: 6px; }
+  .tf-key,
+  .tf-btn { border-radius: 4px; }
 </style>
 
 <script>

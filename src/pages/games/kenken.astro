@@ -546,5 +546,29 @@ const howto = `
       .kk-side { max-width: none; width: 100%; }
       .kk-numrow { grid-template-columns: repeat(5, 1fr); }
     }
+    /* 纸面谜题：棋盘是题纸，数字工具靠近选中格。 */
+    .kk-stage {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+    }
+    .kk-top {
+      padding: 10px 0 14px;
+      border-bottom: 1px solid var(--line);
+    }
+    .kk-body { gap: 18px; align-items: start; }
+    .kk-board-wrap {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-top: 3px solid var(--accent);
+      border-radius: 8px;
+      background: var(--paper-2);
+    }
+    .kk-side { gap: 12px; }
+    .kk-panel { border-radius: 8px; box-shadow: none; }
+    .kk-btn { border-radius: 4px; }
   </style>
 </GamePage>
