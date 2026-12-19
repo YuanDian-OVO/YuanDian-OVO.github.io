@@ -100,7 +100,7 @@ class ComparisonTests(unittest.TestCase):
 
 class ValidationTests(unittest.TestCase):
     def test_valid_limits_and_standards(self):
-        for standard in ("c++17", "c++20", "c++23"):
+        for standard in ("c++11", "c++14", "c++17", "c++20", "c++23"):
             self.assertEqual(runner.validate_metadata(metadata(standard=standard))["standard"], standard)
         runner.validate_metadata(metadata(timeLimit=60, inputSize=runner.MAX_FILE, expectedSize=runner.MAX_FILE))
 
@@ -860,6 +860,17 @@ class CompilerIntegrationTests(unittest.TestCase):
         for standard in ("c++20", "c++23"):
             result = self.execute("int main(){return 7;}", standard=standard)
             self.assertEqual(result["verdict"], "RE", result)
+
+    def test_real_gpp_legacy_standards(self):
+        cpp11 = ("#include <vector>\nint main(){std::vector<int> v{1,1}; int sum=0;"
+                 "for(int x: v) sum+=x; auto twice=[](int x){return x*2;}; return twice(sum)-4;}")
+        cpp14 = ("int main(){auto twice=[](auto x){return x+x;}; return twice(0);}")
+        result = self.execute(cpp11, standard="c++11")
+        self.assertEqual(result["verdict"], "AC", result)
+        result = self.execute(cpp14, standard="c++14")
+        self.assertEqual(result["verdict"], "AC", result)
+        result = self.execute(cpp14, standard="c++11")
+        self.assertEqual(result["verdict"], "CE", result)
 
 
 if __name__ == "__main__":

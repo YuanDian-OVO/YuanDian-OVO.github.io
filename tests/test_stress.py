@@ -54,7 +54,7 @@ class BoundedReader(io.BytesIO):
 
 class ValidationAndComparisonTests(unittest.TestCase):
     def test_validation_boundaries(self):
-        for standard in ("c++17", "c++20", "c++23"):
+        for standard in ("c++11", "c++14", "c++17", "c++20", "c++23"):
             stress.validate_metadata(metadata(standard=standard, rounds=10000, seed="4294967295", timeLimit=60))
         invalid = [None, [], {}, metadata(generator=1), metadata(reference="\ud800"), metadata(candidate="x"*(stress.MAX_SOURCE+1)),
                    metadata(standard="gnu++17"), metadata(mode="no"), metadata(rounds=True), metadata(rounds=0),
@@ -118,6 +118,18 @@ class CompilerTests(unittest.TestCase):
         self.assertEqual(set(snapshot["progress"]), {"completed", "round", "seed", "last"})
         snapshot["progress"]["last"]["round"] = -1
         self.assertEqual(self.runner.status()["progress"]["last"]["round"], 40)
+
+    def test_real_gpp_legacy_standards_compile_all_three_programs(self):
+        cpp11_generator = ('#include <cstdio>\nint main(int argc,char** argv){auto value=[](int x){return x;};'
+                           'if(argc!=2)return 7;printf("%d\\n",value(42));return 0;}')
+        cpp14_generator = cpp11_generator.replace("[](int x)", "[](auto x)")
+        candidate = '#include <cstdio>\nint main(){int n=0;if(scanf("%d",&n)!=1)return 8;printf("%d\\n",n);return 0;}'
+        result = self.execute(generator=cpp11_generator, candidate=candidate, standard="c++11", rounds=1)
+        self.assertEqual(result["verdict"], "PASS", result)
+        result = self.execute(generator=cpp14_generator, candidate=candidate, standard="c++14", rounds=1)
+        self.assertEqual(result["verdict"], "PASS", result)
+        result = self.execute(generator=cpp14_generator, candidate=candidate, standard="c++11", rounds=1)
+        self.assertEqual((result["verdict"], result["stage"]), ("CE", "generator"))
 
     def test_reproducible_seed_wrap_stops_first_wa_with_latest_files(self):
         wrap = '#include <cstdio>\nint main(){unsigned long long n;scanf("%llu",&n);printf("%llu\\n",n==0?7:n);}'

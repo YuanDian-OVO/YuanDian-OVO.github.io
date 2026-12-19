@@ -44,6 +44,7 @@ ALLOWED_ORIGINS = frozenset((SITE, "http://127.0.0.1:5180", "http://localhost:51
                              "http://localhost:4321", "http://127.0.0.1:4321"))
 MAX_METADATA = 2 * 1024 * 1024
 MAX_SOURCE = 1024 * 1024
+SUPPORTED_STANDARDS = ("c++11", "c++14", "c++17", "c++20", "c++23")
 MAX_FILE = 512 * 1024 * 1024
 MAX_REQUEST = 4 + MAX_METADATA + 2 * MAX_FILE
 MAX_CASES = 100
@@ -86,7 +87,7 @@ def validate_metadata(metadata):
         raise APIError(400, "code must contain valid Unicode.") from None
     if len(source) > MAX_SOURCE:
         raise APIError(413, "Source exceeds 1 MiB.")
-    if metadata["standard"] not in ("c++17", "c++20", "c++23"):
+    if metadata["standard"] not in SUPPORTED_STANDARDS:
         raise APIError(400, "Unsupported C++ standard.")
     if metadata["mode"] not in ("tokens", "exact"):
         raise APIError(400, "mode must be tokens or exact.")

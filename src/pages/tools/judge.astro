@@ -29,7 +29,7 @@ const tool = getTool('judge');
       <p id="pair-summary" class="hint" role="status">尚未选择批量样例</p><p id="batch-upgrade" class="notice" hidden>当前运行器不支持批量测试，请重新下载本地运行器，关闭旧窗口后再启动新版。</p>
       <div id="pair-list" class="pair-list"></div>
     </div>
-    <div class="options"><label>C++ 标准<select id="standard" class="tt-select"><option value="c++17">C++17</option><option value="c++20">C++20</option><option value="c++23">C++23</option></select></label><label>输出比较<select id="compare" class="tt-select"><option value="tokens">忽略空白差异</option><option value="exact">逐字节精确比较</option></select></label><label>运行时限（秒）<input id="limit" class="tt-input" type="number" min="1" max="60" value="10" /></label></div>
+    <div class="options"><label>C++ 标准<select id="standard" class="tt-select"><option value="c++11">C++11</option><option value="c++14">C++14</option><option value="c++17" selected>C++17</option><option value="c++20">C++20</option><option value="c++23">C++23</option></select></label><label>输出比较<select id="compare" class="tt-select"><option value="tokens">忽略空白差异</option><option value="exact">逐字节精确比较</option></select></label><label>运行时限（秒）<input id="limit" class="tt-input" type="number" min="1" max="60" value="10" /></label></div>
     <p class="hint">空文件也可测试。每个输入 / 答案最多 512 MB；批量最多 100 组，合计 2 GB。运行时限对每组分别生效。</p>
     <div class="actions"><button id="run" class="tt-btn primary" type="button" disabled>编译并测试</button><button id="cancel" class="tt-btn danger" type="button" hidden>停止测试</button></div>
   </section>
