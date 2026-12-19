@@ -321,8 +321,8 @@ const howto = `
     }
   }
 
-  /** 把指针位置翻译成动作；缝隙优先，其次格子 */
-  function pick(ev, canvas) {
+  /** 把指针位置翻译成动作；靠近墙缝时选最近的墙向，缝隙交点沿用当前悬停方向 */
+  function pick(ev, canvas, preferredWall = null) {
     const rect = canvas.getBoundingClientRect();
     const px = (ev.clientX - rect.left) * (SIZE / rect.width);
     const py = (ev.clientY - rect.top) * (SIZE / rect.height);
@@ -331,17 +331,28 @@ const howto = `
     const span = N * CELL + WALL_GRID * GAP;
     if (lx < -4 || ly < -4 || lx > span + 4 || ly > span + 4) return null;
 
-    const cc = Math.max(0, Math.min(N - 1, Math.floor(lx / (CELL + GAP))));
-    const cr = Math.max(0, Math.min(N - 1, Math.floor(ly / (CELL + GAP))));
-    const ox = lx - cc * (CELL + GAP);
-    const oy = ly - cr * (CELL + GAP);
-    const TOL = 9;
+    const step = CELL + GAP;
+    const cc = Math.max(0, Math.min(N - 1, Math.floor(lx / step)));
+    const cr = Math.max(0, Math.min(N - 1, Math.floor(ly / step)));
+    const wallCol = Math.max(0, Math.min(WALL_GRID - 1, Math.round((lx - CELL - GAP / 2) / step)));
+    const wallRow = Math.max(0, Math.min(WALL_GRID - 1, Math.round((ly - CELL - GAP / 2) / step)));
+    const wallX = wallCol * step + CELL + GAP / 2;
+    const wallY = wallRow * step + CELL + GAP / 2;
+    const dx = Math.abs(lx - wallX);
+    const dy = Math.abs(ly - wallY);
+    // 命中带比真实缝隙略宽，方便点按；原来按先后顺序判定，交叉口附近会把竖墙错识别成横墙。
+    const wallHit = GAP / 2 + 5;
+    const canH = dy <= wallHit && wallCol < WALL_GRID;
+    const canV = dx <= wallHit && wallRow < WALL_GRID;
 
-    if (oy > CELL - TOL && oy <= CELL + GAP + 2 && cc <= WALL_GRID - 1) {
-      return { kind: 'w', t: 'w', r: cr, c: cc, o: 'h' };
-    }
-    if (ox > CELL - TOL && ox <= CELL + GAP + 2 && cr <= WALL_GRID - 1) {
-      return { kind: 'w', t: 'w', r: cr, c: cc, o: 'v' };
+    if (canH || canV) {
+      let o;
+      if (canH && canV && Math.abs(dx - dy) < 1.5 && (preferredWall === 'h' || preferredWall === 'v')) {
+        o = preferredWall;
+      } else {
+        o = canH && (!canV || dy < dx) ? 'h' : 'v';
+      }
+      return { kind: 'w', t: 'w', r: wallRow, c: wallCol, o };
     }
     if (cc < N && cr < N) return { kind: 'm', t: 'm', r: cr, c: cc };
     return null;
@@ -657,8 +668,8 @@ const howto = `
   /* ------------------------------ 共用指针 ------------------------------ */
   function bindBoard(canvas, getHover, setHover, render, act) {
     canvas.addEventListener('pointermove', (ev) => {
-      const h = pick(ev, canvas);
       const old = getHover();
+      const h = pick(ev, canvas, old?.kind === 'w' ? old.o : null);
       if (!h && !old) return;
       setHover(h);
       render();
@@ -669,7 +680,8 @@ const howto = `
       render();
     });
     canvas.addEventListener('click', (ev) => {
-      const h = pick(ev, canvas);
+      const old = getHover();
+      const h = pick(ev, canvas, old?.kind === 'w' ? old.o : null);
       if (h) act(h);
     });
   }
