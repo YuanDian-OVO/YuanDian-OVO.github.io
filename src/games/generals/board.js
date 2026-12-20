@@ -181,6 +181,12 @@ export function createBoard(canvas, { onPick }) {
   let pulseLayoutKey = '';
   let pulseVisible = false;
   let pulsePosition = { left: 0, top: 0 };
+  // 地块底色、归属描边和城徽只在领土变化时改变；兵数每拍都在变。
+  // 把静态层缓存到离屏画布，逐拍只重画数字和交互层，避免每拍重走
+  // 整张棋盘的所有 fill / stroke / 贴图路径。
+  let baseCanvas = null;
+  let baseKey = '';
+  let baseGenerals = [];
 
   function themeSignature() {
     const root = canvas.closest?.('.ga');
@@ -315,6 +321,7 @@ export function createBoard(canvas, { onPick }) {
     paletteSignature = '';
     layoutKey = '';
     emptyLayoutKey = '';
+    baseKey = '';
     queueDraw();
   });
 
@@ -343,6 +350,7 @@ export function createBoard(canvas, { onPick }) {
     palette = null;
     paletteSignature = '';
     layoutKey = '';
+    baseKey = '';
     queueDraw();
   }
 
@@ -475,19 +483,6 @@ export function createBoard(canvas, { onPick }) {
       canvas.width = pixelW;
       canvas.height = pixelH;
     }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cssW, cssH);
-    ctx.fillStyle = p.board;
-    ctx.fillRect(0, 0, cssW, cssH);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.shadowColor = 'rgba(0,0,0,.9)';
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0.5;
-
     const players = Array.isArray(view.players) ? view.players : [];
     const me = view.me || null;
     const queue = Array.isArray(me?.queue) ? me.queue : [];
@@ -505,70 +500,113 @@ export function createBoard(canvas, { onPick }) {
       if (row < view.h - 1) neighbors.push(selected + view.w);
     }
 
-    const step = metrics.cell + metrics.gap;
-    const generalIndices = [];
     const gridLength = Math.min(view.grid.length, view.w * view.h);
+    const step = metrics.cell + metrics.gap;
+    // 只把地形/归属编码进缓存键；兵数和队列每拍变化，但不需要重画静态层。
+    let terrainKey = '';
     for (let index = 0; index < gridLength; index++) {
+      const tile = view.grid[index];
+      terrainKey += Array.isArray(tile) ? `${tile[0]},${tile[2]};` : `${tile};`;
+    }
+    const nextBaseKey = [
+      view.round, view.w, view.h, pixelW, pixelH,
+      players.map((player) => player?.color?.hex || '').join(','),
+      Object.values(p).join('|'), terrainKey,
+    ].join('~');
+    if (!baseCanvas) baseCanvas = document.createElement('canvas');
+    if (baseKey !== nextBaseKey) {
+      baseKey = nextBaseKey;
+      if (baseCanvas.width !== pixelW) baseCanvas.width = pixelW;
+      if (baseCanvas.height !== pixelH) baseCanvas.height = pixelH;
+      const bctx = baseCanvas.getContext('2d');
+      bctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bctx.clearRect(0, 0, cssW, cssH);
+      bctx.fillStyle = p.board;
+      bctx.fillRect(0, 0, cssW, cssH);
+      baseGenerals = [];
+      for (let index = 0; index < gridLength; index++) {
+        const col = index % view.w;
+        const row = Math.floor(index / view.w);
+        const tx = metrics.pad + col * step;
+        const ty = metrics.pad + row * step;
+        const tw = metrics.cell;
+        const th = metrics.cell;
+        const radius = Math.min(3, tw * 0.12);
+        const tile = view.grid[index];
+        if (!Array.isArray(tile)) {
+          if (Number(tile) === TILE.MOUNTAIN) {
+            stripeTile(bctx, tx, ty, tw, th, radius, p.mountain, p.stripe);
+          } else if (Number(tile) === TILE.SILHOUETTE) {
+            stripeTile(bctx, tx, ty, tw, th, radius, p.dimMountain, p.dimStripe);
+          } else {
+            roundRect(bctx, tx, ty, tw, th, radius);
+            bctx.fillStyle = p.fog;
+            bctx.fill();
+            bctx.strokeStyle = 'rgba(60,60,90,.35)';
+            bctx.lineWidth = 0.7;
+            bctx.stroke();
+          }
+          continue;
+        }
+
+        const type = Number(tile[0]);
+        const ownerIdx = tile[2];
+        const owner = Number.isInteger(ownerIdx) && ownerIdx >= 0 ? players[ownerIdx] : null;
+        const ownerHex = owner?.color?.hex || '';
+        const isCity = type === TILE.CITY;
+        const isGeneral = type === TILE.GENERAL;
+        if (isGeneral) baseGenerals.push(index);
+        roundRect(bctx, tx, ty, tw, th, radius);
+        bctx.fillStyle = ownerHex || (isCity || isGeneral ? p.city : p.plain);
+        bctx.fill();
+
+        if (owner && isCity) {
+          strokeInset(bctx, tx, ty, tw, th, Math.max(1, tw * 0.055), '#fff5d0', Math.max(1.2, tw * 0.07), radius);
+          strokeInset(bctx, tx, ty, tw, th, Math.max(2.8, tw * 0.12), 'rgba(0,0,0,.38)', Math.max(0.7, tw * 0.035), radius);
+        } else if (owner && isGeneral) {
+          strokeInset(bctx, tx, ty, tw, th, Math.max(0.9, tw * 0.045), '#fff', Math.max(1.1, tw * 0.07), radius);
+          strokeInset(bctx, tx, ty, tw, th, Math.max(2.7, tw * 0.13), 'rgba(0,0,0,.42)', Math.max(0.8, tw * 0.04), radius);
+          strokeInset(bctx, tx, ty, tw, th, Math.max(4.1, tw * 0.18), '#fff', Math.max(0.7, tw * 0.04), radius);
+        } else {
+          bctx.strokeStyle = owner ? OWNED_CELL_STROKE : 'rgba(255,255,255,.12)';
+          bctx.lineWidth = 0.65;
+          bctx.stroke();
+        }
+
+        if (isGeneral) {
+          drawGeneralTag(bctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.38, '#fff');
+        } else if (isCity) {
+          drawCityTag(bctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.34, '#fff');
+        }
+      }
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cssW, cssH);
+    ctx.drawImage(baseCanvas, 0, 0, cssW, cssH);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,.9)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0.5;
+
+    for (let index = 0; index < gridLength; index++) {
+      const tile = view.grid[index];
+      if (!Array.isArray(tile)) continue;
+      const army = Number(tile[1]) || 0;
+      if (army <= 0) continue;
       const col = index % view.w;
       const row = Math.floor(index / view.w);
       const tx = metrics.pad + col * step;
       const ty = metrics.pad + row * step;
       const tw = metrics.cell;
       const th = metrics.cell;
-      const radius = Math.min(3, tw * 0.12);
-      const tile = view.grid[index];
-      if (!Array.isArray(tile)) {
-        if (Number(tile) === TILE.MOUNTAIN) {
-          stripeTile(ctx, tx, ty, tw, th, radius, p.mountain, p.stripe);
-        } else if (Number(tile) === TILE.SILHOUETTE) {
-          stripeTile(ctx, tx, ty, tw, th, radius, p.dimMountain, p.dimStripe);
-        } else {
-          roundRect(ctx, tx, ty, tw, th, radius);
-          ctx.fillStyle = p.fog;
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(60,60,90,.35)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-        }
-        continue;
-      }
-
-      const type = Number(tile[0]);
-      const army = Number(tile[1]) || 0;
-      const ownerIdx = tile[2];
-      const owner = Number.isInteger(ownerIdx) && ownerIdx >= 0 ? players[ownerIdx] : null;
-      const ownerHex = owner?.color?.hex || '';
-      const isCity = type === TILE.CITY;
-      const isGeneral = type === TILE.GENERAL;
-      if (isGeneral) generalIndices.push(index);
-      roundRect(ctx, tx, ty, tw, th, radius);
-      ctx.fillStyle = ownerHex || (isCity || isGeneral ? p.city : p.plain);
-      ctx.fill();
-
-      if (owner && isCity) {
-        strokeInset(ctx, tx, ty, tw, th, Math.max(1, tw * 0.055), '#fff5d0', Math.max(1.2, tw * 0.07), radius);
-        strokeInset(ctx, tx, ty, tw, th, Math.max(2.8, tw * 0.12), 'rgba(0,0,0,.38)', Math.max(0.7, tw * 0.035), radius);
-      } else if (owner && isGeneral) {
-        strokeInset(ctx, tx, ty, tw, th, Math.max(0.9, tw * 0.045), '#fff', Math.max(1.1, tw * 0.07), radius);
-        strokeInset(ctx, tx, ty, tw, th, Math.max(2.7, tw * 0.13), 'rgba(0,0,0,.42)', Math.max(0.8, tw * 0.04), radius);
-        strokeInset(ctx, tx, ty, tw, th, Math.max(4.1, tw * 0.18), '#fff', Math.max(0.7, tw * 0.04), radius);
-      } else {
-        ctx.strokeStyle = owner ? OWNED_CELL_STROKE : 'rgba(255,255,255,.12)';
-        ctx.lineWidth = 0.65;
-        ctx.stroke();
-      }
-
-      if (isGeneral) {
-        drawGeneralTag(ctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.38, '#fff');
-      } else if (isCity) {
-        drawCityTag(ctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.34, '#fff');
-      }
-      if (army > 0) {
-        const text = String(army);
-        const ratio = text.length >= 5 ? 0.23 : text.length === 4 ? 0.30 : text.length === 3 ? 0.38 : 0.50;
-        const fontSize = Math.max(5, tw * ratio);
-        drawNumber(ctx, text, tx + tw / 2, ty + th * 0.63, fontSize);
-      }
+      const text = String(army);
+      const ratio = text.length >= 5 ? 0.23 : text.length === 4 ? 0.30 : text.length === 3 ? 0.38 : 0.50;
+      const fontSize = Math.max(5, tw * ratio);
+      drawNumber(ctx, text, tx + tw / 2, ty + th * 0.63, fontSize);
     }
 
     // 原版把箭头画在队列目标格，而不是源头格。
@@ -628,7 +666,7 @@ export function createBoard(canvas, { onPick }) {
         ctx.restore();
       }
     }
-    syncPulseOverlay(generalIndices);
+    syncPulseOverlay(baseGenerals);
   }
 
   return {

@@ -60,6 +60,8 @@ let board = null;
 let toastTimer = 0;
 let lastLogKey = '';
 let lastChatKey = '';
+let lastQueueKey = '';
+let lastLeaderboardKey = '';
 let lastBoardView = null;
 let lastBoardSelected = null;
 let copyLabelTimer = 0;
@@ -1822,6 +1824,16 @@ function renderQueue(view, me) {
   const queue = Array.isArray(me.queue) ? me.queue : [];
   $('queueBadge').textContent = queue.length ? `${queue.length} 步待命` : '队列空闲';
   $('queueCount').textContent = `${queue.length} / ${MAX_MOVE_QUEUE}`;
+  $('undoQueueBtn').disabled = !me.canAct || !queue.length;
+  $('clearQueueBtn').disabled = !me.canAct || !queue.length;
+  // 每一拍重绘时，队列大多数条目都没变；只在内容/目标类型变化时重建 DOM，
+  // 避免 60 条指令在 5Hz 下反复创建几百个节点，打断点击和滚轮。
+  const key = [
+    view.w, me.canAct ? 1 : 0,
+    queue.map((op) => `${op?.from ?? -1}>${op?.to ?? -1}:${queueTargetLabel(view, op?.to)}`).join(','),
+  ].join('|');
+  if (key === lastQueueKey) return;
+  lastQueueKey = key;
   const list = $('queueList');
   const frag = document.createDocumentFragment();
   if (!queue.length) {
@@ -1844,8 +1856,6 @@ function renderQueue(view, me) {
   }
   list.replaceChildren(frag);
   if (queue.length && list.scrollHeight > list.clientHeight) list.scrollTop = list.scrollHeight;
-  $('undoQueueBtn').disabled = !me.canAct || !queue.length;
-  $('clearQueueBtn').disabled = !me.canAct || !queue.length;
 }
 
 function renderLeaderboard(view, me) {
@@ -1854,6 +1864,12 @@ function renderLeaderboard(view, me) {
     ((Number(b.army) || 0) - (Number(a.army) || 0)) ||
     ((Number(b.land) || 0) - (Number(a.land) || 0)) ||
     (a.number - b.number));
+  const key = ranked.map((p) => [
+    p.id, p.name, p.alive, p.spectator, p.army || 0, p.land || 0,
+    p.kills || 0, p.color?.hex || '', p.number,
+  ].join(':')).join('|') + '|' + me.id;
+  if (key === lastLeaderboardKey) return;
+  lastLeaderboardKey = key;
   const frag = document.createDocumentFragment();
   ranked.forEach((p, index) => {
     const row = h('li', 'lb-row' + (p.id === me.id ? ' is-me' : '') + (!p.alive ? ' is-dead' : ''));
