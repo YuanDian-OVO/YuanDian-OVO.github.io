@@ -254,6 +254,46 @@ const LAYOUT_AUDIT = `(() => {
       }),
     };
   };
+  const rectOf = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el || !visible(el)) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      left: Math.round(r.left), top: Math.round(r.top),
+      right: Math.round(r.right), bottom: Math.round(r.bottom),
+      width: Math.round(r.width), height: Math.round(r.height),
+    };
+  };
+  const sideEl = document.querySelector('.arena-side');
+  const feedEl = document.querySelector('.feed-card');
+  const chatEl = document.querySelector('.chat-card');
+  const boardEl = document.querySelector('.board-card');
+  const guideEl = document.querySelector('.prose-tool');
+  const lbRow = document.querySelector('.lb-row');
+  const lbName = lbRow && lbRow.querySelector('.lb-name');
+  let nameColor = '';
+  let expectedNameColor = '';
+  if (lbRow && lbName) {
+    const probe = document.createElement('span');
+    probe.style.display = 'none';
+    probe.style.color = getComputedStyle(lbRow).getPropertyValue('--pc').trim();
+    lbRow.appendChild(probe);
+    nameColor = getComputedStyle(lbName).color;
+    expectedNameColor = getComputedStyle(probe).color;
+    probe.remove();
+  }
+  const rail = {
+    side: rectOf('.arena-side'),
+    boardCard: rectOf('.board-card'),
+    feed: rectOf('.feed-card'),
+    chat: rectOf('.chat-card'),
+    feedsInSidebar: !!(sideEl && feedEl && chatEl && sideEl.contains(feedEl) && sideEl.contains(chatEl)),
+    feedsRightOfBoard: !!(feedEl && chatEl && boardEl && feedEl.getBoundingClientRect().left >= boardEl.getBoundingClientRect().right - 1),
+    guideHidden: !guideEl || !visible(guideEl),
+    leaderboardNameUsesTerritoryColor: !!(lbRow && lbName && nameColor && nameColor === expectedNameColor),
+    nameColor,
+    expectedNameColor,
+  };
   return {
     active: active ? label(active) : '', viewportWidth: vw, viewportHeight: window.innerHeight,
     documentScrollWidth: document.documentElement.scrollWidth, documentScrollHeight: document.documentElement.scrollHeight,
@@ -266,6 +306,7 @@ const LAYOUT_AUDIT = `(() => {
       roomInfo: panelMetrics('.room-card'),
     },
     canvas: cr ? { left: Math.round(cr.left), top: Math.round(cr.top), width: Math.round(cr.width), height: Math.round(cr.height), bottom: Math.round(cr.bottom), right: Math.round(cr.right) } : null,
+    rail,
   };
 })()`;
 
@@ -1199,10 +1240,14 @@ try {
     .filter((x) => x.canvas).every((x) => x.canvas.width >= x.viewportWidth * 0.4);
   report.checks['lobby roster stays within its compact viewport cap'] = report.layouts
     .filter((x) => x.panels?.roster).every((x) => x.panels.roster.height <= x.viewportHeight * 0.53);
-  report.checks['arena info panel stays within its compact viewport cap'] = report.layouts
-    .filter((x) => x.panels?.roomInfo).every((x) => x.panels.roomInfo.height <= x.viewportHeight * 0.53);
-  report.checks['arena board viewport stays near original 52vh height'] = report.layouts
-    .filter((x) => x.panels?.boardViewport).every((x) => x.panels.boardViewport.height <= x.viewportHeight * 0.53);
+  const arenaAudits = report.layouts.filter((x) => x.canvas);
+  report.checks['arena keeps battle log and chat in the right sidebar'] = arenaAudits
+    .every((x) => x.rail?.feedsInSidebar && x.rail?.feedsRightOfBoard && x.rail.chat.top >= x.rail.feed.bottom - 1);
+  report.checks['arena hides the long how-to guide below the board'] = arenaAudits.every((x) => x.rail?.guideHidden);
+  report.checks['arena board viewport uses most of the desktop height'] = arenaAudits
+    .every((x) => x.panels.boardViewport.height >= x.viewportHeight * 0.72 && x.panels.boardViewport.height <= x.viewportHeight);
+  report.checks['leaderboard names use their territory color'] = arenaAudits
+    .every((x) => x.rail?.leaderboardNameUsesTerritoryColor);
   report.checks['no browser errors logged'] = report.console.every((x) => x.events.length === 0);
   report.layout = await Promise.all(browsers.filter((b) => b.name !== 'guest').map(async (b) => {
     const metrics = await snap(b);

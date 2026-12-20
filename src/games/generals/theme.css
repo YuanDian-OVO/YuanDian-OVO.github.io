@@ -70,3 +70,9 @@ body:has(.game-page-shell[data-game="generals"] .ga.classic-light) .game-page-sh
   color: #aaa;
   font-size: 12px;
 }
+
+/* 对局页只保留战场与右侧信息栏，玩法说明维护在独立规则页。 */
+.game-page-shell[data-game="generals"] .prose-tool,
+.game-page-shell[data-game="generals"] .credit {
+  display: none;
+}
