@@ -153,10 +153,10 @@ const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 
 ### 目前的边界
 
-- 只配了 STUN，没有 TURN。同一 Wi-Fi 或普通家庭网络较容易直连；公司、校园网、严格对称 NAT 等受限网络可能协商失败，需要中继兜底。本机或同机多浏览器的通过结果不代表跨公网穿透率。
-- 房主浏览器是唯一权威：它负责全部规则与状态广播，客户端不篡改规则，但也没有防房主作弊的独立验证。`peer-room.js` 只做信令房；Worker 不保存棋盘、成绩或账号。
+- 只配了 STUN，没有 TURN。同一 Wi-Fi 或普通家庭网络较容易直连；受限网络协商失败或直连中断时，双方会请求切到 Worker WSS 中继，无需预设 TURN 凭据。本机或同机多浏览器的通过结果不代表跨公网穿透率。
+- 房主浏览器是唯一权威：它负责全部规则与状态广播，客户端不篡改规则，但也没有防房主作弊的独立验证。`peer-room.js` 不保存棋盘、成绩或账号；访客回退到 Worker 中继时，游戏状态、操作和聊天会经过 Worker，Worker 可读取这些 JSON 消息。
 - 只有短命房间，没有断线续玩：刷新房主页面需要重建房；对局中访客掉线会被移出当前局，不保留原座位。房间创建 3 小时后到期。
-- 目前只面向桌面 Chromium / Edge 等支持 WebRTC DataChannel 的电脑浏览器，手机没有适配。测试覆盖 2 位对战玩家和 1 位中途观战者；引擎上限是 8 人，但未做 8 人实机验收。
+- 目前只面向桌面 Chromium / Edge 等支持 WebRTC DataChannel 的电脑浏览器，手机没有适配。实机回归覆盖 2 位对战玩家和 1 位中途观战者；引擎上限为 16 位玩家和 16 位观战者，尚未做满员实机验收。
 - `/generals` 与 `/peer/lab` 的响应带 `noindex`，不进搜索索引。
 
 ### 接口
@@ -170,7 +170,7 @@ const DEFAULT_SERVER = 'https://arena.mathgeo.dpdns.org';
 | `WS` | `/peer/room/:code/ws?role=host&key=...` | 房主信令连接 |
 | `WS` | `/peer/room/:code/ws?role=guest` | 访客信令连接 |
 
-`PeerSignalRoom` 是 `wrangler.toml` 里独立的 Durable Object binding（`PEER_ROOMS`），迁移标签 `v4-peer`，不占原有棋类房间。它只保存短命房间码和房主密钥、转发 SDP / ICE；直连建立后棋局帧、行动和聊天直接走房主与访客之间的 DataChannel。
+`PeerSignalRoom` 是 `wrangler.toml` 里独立的 Durable Object binding（`PEER_ROOMS`），迁移标签 `v4-peer`，不占原有棋类房间。它保存短命房间码和房主密钥、转发 SDP / ICE；正常情况游戏数据走 DataChannel，直连失败时只为对应访客转发不超过 96 KiB 的数据帧。
 
 ### 测试
 
@@ -182,7 +182,13 @@ npm run test:peer                             # 对本地 dev；也可加网址�
 npm run test:peer:browser                     # 两个独立 Edge 进程走线上信令并建立真实 DataChannel
 ```
 
-`test/generals-e2e.mjs` 默认验线上主站 `/games/generals/`，结果、截图和逐屏布局报告写到 `test/shots/`（已被 git 忽略）。它使用三个独立 Edge 进程：建房/入座、聊天的双向送达、房主和来客各自用真实画布点击排队并成功占领、第三人中途加入观战、结束覆盖层与房主重开、局中掉线继续、房主离开后的访客提示；同时用真实键盘事件验收方向键 / WASD 出兵、Shift 只移光标、Q / 空格回主城、Esc 取消、Z / Shift+Z 撤回与清空、T 进聊天且在输入框打字不误触棋盘、右键标记、Ctrl + 滚轮缩放与拖动，并检查来客的键盘出兵能经过房主结算同步到双方。它还会把房主标签页切到后台，验证房主和来客仍保持约 5 拍/秒，并检查常见桌面尺寸的控制台错误、控件越界、文字裁切和横向溢出。可用 `GENERALS_URL` 改测其他地址，用 `GENERALS_WIDTH` / `GENERALS_HEIGHT` 改视口。最近一次本地 1440×1100 全流程 80/80 通过。
+`test/generals-e2e.mjs` 默认验线上主站 `/games/generals/`，结果、截图和逐屏布局报告写到 `test/shots/`（已被 git 忽略）。它使用三个独立 Edge 进程：建房/入座、聊天双向送达、真实画布出兵、第三人中途观战、房主结束并重开、局中掉线、键盘/鼠标操作、缩放和布局检查；还会由访客发起中继请求并验证房主与访客切换后聊天仍双向送达。它会把房主标签页切到后台，验证节拍和状态仍保持约 5 拍/秒。可用 `GENERALS_URL` 改测其他地址，用 `GENERALS_WIDTH` / `GENERALS_HEIGHT` 改视口。最近一次本地 1440×1100 全流程通过，三浏览器控制台无错误。
+
+本地中继回归：启动主站静态服务 `5180` 和 `cd realtime && npm run dev`（Worker 默认 `8788`）后运行：
+
+```bash
+GENERALS_URL='http://127.0.0.1:5180/games/generals/?signal=http%3A%2F%2F127.0.0.1%3A8788' npm run test:generals:browser
+```
 
 主站页面延续原版桌面门槛：可用宽度小于 1100px 时提示使用电脑；当前没有手机对局模式。
 

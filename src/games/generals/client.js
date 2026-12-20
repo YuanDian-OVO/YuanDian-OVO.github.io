@@ -2,8 +2,8 @@
  * 将军棋 · 直连战线（主站客户端）
  *
  * 房主浏览器是唯一的规则裁决者：它跑 GeneralsEngine，向每位访客发送
- * 按各自视野裁剪过的 view。Worker 只做房间 / SDP / ICE 的短命信令转发，
- * 不保存棋盘，也不接收操作。所有来自 DataChannel 的输入都按不可信处理。
+ * 按各自视野裁剪过的 view。Worker 默认只转发房间 / SDP / ICE；直连失败时按访客单独切到WSS中继。
+ * 房主仍独占规则裁决；所有来自DataChannel或中继的输入都按不可信处理。
  */
 import {
   GeneralsEngine,
@@ -86,6 +86,9 @@ function blankGuest() {
     pc: null,
     dc: null,
     dcOpen: false,
+    transport: 'rtc',
+    relayTimer: 0,
+    relayRequested: false,
     joined: false,
     peerId: null,
     pendingIce: [],
@@ -152,6 +155,43 @@ function wsSend(ws, message) {
 function dcSend(dc, message) {
   if (!dc || dc.readyState !== 'open') return false;
   try { dc.send(JSON.stringify(message)); return true; } catch { return false; }
+}
+
+function makeRelayChannel(sendRaw) {
+  return {
+    label: 'worker-relay',
+    readyState: 'connecting',
+    bufferedAmount: 0,
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    onerror: null,
+    send(raw) {
+      if (this.readyState !== 'open') throw new Error('relay channel is not open');
+      if (!sendRaw(String(raw))) throw new Error('relay websocket is unavailable');
+    },
+    close() {
+      if (this.readyState === 'closed') return;
+      this.readyState = 'closed';
+      if (this.onclose) window.setTimeout(() => this.onclose?.(), 0);
+    },
+  };
+}
+
+function openRelayChannel(channel) {
+  if (!channel || channel.readyState === 'closed') return;
+  channel.readyState = 'open';
+  channel.onopen?.();
+}
+
+function deliverRelayData(channel, payload) {
+  if (!channel || channel.readyState !== 'open' || typeof payload !== 'string') return;
+  channel.onmessage?.({ data: payload });
+}
+
+function clearRelayTimer(owner) {
+  if (owner?.relayTimer) window.clearTimeout(owner.relayTimer);
+  if (owner) owner.relayTimer = 0;
 }
 
 function signalFor(code, role, hostKey = '') {
@@ -498,6 +538,9 @@ function connectHostSignal() {
     const wasOpen = host.wsOpen;
     host.wsOpen = false;
     host.wsState = 'closed';
+    for (const [id, peer] of host.peers) {
+      if (peer.transport === 'relay') dropHostPeer(id, '中继连接断开');
+    }
     if (wasOpen) toast('信令连接断开了。已有直连不受影响，新的朋友暂时无法加入。', 'error');
     updateChrome();
   };
@@ -519,6 +562,15 @@ function connectHostSignal() {
     } else if (msg.t === 'peer-present' && typeof msg.id === 'string') {
       // 信令重连时的在线访客提示；正常流程里由 peer-joined 触发。
       if (!host.peers.has(msg.id)) hostPeerJoined(msg.id);
+    } else if (msg.t === 'relay-request' && typeof msg.from === 'string') {
+      const peer = host.peers.get(msg.from);
+      if (peer) activateHostRelay(peer, '访客网络无法直连');
+    } else if (msg.t === 'relay-data' && typeof msg.from === 'string') {
+      const peer = host.peers.get(msg.from);
+      if (peer?.transport === 'relay') deliverRelayData(peer.dc, msg.payload);
+    } else if (msg.t === 'relay-error' && typeof msg.to === 'string') {
+      const peer = host.peers.get(msg.to);
+      if (peer?.transport === 'relay') dropHostPeer(peer.id, '中继发送失败');
     }
   };
 }
@@ -528,7 +580,7 @@ function createHostPeer(id) {
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, bundlePolicy: 'max-bundle' });
   const peer = {
     id, pc, dc: null, joined: false, name: '',
-    pendingIce: [], closed: false,
+    pendingIce: [], closed: false, transport: 'rtc', relayTimer: 0,
   };
   host.peers.set(id, peer);
   pc.onicecandidate = (event) => {
@@ -540,22 +592,28 @@ function createHostPeer(id) {
   };
   pc.onconnectionstatechange = () => {
     if (peer.closed) return;
-    if (pc.connectionState === 'failed') dropHostPeer(id, '直连失败');
+    if (pc.connectionState === 'failed') activateHostRelay(peer, '直连失败');
   };
   pc.ondatachannel = () => {};
   const dc = pc.createDataChannel('generals-game', { ordered: true });
   peer.dc = dc;
   dc.onopen = () => {
     if (peer.closed) return;
+    clearRelayTimer(peer);
     updateChrome();
   };
   dc.onmessage = (event) => {
     if (!peer.closed) onHostData(peer, event.data);
   };
   dc.onclose = () => {
-    if (!peer.closed) dropHostPeer(id, '直连断开');
+    if (!peer.closed && peer.transport === 'rtc') activateHostRelay(peer, '直连断开');
   };
   dc.onerror = () => {};
+  peer.relayTimer = window.setTimeout(() => {
+    if (!peer.closed && peer.transport === 'rtc' && peer.dc?.readyState !== 'open') {
+      activateHostRelay(peer, '直连超时');
+    }
+  }, 12000);
   return peer;
 }
 
@@ -601,7 +659,58 @@ async function onHostSignal(from, payload) {
   }
 }
 
+function closeRtcPeer(peer) {
+  const dc = peer?.dc;
+  if (dc && dc.label !== 'worker-relay') {
+    dc.onopen = null;
+    dc.onmessage = null;
+    dc.onclose = null;
+    dc.onerror = null;
+    try { dc.close(); } catch { /* already closed */ }
+  }
+  const pc = peer?.pc;
+  if (pc) {
+    pc.onicecandidate = null;
+    pc.onconnectionstatechange = null;
+    pc.ondatachannel = null;
+    try { pc.close(); } catch { /* already closed */ }
+  }
+  if (peer) peer.pc = null;
+}
+
+function activateHostRelay(peer, reason = '直连失败') {
+  const host = app.host;
+  if (!peer || peer.closed || peer.transport === 'relay' || host.peers.get(peer.id) !== peer) return;
+  if (!host.wsOpen || host.ws?.readyState !== WebSocket.OPEN) {
+    dropHostPeer(peer.id, reason);
+    return;
+  }
+  clearRelayTimer(peer);
+  peer.transport = 'relay';
+  closeRtcPeer(peer);
+  const channel = makeRelayChannel((payload) => wsSend(host.ws, {
+    t: 'relay-data', to: peer.id, payload,
+  }));
+  peer.dc = channel;
+  channel.onopen = () => { if (!peer.closed) updateChrome(); };
+  channel.onmessage = (event) => { if (!peer.closed) onHostData(peer, event.data); };
+  channel.onclose = () => { if (!peer.closed) dropHostPeer(peer.id, '中继连接断开'); };
+
+  // WebSocket preserves message order: the guest receives relay-start before any game data.
+  if (!wsSend(host.ws, { t: 'relay-start', to: peer.id })) {
+    dropHostPeer(peer.id, '中继启动失败');
+    return;
+  }
+  openRelayChannel(channel);
+  if (peer.joined && app.engine?.players.has(peer.id)) {
+    const s = app.engine.view(peer.id);
+    if (s) dcSend(channel, { t: 'state', s, elapsedMs: hostElapsed() });
+  }
+  updateChrome();
+}
+
 function closeHostPeerTransport(peer) {
+  clearRelayTimer(peer);
   peer.closed = true;
   if (peer.dc) {
     peer.dc.onopen = null;
@@ -853,6 +962,7 @@ function stopHost() {
 function disposeGuestTransport(g) {
   if (!g) return;
   g.active = false;
+  clearRelayTimer(g);
   cancelGuestFrame(g, 'stateRaf');
   cancelGuestFrame(g, 'uiRaf');
   g.pendingState = null;
@@ -938,9 +1048,11 @@ function connectGuestSignal() {
   };
   ws.onclose = () => {
     if (g !== app.guest || g.ws !== ws || app.role !== 'guest' || g.failure) return;
-    if (g.joined && g.dcOpen) return; // 信令只负责开场；进场后直连仍在工作。
+    if (g.transport !== 'relay' && g.joined && g.dcOpen) return; // 直连建成后信令断开不影响RTC。
     g.wsOpen = false;
-    guestFail('与信令室的连接断开了，这次没有连上房主。请确认房主页面仍在线后重试。');
+    guestFail(g.transport === 'relay'
+      ? '房间中继连接断开了。请重新加入房间。'
+      : '与信令室的连接断开了，这次没有连上房主。请确认房主页面仍在线后重试。');
   };
   ws.onmessage = (event) => {
     if (g !== app.guest || g.ws !== ws || app.role !== 'guest' || g.failure) return;
@@ -960,6 +1072,14 @@ function connectGuestSignal() {
       guestFail('房主已经离开，这条房间关闭了。');
     } else if (msg.t === 'signal' && msg.from === 'host') {
       onGuestSignal(msg.from, msg.payload, g).catch(() => {});
+    } else if (msg.t === 'relay-start' && msg.from === 'host') {
+      activateGuestRelay(g);
+    } else if (msg.t === 'relay-data' && msg.from === 'host') {
+      if (g.transport === 'relay') deliverRelayData(g.dc, msg.payload);
+    } else if (msg.t === 'relay-error') {
+      guestFail(msg.code === 'host-offline'
+        ? '房主已经离开，无法建立中继。'
+        : '房间中继发送失败。请确认网络正常后重新加入。');
     }
   };
 }
@@ -989,6 +1109,8 @@ async function onGuestSignal(from, payload, g) {
       g.pc = pc;
       g.dcOpen = false;
       g.joined = false;
+      g.transport = 'rtc';
+      g.relayRequested = false;
       pc.onicecandidate = (event) => {
         if (!event.candidate || g.pc !== pc) return;
         wsSend(g.ws, {
@@ -999,7 +1121,7 @@ async function onGuestSignal(from, payload, g) {
       pc.onconnectionstatechange = () => {
         if (g !== app.guest || g.pc !== pc || g.failure) return;
         if (pc.connectionState === 'failed') {
-          guestFail('两端没能协商出一条可用的直连路径。本实验没有配置 TURN 中继，请换一个网络再试一次。');
+          requestGuestRelay(g, '直连失败');
         } else {
           updateChrome();
         }
@@ -1010,6 +1132,7 @@ async function onGuestSignal(from, payload, g) {
         g.dc = dc;
         dc.onopen = () => {
           if (g !== app.guest || g.dc !== dc) return;
+          clearRelayTimer(g);
           g.dcOpen = true;
           onGuestChannelOpen(g, dc);
         };
@@ -1018,9 +1141,7 @@ async function onGuestSignal(from, payload, g) {
         };
         dc.onclose = () => {
           if (g !== app.guest || g.dc !== dc || g.failure) return;
-          if (g.joined || g.dcOpen) {
-            guestFail('和房主的直连断开了。请确认房主页面仍然在线，然后再试一次。');
-          }
+          if (g.transport === 'rtc') requestGuestRelay(g, '直连断开');
         };
         dc.onerror = () => {};
       };
@@ -1040,6 +1161,12 @@ async function onGuestSignal(from, payload, g) {
       updateConnectStage('direct');
       $('connectTitle').textContent = '正在打通直连';
       $('connectDesc').textContent = '握手完成，浏览器正在寻找最短的传输路径。';
+      clearRelayTimer(g);
+      g.relayTimer = window.setTimeout(() => {
+        if (g === app.guest && g.active && !g.failure && g.transport === 'rtc' && !g.dcOpen) {
+          requestGuestRelay(g, '直连握手超时');
+        }
+      }, 12000);
     } else if (payload.kind === 'ice' && payload.candidate) {
       if (!g.pc || !g.pc.remoteDescription) {
         g.pendingIce.push(payload.candidate);
@@ -1054,10 +1181,69 @@ async function onGuestSignal(from, payload, g) {
   }
 }
 
+function requestGuestRelay(g, reason = '直连失败') {
+  if (!g || g !== app.guest || !g.active || g.failure || g.transport === 'relay' || g.relayRequested) return;
+  if (!g.wsOpen || g.ws?.readyState !== WebSocket.OPEN) {
+    guestFail(`${reason}，而且信令连接也不可用。请检查网络后重新加入。`);
+    return;
+  }
+  g.relayRequested = true;
+  $('connectTitle').textContent = '正在切换到房间中继';
+  $('connectDesc').textContent = '直连暂时不可用，正在通过房间服务建立备用连接。';
+  updateChrome();
+  if (!wsSend(g.ws, { t: 'relay-request' })) {
+    guestFail('中继请求没有发出去。请确认网络正常后重新加入。');
+  }
+}
+
+function activateGuestRelay(g) {
+  if (!g || g !== app.guest || !g.active || g.failure || g.transport === 'relay') return;
+  if (!g.wsOpen || g.ws?.readyState !== WebSocket.OPEN) {
+    guestFail('房间中继需要信令连接，但当前信令连接已经断开。');
+    return;
+  }
+  clearRelayTimer(g);
+  if (g.dc) {
+    g.dc.onopen = null;
+    g.dc.onmessage = null;
+    g.dc.onclose = null;
+    g.dc.onerror = null;
+    try { g.dc.close(); } catch { /* already closed */ }
+  }
+  if (g.pc) {
+    g.pc.onicecandidate = null;
+    g.pc.onconnectionstatechange = null;
+    g.pc.ondatachannel = null;
+    try { g.pc.close(); } catch { /* already closed */ }
+  }
+  g.pc = null;
+  g.transport = 'relay';
+  g.relayRequested = false;
+  const channel = makeRelayChannel((payload) => wsSend(g.ws, {
+    t: 'relay-data', to: 'host', payload,
+  }));
+  g.dc = channel;
+  g.dc.onopen = () => {
+    if (g !== app.guest || !g.active || g.dc !== channel) return;
+    g.dcOpen = true;
+    onGuestChannelOpen(g, channel);
+    toast('直连不可用，已切换到房间中继。', '');
+  };
+  g.dc.onmessage = (event) => {
+    if (g === app.guest && g.dc === channel) onGuestData(event, g);
+  };
+  g.dc.onclose = () => {
+    if (g === app.guest && g.dc === channel && !g.failure) guestFail('房间中继连接已关闭，请重新加入。');
+  };
+  openRelayChannel(channel);
+}
+
 function onGuestChannelOpen(g, dc) {
   updateConnectStage('ready');
-  $('connectTitle').textContent = '直连已经打开';
-  $('connectDesc').textContent = '加密数据通道已就绪，正在递上你的名号。';
+  $('connectTitle').textContent = g.transport === 'relay' ? '房间中继已打开' : '直连已经打开';
+  $('connectDesc').textContent = g.transport === 'relay'
+    ? '备用数据通道已就绪，正在递上你的名号。'
+    : '加密数据通道已就绪，正在递上你的名号。';
   updateChrome();
   if (!dcSend(dc, { t: 'hello', name: app.name })) {
     guestFail('直连刚刚打开又合上了，握手消息没有发出去。请重试一次。');
@@ -2375,9 +2561,16 @@ export function initGenerals() {
   } catch { /* 无存储时按适应显示 */ }
   board.setZoom(app.zoom);
   updateZoomLabel();
-  // 轻量验收钩子：只读状态与棋盘实例，方便自动化检查，不参与游戏逻辑。
+  // 轻量验收钩子：暴露状态与棋盘；本机验收环境额外允许切换中继。
   window.__generalsLab = { app, board };
   window.__generalsLab.perf = guestPerfSnapshot;
+  if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+    window.__generalsLab.requestRelay = () => {
+      if (app.role !== 'guest' || !app.guest) return false;
+      requestGuestRelay(app.guest, '本地回归触发直连失败');
+      return app.guest.relayRequested || app.guest.transport === 'relay';
+    };
+  }
   bindEvents();
   switchTab('log');
   initFromAddress();

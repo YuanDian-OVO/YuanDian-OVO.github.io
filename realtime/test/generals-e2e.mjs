@@ -180,8 +180,8 @@ const SNAPSHOT = `(() => {
     unread: a.unread || 0,
     wsOpen: a.host?.wsOpen || false, wsState: a.host?.wsState || '',
     hostTicker: !!(a.host?.tickWorker), hostFallbackTimer: !!a.host?.tickTimer,
-    hostPeers: hostPeers.map((p) => ({ id: p.id || '', joined: !!p.joined, dc: p.dc?.readyState || '' })),
-    guestDc: a.guest?.dc?.readyState || '', guestJoined: !!a.guest?.joined,
+    hostPeers: hostPeers.map((p) => ({ id: p.id || '', joined: !!p.joined, dc: p.dc?.readyState || '', transport: p.transport || 'rtc' })),
+    guestDc: a.guest?.dc?.readyState || '', guestJoined: !!a.guest?.joined, guestTransport: a.guest?.transport || 'rtc',
     enginePhase: a.engine?.phase || '', engineConnected: typeof a.engine?.connectedPlayers === 'function' ? a.engine.connectedPlayers().length : 0,
     endOverlay: document.getElementById('endOverlay') ? !document.getElementById('endOverlay').hidden : null,
     endTitle: document.getElementById('endTitle')?.textContent || '',
@@ -562,7 +562,8 @@ try {
   }, { label: '房主创建房间并连上信令' });
   report.room = lobby.code;
   const invite = await host.cdp.eval('document.getElementById("inviteLink").value');
-  check('invite carries room code', invite.includes('?room=' + lobby.code));
+  const inviteUrl = new URL(invite);
+  check('invite carries room code', inviteUrl.searchParams.get('room') === lobby.code);
   report.invite = invite;
   await sleep(300);
   report.screenshots.hostLobby = await screenshot(host, path.join(SHOTS, 'generals-host-lobby.png'));
@@ -664,6 +665,23 @@ try {
   }, { timeout: 12000, label: '房主聊天送达来客' });
   check('chat DOM shows both messages', chatBoth.g.chatCount >= 2 && chatBoth.h.chatCount >= 2);
   await clickId(guest, 'tabChatBtn');
+
+  // Simulate ICE failure after the room is active; all app messages should move to the Worker relay.
+  const relayGuestId = chatBoth.h.hostPeers.find((peer) => peer.joined)?.id;
+  const relayRequested = await guest.cdp.eval('window.__generalsLab.requestRelay()');
+  check('guest requests Worker relay after simulated ICE failure', relayRequested === true);
+  const relayed = await waitFor(async () => {
+    const [h, g] = await Promise.all([snap(host), snap(guest)]);
+    const hp = h.hostPeers.find((peer) => peer.id === relayGuestId);
+    return hp?.transport === 'relay' && g.guestTransport === 'relay' && g.guestDc === 'open' ? { h, g } : null;
+  }, { timeout: 8000, interval: 100, label: 'guest switches to Worker relay' });
+  check('guest and host enter Worker relay mode', relayed.g.guestTransport === 'relay' && relayed.h.hostPeers.find((peer) => peer.id === relayGuestId)?.transport === 'relay');
+  await sendChat(guest, '中继路径已接管消息。');
+  const relayChat = await waitFor(async () => {
+    const [h, g] = await Promise.all([snap(host), snap(guest)]);
+    return h.chat.some((m) => m.text.includes('中继路径已接管')) && g.chat.some((m) => m.text.includes('中继路径已接管')) ? { h, g } : null;
+  }, { timeout: 8000, interval: 100, label: 'chat passes through Worker relay' });
+  check('chat and acknowledgement use the Worker relay', relayChat.h.chat.some((m) => m.text.includes('中继路径已接管')) && relayChat.g.chat.some((m) => m.text.includes('中继路径已接管')));
 
   // 房主选子、错误邻接提示、合法进攻。
   const hostMoves = await waitFor(async () => {

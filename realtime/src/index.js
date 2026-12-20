@@ -73,7 +73,8 @@ export default {
 
     /*
      * 将军棋 · 房主直连试验场
-     * Worker 只保管房间码 / 房主密钥并转发 SDP、ICE；不接触棋盘。
+     * Worker 保管房间码 / 房主密钥，转发SDP、ICE；直连失败时也转发游戏数据帧。
+     * 规则仍由房主浏览器裁决，Worker不保存房间状态。
      * 房间命名空间与上面的棋类独立，避免任何协议互相影响。
      */
     if ((url.pathname === '/peer/lab' || url.pathname === '/peer/lab/') && request.method === 'GET') {
