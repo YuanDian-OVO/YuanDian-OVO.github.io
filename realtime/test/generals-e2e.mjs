@@ -269,6 +269,13 @@ const LAYOUT_AUDIT = `(() => {
   const chatEl = document.querySelector('.chat-card');
   const boardEl = document.querySelector('.board-card');
   const guideEl = document.querySelector('.prose-tool');
+  const roomCardEl = document.querySelector('.arena-side > .room-card');
+  const quietSelectors = ['.room-summary', '#roomStatus', '#arenaPlayers', '#selectionBox', '#arenaRoomSettings', '#queueList'];
+  const queueBarEl = document.querySelector('.queue-bar');
+  const queueBtnVisible = (id) => {
+    const el = document.getElementById(id);
+    return !!(el && visible(el));
+  };
   const lbRow = document.querySelector('.lb-row');
   const lbName = lbRow && lbRow.querySelector('.lb-name');
   let nameColor = '';
@@ -290,6 +297,16 @@ const LAYOUT_AUDIT = `(() => {
     feedsInSidebar: !!(sideEl && feedEl && chatEl && sideEl.contains(feedEl) && sideEl.contains(chatEl)),
     feedsRightOfBoard: !!(feedEl && chatEl && boardEl && feedEl.getBoundingClientRect().left >= boardEl.getBoundingClientRect().right - 1),
     guideHidden: !guideEl || !visible(guideEl),
+    simpleSidebar: quietSelectors.every((selector) => {
+      const el = document.querySelector(selector);
+      return !el || !visible(el);
+    }),
+    queueBarVisible: !!(queueBarEl && visible(queueBarEl)
+      && queueBtnVisible('undoQueueBtn') && queueBtnVisible('clearQueueBtn')),
+    visibleRoomChildren: roomCardEl
+      ? [...roomCardEl.children].filter(visible).map((child) =>
+        [...child.classList].filter((name) => name !== 'panel-section').join('.') || child.tagName.toLowerCase())
+      : [],
     leaderboardNameUsesTerritoryColor: !!(lbRow && lbName && nameColor && nameColor === expectedNameColor),
     nameColor,
     expectedNameColor,
@@ -1248,6 +1265,9 @@ try {
     .every((x) => x.panels.boardViewport.height >= x.viewportHeight * 0.72 && x.panels.boardViewport.height <= x.viewportHeight);
   report.checks['leaderboard names use their territory color'] = arenaAudits
     .every((x) => x.rail?.leaderboardNameUsesTerritoryColor);
+  report.checks['arena sidebar keeps only ranking, queue strip, battle log and chat'] = arenaAudits
+    .every((x) => x.rail?.simpleSidebar && x.rail?.queueBarVisible
+      && JSON.stringify(x.rail?.visibleRoomChildren) === JSON.stringify(['rank-section', 'queue-bar']));
   report.checks['no browser errors logged'] = report.console.every((x) => x.events.length === 0);
   report.layout = await Promise.all(browsers.filter((b) => b.name !== 'guest').map(async (b) => {
     const metrics = await snap(b);

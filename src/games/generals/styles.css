@@ -740,9 +740,9 @@
 
 .ga .arena-side > .room-card {
   align-self: stretch;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
-  max-height: none;
+  max-height: 55%;
   overflow-x: hidden;
   overflow-y: auto;
   padding: 0;
@@ -750,6 +750,47 @@
 
 .ga .arena-side .panel-section {
   padding: 9px 10px;
+}
+
+.ga .arena-side-extra[hidden] {
+  display: none;
+}
+
+.ga .arena-side .rank-section {
+  border-top: 0;
+}
+
+.ga .arena-side .queue-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+}
+
+.ga .queue-label {
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ga .queue-label b {
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ga .arena-side .queue-bar .queue-actions {
+  flex: none;
+  gap: 4px;
+  margin-top: 0;
+}
+
+.ga .arena-side .queue-bar .btn {
+  flex: none;
+  padding: 2px 7px;
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .ga .arena-players {
@@ -1026,7 +1067,7 @@
 
 .ga .side-feeds {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 0;
   flex-direction: column;
   gap: 8px;
   min-height: 0;
@@ -1034,8 +1075,15 @@
 
 .ga .side-feeds .feed-card,
 .ga .side-feeds .chat-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
   min-height: 0;
   padding: 8px 10px;
+}
+
+.ga .side-feeds .panel-heading {
+  flex: none;
 }
 
 .ga .feed-live {
@@ -1055,7 +1103,8 @@
 }
 
 .ga .feed-pane {
-  height: 128px;
+  flex: 1 1 0;
+  height: auto;
   min-height: 0;
   overflow: auto;
   padding-top: 6px;
