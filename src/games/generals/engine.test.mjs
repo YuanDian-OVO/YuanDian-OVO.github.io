@@ -3,10 +3,14 @@ import assert from 'node:assert/strict';
 import {
   GeneralsEngine,
   TILE,
-  PLAYER_COLORS,
+  distinctPlayerColors,
   CITY_MIN_ARMY,
   CITY_MAX_ARMY,
   START_ARMY_GENERAL,
+  MAX_PLAYERS,
+  MAX_SPECTATORS,
+  MAX_MOVE_QUEUE,
+  ROOM_SETTINGS,
   mapSizeFor,
   cleanName,
 } from './engine.js';
@@ -66,10 +70,14 @@ test('mapSizeFor follows the original tiers', () => {
   assert.deepEqual(mapSizeFor(4), { w: 36, h: 19 });
   assert.deepEqual(mapSizeFor(6), { w: 42, h: 22 });
   assert.deepEqual(mapSizeFor(8), { w: 48, h: 25 });
+  assert.deepEqual(mapSizeFor(10), { w: 52, h: 27 });
+  assert.deepEqual(mapSizeFor(12), { w: 56, h: 30 });
+  assert.deepEqual(mapSizeFor(14), { w: 60, h: 32 });
+  assert.deepEqual(mapSizeFor(16), { w: 62, h: 33 });
 });
 
-test('maps for 2–8 players are fair, connected, and city-rich enough', () => {
-  for (let n = 2; n <= 8; n++) {
+test('maps for 2–16 players are fair, connected, and city-rich enough', () => {
+  for (let n = 2; n <= MAX_PLAYERS; n++) {
     for (let seed = 1; seed <= 10; seed++) {
       const e = makeGame(n, seed * 101 + n);
       assert.equal(e.phase, 'playing');
@@ -144,13 +152,13 @@ test('maps for 2–8 players are fair, connected, and city-rich enough', () => {
       const host = e.players.get('host');
       assert.equal(host.land, 1);
       assert.equal(host.army, START_ARMY_GENERAL);
-      assert.equal(host.color, PLAYER_COLORS[0]);
-      assert.equal(e.players.get('g1').color, PLAYER_COLORS[1]);
+      assert.deepEqual(host.color, distinctPlayerColors(n)[0]);
+      assert.deepEqual(e.players.get('g1').color, distinctPlayerColors(n)[1]);
     }
   }
 });
 
-test('players need between 2 and 8; host is always first', () => {
+test('players need 2; 16 play and extra arrivals take spectator seats', () => {
   const e = new GeneralsEngine({ rng: seeded(4) });
   e.createHost('host', '房主');
   assert.equal(e.startRound().ok, false);
@@ -162,9 +170,12 @@ test('players need between 2 and 8; host is always first', () => {
 
   const bigger = new GeneralsEngine({ rng: seeded(5) });
   bigger.createHost('host', '房主');
-  for (let i = 1; i <= 8; i++) bigger.addPlayer(`p${i}`, `玩家${i}`);
-  assert.equal(bigger.connectedPlayers().length, 9);
-  assert.equal(bigger.startRound().ok, false);
+  for (let i = 1; i <= MAX_PLAYERS; i++) bigger.addPlayer(`p${i}`, `玩家${i}`);
+  assert.equal(bigger.connectedPlayers().length, 17);
+  assert.equal(bigger.players.get('p16').spectator, true);
+  assert.equal(bigger.startRound().ok, true);
+  assert.equal(bigger.order.length, 16);
+  assert.equal(bigger.view('p16').me.canAct, false);
 });
 
 test('city and general grow every 3 ticks, not every tick', () => {
@@ -318,7 +329,7 @@ test('right-click marks stay personal, refresh the same cell, and expire after 1
   assert.deepEqual(e.view('host').marks, []);
 });
 
-test('capturing a general inherits half the victim land and ends a duel', () => {
+test('capturing a general inherits all victim land with ceil-half army and ends a duel', () => {
   const e = sandbox();
   Object.assign(e.grid[0], { owner: 'host', army: 10, general: true });
   Object.assign(e.grid[1], { owner: 'g1', army: 2, general: true });
@@ -463,10 +474,216 @@ test('leaving mid-game neutralizes land; the last survivor wins', () => {
 test('names are trimmed and cut safely', () => {
   assert.equal(cleanName('  阿 晴  '), '阿 晴');
   assert.equal(cleanName(''), '无名指挥官');
-  assert.equal(cleanName('一二三四五六七八九十十一十二十三'), '一二三四五六七八九十十一');
+  assert.equal(cleanName('一二三四五六七八九十十一十二十三'), '一二三四五六七八九十十一十二十三');
+  assert.equal(cleanName('甲'.repeat(21)), '甲'.repeat(20));
+  assert.equal(cleanName('😀'.repeat(21)), '😀'.repeat(20));
   assert.equal(cleanName('a\u0000b\u202ec'), 'abc');
   const e = makeGame(2, 1);
   e.setPlayerName('host', ' <script>alert(1)</script> ');
   assert.equal(e.players.get('host').name.includes('<script>'), true); // 存储原样文本，界面必须 textContent
   assert.equal(e.view('host').players[0].name, e.players.get('host').name);
+});
+
+test('classic room settings validate values, lock in play, and persist across rounds', () => {
+  const e = new GeneralsEngine({ rng: seeded(12) });
+  e.createHost('host');
+  e.addPlayer('g1', '玩家');
+  assert.deepEqual(ROOM_SETTINGS.map((s) => s.key), ['map_scale', 'city_ratio', 'mountain_ratio', 'city_vision']);
+  assert.equal(e.setSetting('map_scale', 'small').ok, true);
+  assert.equal(e.setSetting('city_ratio', 'lots').ok, true);
+  assert.equal(e.setSetting('mountain_ratio', 'few').ok, true);
+  assert.equal(e.setSetting('city_vision', 'large').ok, true);
+  assert.equal(e.setSetting('city_ratio', 'off').ok, false);
+  assert.equal(e.setSetting('__proto__', 'default').ok, false);
+  assert.deepEqual(e.view('host').preview, { w: 22, h: 12, cities: 63, mountains: 21 });
+  const detached = e.view('host').settings;
+  detached.city_ratio = 'few';
+  assert.equal(e.settings.city_ratio, 'lots');
+  assert.equal(e.startRound().ok, true);
+  assert.deepEqual({ w: e.w, h: e.h }, { w: 22, h: 12 }); // Python round(22.5) = 22
+  assert.equal(e.grid.filter((c) => c.city).length, 63);
+  assert.ok(e.grid.filter((c) => c.mountain).length <= 21); // 连通修复可能减少山
+  assert.equal(e.setSetting('map_scale', 'large').ok, false);
+  assert.equal(e.resetSettings().ok, false);
+  assert.equal(e.stopRound().ok, true);
+  assert.equal(e.settings.map_scale, 'small');
+  assert.equal(e.resetSettings().ok, true);
+  assert.ok(Object.values(e.settings).every((value) => value === 'default'));
+});
+
+test('large city visibility is Manhattan radius two; ordinary land stays square radius one', () => {
+  const e = sandbox();
+  e.settings.city_vision = 'large';
+  e.grid[0].owner = null;
+  Object.assign(e.grid[12], { owner: 'host', army: 1, city: true });
+  let visible = e.visibleSet('host');
+  assert.equal([...visible].reduce((sum, n) => sum + n, 0), 13);
+  assert.equal(visible[0], 0);
+  assert.equal(visible[2], 1);
+  assert.equal(visible[10], 1);
+  e.grid[12].city = false;
+  visible = e.visibleSet('host');
+  assert.equal([...visible].reduce((sum, n) => sum + n, 0), 9);
+  assert.equal(visible[2], 0);
+  assert.equal(visible[6], 1);
+});
+
+test('neutral cities never grow; owned plains grow on tick 38 and growth precedes moves', () => {
+  const e = sandbox();
+  Object.assign(e.grid[1], { owner: null, army: 30, city: true });
+  Object.assign(e.grid[2], { owner: 'host', army: 1 });
+  Object.assign(e.grid[3], { owner: null, army: 0 });
+  for (let i = 0; i < 37; i++) e.tickOnce();
+  assert.equal(e.grid[1].army, 30);
+  assert.equal(e.grid[2].army, 1);
+  e.enqueue('host', 2, 3);
+  e.tickOnce();
+  assert.equal(e.grid[2].army, 1);
+  assert.equal(e.grid[3].owner, 'host');
+  assert.equal(e.grid[3].army, 1);
+});
+
+test('queue limit is sixty and resolution follows original fixed player-number order', () => {
+  const e = sandbox();
+  for (let i = 0; i < MAX_MOVE_QUEUE; i++) assert.equal(e.enqueue('host', 0, 1).ok, true);
+  assert.equal(e.enqueue('host', 0, 1).ok, false);
+  assert.equal(e.cancelQueue('host'), true);
+  assert.equal(e.players.get('host').moveQueue.length, MAX_MOVE_QUEUE - 1);
+  e.cancelQueue('host', true);
+  Object.assign(e.grid[0], { owner: 'host', army: 3 });
+  Object.assign(e.grid[1], { owner: null, army: 0 });
+  Object.assign(e.grid[2], { owner: 'g1', army: 3 });
+  e.enqueue('host', 0, 1);
+  e.enqueue('g1', 2, 1);
+  e.tickOnce();
+  assert.equal(e.grid[1].owner, 'host');
+  assert.equal(e.grid[1].army, 0); // 同兵不换归属，先手玩家保留这块零兵领地
+});
+
+test('surrender keeps identity and full-board observation but neutralizes land and clears actions', () => {
+  const e = sandbox(3);
+  Object.assign(e.grid[1], { owner: 'host', army: 7, city: true });
+  Object.assign(e.grid[5], { owner: 'host', army: 1 });
+  e.mark('host', 7);
+  e.enqueue('host', 0, 1);
+  assert.equal(e.surrender('host').ok, true);
+  assert.equal(e.phase, 'playing');
+  assert.equal(e.players.has('host'), true);
+  assert.equal(e.players.get('host').alive, false);
+  assert.equal(e.grid[0].general, false);
+  assert.equal(e.grid[0].city, false);
+  assert.equal(e.grid[0].army, 5);
+  assert.equal(e.grid[1].army, 3);
+  assert.equal(e.grid[1].city, true);
+  assert.equal(e.grid[5].army, 1);
+  assert.equal(e.grid.some((c) => c.owner === 'host'), false);
+  assert.deepEqual(e.players.get('host').moveQueue, []);
+  assert.deepEqual(e.marks, []);
+  assert.equal(e.view('host').me.canAct, false);
+  assert.equal(Array.isArray(e.view('host').grid[22]), true);
+  assert.equal(e.surrender('host').ok, false);
+});
+
+test('host stop returns to waiting, clears the map and queue, and allows a new round', () => {
+  const e = sandbox();
+  e.enqueue('host', 0, 1);
+  e.mark('host', 1);
+  assert.equal(e.stopRound().ok, true);
+  assert.equal(e.phase, 'waiting');
+  assert.deepEqual(e.grid, []);
+  assert.deepEqual(e.marks, []);
+  assert.equal(e.tick, 0);
+  assert.equal(e.winner, null);
+  assert.ok([...e.players.values()].every((p) => p.land === 0 && p.army === 0 && !p.moveQueue.length));
+  assert.equal(e.stopRound().ok, false);
+  assert.equal(e.startRound().ok, true);
+});
+
+test('sixteen players plus sixteen spectators are bounded and spectators rotate into next round', () => {
+  const e = makeGame(16, 65);
+  assert.equal(new Set([...e.players.values()].map((p) => p.color.hex)).size, MAX_PLAYERS);
+  for (let i = 0; i < MAX_SPECTATORS; i++) e.addPlayer(`s${i}`, `观众${i}`);
+  assert.throws(() => e.addPlayer('overflow', '额外'), RangeError);
+  assert.equal(e.view('s0').me.spectator, true);
+  assert.equal(e.surrender('s0').ok, false);
+  for (const p of e.players.values()) {
+    if (p.id !== 'host' && !p.spectator) p.alive = false;
+  }
+  assert.equal(e.checkWinner(), true);
+  assert.equal(e.players.get('s0').spectator, false);
+  assert.equal(e.startRound().ok, true);
+  assert.equal(e.order.length, MAX_PLAYERS);
+  assert.equal(e.players.get('s0').alive, true);
+  assert.equal(e.order.includes('s0'), true);
+  assert.equal([...e.players.values()].filter((p) => p.spectator).length, MAX_SPECTATORS);
+  assert.equal(e.grid.filter((c) => c.general).length, MAX_PLAYERS);
+});
+
+test('fog disguises remote cities as mountains, hides generals, and does not retain old vision', () => {
+  const e = sandbox();
+  Object.assign(e.grid[24], { owner: 'g1', army: 51, city: true });
+  Object.assign(e.grid[23], { owner: null, army: 0, mountain: true });
+  Object.assign(e.grid[22], { owner: 'g1', army: 70, general: true });
+  let view = e.view('host');
+  assert.equal(view.grid[24], TILE.SILHOUETTE);
+  assert.equal(view.grid[23], TILE.SILHOUETTE);
+  assert.equal(view.grid[22], TILE.FOG);
+  Object.assign(e.grid[18], { owner: 'host', army: 1 });
+  view = e.view('host');
+  assert.deepEqual(view.grid[24], [TILE.CITY, 51, 1]);
+  e.grid[18].owner = null;
+  assert.equal(e.view('host').grid[24], TILE.SILHOUETTE);
+});
+
+test('an eliminated player cannot execute its later queued move in the same tick', () => {
+  const e = sandbox(3);
+  Object.assign(e.grid[0], { owner: 'host', army: 10 });
+  Object.assign(e.grid[1], { owner: 'g1', army: 2, general: true });
+  Object.assign(e.grid[22], { owner: 'g1', army: 8, general: false });
+  Object.assign(e.grid[21], { owner: null, army: 0 });
+  e.enqueue('host', 0, 1);
+  e.enqueue('g1', 22, 21);
+  e.tickOnce();
+  assert.equal(e.players.get('g1').alive, false);
+  assert.equal(e.grid[22].owner, 'host');
+  assert.equal(e.grid[22].army, 4);
+  assert.equal(e.grid[21].owner, null);
+  assert.deepEqual(e.players.get('g1').moveQueue, []);
+});
+
+test('two and sixteen player colors match the original Python golden values exactly', () => {
+  assert.deepEqual(distinctPlayerColors(0), []);
+  const expectedTwo = ['#db4824', '#24b7db'];
+  const expectedSixteen = [
+    '#d85331', '#d89131', '#d8d031', '#a2d831', '#63d831', '#31d83e', '#31d87c', '#31d8bb',
+    '#31b7d8', '#3178d8', '#313ad8', '#6731d8', '#a631d8', '#d831cb', '#d8318d', '#d8314e',
+  ];
+  for (const [n, expected] of [[2, expectedTwo], [16, expectedSixteen]]) {
+    const e = makeGame(n, 71);
+    const colors = e.order.map((pid) => e.players.get(pid).color);
+    assert.deepEqual(colors.map((color) => color.hex), expected);
+    assert.equal(new Set(colors.map((color) => color.hex)).size, n);
+    assert.ok(colors.every((color) => typeof color.name === 'string' && /^#[0-9a-f]{6}$/.test(color.bright)));
+  }
+  const e = makeGame(2);
+  e.addPlayer('spectator', '观众');
+  assert.deepEqual(e.order.map((pid) => e.players.get(pid).color.hex), expectedTwo);
+  e.stopRound();
+  e.startRound();
+  assert.deepEqual(e.order.map((pid) => e.players.get(pid).color), distinctPlayerColors(3));
+});
+
+test('spectators do not resize the running round preview; next round reflects newly seated players', () => {
+  const e = makeGame(2);
+  const original = e.view('host').preview;
+  assert.deepEqual(original, { w: 30, h: 16, cities: 48, mountains: 96 });
+  e.addPlayer('spec', '旁观');
+  assert.deepEqual(e.view('host').preview, original);
+  assert.deepEqual(e.view('spec').preview, original);
+  e.stopRound();
+  assert.deepEqual(e.view('host').preview, { w: 36, h: 19, cities: 68, mountains: 136 });
+  e.startRound();
+  assert.equal(e.order.length, 3);
+  assert.equal(e.view('host').preview.w, e.w);
+  assert.equal(e.view('host').preview.h, e.h);
 });

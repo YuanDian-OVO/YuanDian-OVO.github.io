@@ -7,9 +7,10 @@
  * 规则对齐原版 generals_server.py 的核心：
  *   每 0.2 秒一拍 · 城市/主城每 3 拍 +1 · 普通领地每 38 拍 +1
  *   只能从相邻格出兵 · 源头至少留 1 · 每拍执行队列里的一步
- *   攻下最后一座主城即出局，攻城方继承对方一半领地
+ *   攻下主城即出局，继承全部领地，各格兵力向上取半（不是只拿一半格子）
  *
- * 这一版先不做：特殊城、强化药水、组队、AI、观战回放、自定义地图。
+ * 经典自定义房间包含 16 玩家 + 16 观战席、经典参数设置、投降和房主结束。
+ * 不混入：特殊城、强化药水、组队、AI、回放、自定义地图编辑器。
  */
 
 export const TICK_INTERVAL = 200;
@@ -20,9 +21,72 @@ export const MARK_DURATION_MS = 10000;
 export const START_ARMY_GENERAL = 10;
 export const CITY_MIN_ARMY = 20;
 export const CITY_MAX_ARMY = 40;
-export const MAX_PLAYERS = 8;
+export const MAX_PLAYERS = 16;
+export const MAX_SPECTATORS = 16;
 export const MOUNTAIN_RATIO = 0.2;
 export const CITY_RATIO = 0.1;
+
+// 原版 SETTINGS_SPEC 的经典房间选项，不混入特殊城、组队或 AI。
+export const ROOM_SETTINGS = [
+  { key: 'map_scale', label: '地图大小', default: 'default', options: [
+    { value: 'default', label: '默认' }, { value: 'small', label: '小（0.75×）' },
+    { value: 'large', label: '大（1.25×）' }, { value: 'huge', label: '巨大（1.6×）' },
+  ] },
+  { key: 'city_ratio', label: '无主城数量', default: 'default', options: [
+    { value: 'default', label: '默认（10%）' }, { value: 'few', label: '少（5%）' },
+    { value: 'many', label: '多（16%）' }, { value: 'lots', label: '很多（24%）' },
+  ] },
+  { key: 'mountain_ratio', label: '山地数量', default: 'default', options: [
+    { value: 'default', label: '默认（20%）' }, { value: 'few', label: '少（8%）' },
+    { value: 'many', label: '多（32%）' },
+  ] },
+  { key: 'city_vision', label: '城的视野', default: 'default', options: [
+    { value: 'default', label: '默认（周围 1 格）' }, { value: 'large', label: '大（曼哈顿 ≤2）' },
+  ] },
+];
+const SETTING_VALUES = {
+  map_scale: { default: 1, small: 0.75, large: 1.25, huge: 1.6 },
+  city_ratio: { default: CITY_RATIO, few: 0.05, many: 0.16, lots: 0.24 },
+  mountain_ratio: { default: MOUNTAIN_RATIO, few: 0.08, many: 0.32 },
+  city_vision: { default: 1, large: 2 },
+};
+
+// Python round 的 .5 向偶数取整，用于原版缩放地图尺寸。
+function pythonRound(value) {
+  const lower = Math.floor(value);
+  return value - lower === 0.5 ? lower + (lower % 2) : Math.round(value);
+}
+
+function hslToHex(hue, saturation, lightness) {
+  const h = hue % 360;
+  const c = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const x = c * (1 - Math.abs((h / 60) % 2 - 1));
+  const m = lightness - c / 2;
+  let channels;
+  if (h < 60) channels = [c, x, 0];
+  else if (h < 120) channels = [x, c, 0];
+  else if (h < 180) channels = [0, c, x];
+  else if (h < 240) channels = [0, x, c];
+  else if (h < 300) channels = [x, 0, c];
+  else channels = [c, 0, x];
+  return `#${channels.map((value) => pythonRound((value + m) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** 原版 distinct_player_colors(n)：按本局参战人数均分色相。 */
+export function distinctPlayerColors(n) {
+  if (n <= 0) return [];
+  if (n === 1) return [{ name: '指挥色 1', hex: '#e74c3c', bright: '#f3a69e' }];
+  const saturation = n <= 8 ? 0.72 : 0.68;
+  const lightness = n <= 8 ? 0.50 : 0.52;
+  return Array.from({ length: n }, (_, i) => {
+    const hue = i * 360 / n + 12;
+    return {
+      name: `指挥色 ${i + 1}`,
+      hex: hslToHex(hue, saturation, lightness),
+      bright: hslToHex(hue, saturation, 0.75),
+    };
+  });
+}
 
 export const PLAYER_COLORS = [
   { name: '钴蓝', hex: '#6f96ff', bright: '#a9c0ff' },
@@ -33,6 +97,14 @@ export const PLAYER_COLORS = [
   { name: '青岚', hex: '#45d6e6', bright: '#a0eef5' },
   { name: '绯樱', hex: '#ff8fc7', bright: '#ffc3e1' },
   { name: '青柠', hex: '#b4df5a', bright: '#d8f397' },
+  { name: '玫红', hex: '#e74c9c', bright: '#ffadda' },
+  { name: '靛青', hex: '#7058ce', bright: '#bcadff' },
+  { name: '橘红', hex: '#e66a32', bright: '#ffbb99' },
+  { name: '松绿', hex: '#209b70', bright: '#7de3ba' },
+  { name: '金黄', hex: '#c3a520', bright: '#f8e477' },
+  { name: '湖蓝', hex: '#219fc6', bright: '#90e5ff' },
+  { name: '赤红', hex: '#b43b55', bright: '#ff9bb2' },
+  { name: '紫藤', hex: '#9a50be', bright: '#dfa1ff' },
 ];
 
 export const TILE = {
@@ -50,7 +122,10 @@ export function mapSizeFor(playerCount) {
   if (playerCount <= 4) return { w: 36, h: 19 };
   if (playerCount <= 6) return { w: 42, h: 22 };
   if (playerCount <= 8) return { w: 48, h: 25 };
-  return { w: 56, h: 30 };
+  if (playerCount <= 10) return { w: 52, h: 27 };
+  if (playerCount <= 12) return { w: 56, h: 30 };
+  if (playerCount <= 14) return { w: 60, h: 32 };
+  return { w: 62, h: 33 };
 }
 
 /** 只留安全可打印字符；名字最终还由界面用 textContent 渲染。 */
@@ -59,7 +134,7 @@ export function cleanName(raw, fallback = '无名指挥官') {
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  const clipped = Array.from(value).slice(0, 12).join('');
+  const clipped = Array.from(value).slice(0, 20).join('');
   return clipped || fallback;
 }
 
@@ -87,6 +162,7 @@ export class GeneralsEngine {
     this.marks = [];
     this._logSeq = 0;
     this._nextNumber = 1;
+    this.settings = Object.fromEntries(ROOM_SETTINGS.map((spec) => [spec.key, spec.default]));
   }
 
   random() {
@@ -112,6 +188,10 @@ export class GeneralsEngine {
 
   addPlayer(id, rawName) {
     if (this.players.has(id)) return this.players.get(id);
+    if (this.players.size >= MAX_PLAYERS + MAX_SPECTATORS) throw new RangeError('房间和观战区已满');
+    if (this.phase === 'playing' && [...this.players.values()].filter((p) => p.spectator).length >= MAX_SPECTATORS) {
+      throw new RangeError('观战区已满');
+    }
     let number = this._nextNumber;
     while ([...this.players.values()].some((p) => p.number === number)) number++;
     this._nextNumber = number + 1;
@@ -133,6 +213,10 @@ export class GeneralsEngine {
     if (this.phase !== 'waiting') {
       if (this.phase === 'playing') p.spectator = true;
       else p.alive = true;
+    }
+    if ([...this.players.values()].filter((player) => !player.spectator).length >= MAX_PLAYERS) {
+      p.spectator = true;
+      p.alive = false;
     }
     this.players.set(id, p);
     return p;
@@ -161,7 +245,7 @@ export class GeneralsEngine {
           c.army = Math.max(1, Math.floor(c.army / 2));
           if (c.general) {
             c.general = false;
-            c.city = true;
+            c.city = false;
           }
         }
       }
@@ -171,6 +255,7 @@ export class GeneralsEngine {
     }
     this.players.delete(pid);
     this.order = this.order.filter((x) => x !== pid);
+    this.marks = this.marks.filter((m) => m.pid !== pid);
     if (this.phase === 'playing') {
       this.updateStats();
       this.checkWinner();
@@ -186,15 +271,21 @@ export class GeneralsEngine {
   /** 开始第一局，或在结束后带着所有在线的人重开一局。 */
   startRound() {
     if (this.phase === 'playing') return { ok: false, error: '对局已经在进行中' };
-    const participants = this.connectedPlayers();
+    // 观战者不挤占玩家席；空席按入房顺序补入。
+    const connected = this.connectedPlayers();
+    const seated = connected.filter((p) => !p.spectator).slice(0, MAX_PLAYERS);
+    const participants = [...seated, ...connected.filter((p) => p.spectator)]
+      .slice(0, MAX_PLAYERS).sort((a, b) => a.number - b.number);
     if (participants.length < 2) return { ok: false, error: '至少需要 2 位在线玩家' };
-    if (participants.length > MAX_PLAYERS) return { ok: false, error: `试验版最多支持 ${MAX_PLAYERS} 人` };
 
     this.round += 1;
     this.phase = 'playing';
     this.tick = 0;
     this.winner = null;
+    this.log = [];
     this.order = participants.map((p) => p.id);
+    const colors = distinctPlayerColors(participants.length);
+    participants.forEach((p, i) => { p.color = colors[i]; });
     for (const p of this.players.values()) {
       p.moveQueue = [];
       p.lastError = '';
@@ -205,12 +296,82 @@ export class GeneralsEngine {
       p.alive = !p.spectator;
     }
     this.marks = [];
-    const { w, h } = mapSizeFor(participants.length);
+    const { w, h } = this.mapSize(participants.length);
     this.generateMap(w, h);
     this.updateStats();
     const cities = this.grid.filter((c) => c.city).length;
     this._log(`第 ${this.round} 局开始 · ${participants.length} 位指挥官 · ${cities} 座城市`, 'match');
     this.checkWinner();
+    return { ok: true };
+  }
+
+  settingValue(key) {
+    return SETTING_VALUES[key]?.[this.settings[key]] ?? SETTING_VALUES[key]?.default;
+  }
+
+  mapSize(n) {
+    const base = mapSizeFor(n);
+    const scale = this.settingValue('map_scale');
+    return { w: Math.max(10, pythonRound(base.w * scale)), h: Math.max(8, pythonRound(base.h * scale)) };
+  }
+
+  setSetting(key, value) {
+    if (this.phase === 'playing') return { ok: false, error: '游戏已开始，无法修改设置' };
+    const spec = ROOM_SETTINGS.find((entry) => entry.key === key);
+    if (!spec || !spec.options.some((option) => option.value === value)) return { ok: false, error: '无效的设置选项' };
+    this.settings[key] = value;
+    return { ok: true };
+  }
+
+  resetSettings() {
+    if (this.phase === 'playing') return { ok: false, error: '游戏已开始，无法修改设置' };
+    this.settings = Object.fromEntries(ROOM_SETTINGS.map((spec) => [spec.key, spec.default]));
+    return { ok: true };
+  }
+
+  surrender(pid) {
+    const p = this.players.get(pid);
+    if (this.phase !== 'playing' || !p || !p.alive || p.spectator) return { ok: false, error: '当前无法投降' };
+    // 原版 _execute_surrender：向下取半至少 1；将军不变城市。
+    for (const c of this.grid) {
+      if (c.owner !== pid) continue;
+      c.owner = null;
+      c.general = false;
+      c.army = Math.max(1, Math.floor(c.army / 2));
+    }
+    p.alive = false;
+    p.moveQueue = [];
+    this.marks = this.marks.filter((m) => m.pid !== pid);
+    this._log(`${p.name} 投降了`, 'warn');
+    this.updateStats();
+    this.checkWinner();
+    return { ok: true };
+  }
+
+  stopRound() {
+    if (this.phase === 'waiting') return { ok: false, error: '游戏尚未开始' };
+    this.phase = 'waiting';
+    this.grid = [];
+    this.w = 0;
+    this.h = 0;
+    this.tick = 0;
+    this.winner = null;
+    this.log = [];
+    this.marks = [];
+    const connected = this.connectedPlayers();
+    const seated = connected.filter((p) => !p.spectator);
+    const seats = new Set([...seated, ...connected.filter((p) => p.spectator)].slice(0, MAX_PLAYERS).map((p) => p.id));
+    this.order = [];
+    for (const p of this.players.values()) {
+      p.alive = seats.has(p.id);
+      p.spectator = !seats.has(p.id);
+      p.land = 0;
+      p.army = 0;
+      p.kills = 0;
+      p.moveQueue = [];
+      p.lastError = '';
+    }
+    this._log('房主结束了本局', 'muted');
     return { ok: true };
   }
 
@@ -296,7 +457,7 @@ export class GeneralsEngine {
     const mountainCandidates = [];
     for (let i = 0; i < total; i++) if (!spawnIdx.has(i)) mountainCandidates.push(i);
     this.shuffle(mountainCandidates);
-    const mountainTarget = Math.floor(total * MOUNTAIN_RATIO);
+    const mountainTarget = Math.floor(total * this.settingValue('mountain_ratio'));
     for (const idx of mountainCandidates.slice(0, mountainTarget)) passable[idx] = 0;
     this._repairConnections(passable, spawnIdx, w, h);
 
@@ -323,7 +484,7 @@ export class GeneralsEngine {
       if (passable[i] && !forbidden.has(i)) cityCandidates.push(i);
     }
     this.shuffle(cityCandidates);
-    const cityTarget = Math.min(cityCandidates.length, Math.floor(total * CITY_RATIO));
+    const cityTarget = Math.min(cityCandidates.length, Math.floor(total * this.settingValue('city_ratio')));
     for (const idx of cityCandidates.slice(0, cityTarget)) {
       this.grid[idx].city = true;
       this.grid[idx].army = this.randomInt(CITY_MIN_ARMY, CITY_MAX_ARMY);
@@ -537,6 +698,7 @@ export class GeneralsEngine {
     this.phase = 'ended';
     this.winner = alive.length === 1 ? { id: alive[0].id, name: alive[0].name, number: alive[0].number } : null;
     for (const p of this.players.values()) p.moveQueue = [];
+    this.marks = [];
     if (this.winner) {
       this._log(`${this.winner.name} 拿下最后一局，成为胜者`, 'win');
     } else {
@@ -544,6 +706,15 @@ export class GeneralsEngine {
     }
     // 房主 UI 要立刻看到结束原因；补一次统计，确保被移除玩家的最后数据一致。
     this.updateStats();
+    // 原版 swap_spectators_after_game：末位（击杀、兵力、领地）与最早观战者轮换。
+    // 不沿用随后无上限提升全部观众的缺陷，始终保留 16 席上限。
+    const spectators = this.connectedPlayers().filter((p) => p.spectator);
+    const dead = this.order.map((id) => this.players.get(id)).filter((p) => p && !p.alive && !p.spectator)
+      .sort((a, b) => a.kills - b.kills || a.army - b.army || a.land - b.land || a.number - b.number);
+    for (let i = 0; i < Math.min(spectators.length, dead.length); i++) {
+      dead[i].spectator = true;
+      spectators[i].spectator = false;
+    }
     return true;
   }
 
@@ -602,9 +773,11 @@ export class GeneralsEngine {
       const x = i % this.w;
       const y = Math.floor(i / this.w);
       // 城市/主城在原版设大视野时是曼哈顿≤2；默认房主设置是 1（3×3）。
-      const radius = 1;
+      const bigCity = this.settingValue('city_vision') >= 2 && (c.city || c.general);
+      const radius = bigCity ? 2 : 1;
       for (let ny = Math.max(0, y - radius); ny <= Math.min(this.h - 1, y + radius); ny++) {
         for (let nx = Math.max(0, x - radius); nx <= Math.min(this.w - 1, x + radius); nx++) {
+          if (bigCity && Math.abs(nx - x) + Math.abs(ny - y) > radius) continue;
           vis[ny * this.w + nx] = 1;
         }
       }
@@ -685,6 +858,17 @@ export class GeneralsEngine {
       tickInterval: TICK_INTERVAL,
       cityGrowthInterval: CITY_GROWTH_INTERVAL,
       plainGrowthInterval: PLAIN_GROWTH_INTERVAL,
+      settings: { ...this.settings },
+      settingsSpec: ROOM_SETTINGS,
+      maxPlayers: MAX_PLAYERS,
+      maxSpectators: MAX_SPECTATORS,
+      preview: (() => {
+        // 进行中预告的是本局，旁观者加入或玩家离开都不改变已生成的地图。
+        // 候场/结束时与 startRound 的空席自动补入策略保持一致。
+        const count = Math.min(MAX_PLAYERS, this.connectedPlayers().length);
+        const { w, h } = this.phase === 'playing' ? { w: this.w, h: this.h } : this.mapSize(count);
+        return { w, h, cities: Math.floor(w * h * this.settingValue('city_ratio')), mountains: Math.floor(w * h * this.settingValue('mountain_ratio')) };
+      })(),
     };
   }
 }

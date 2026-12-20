@@ -72,6 +72,9 @@ class CDP {
         if (msg.method === 'Log.entryAdded' && ['error', 'warning'].includes(msg.params.entry.level)) {
           this.events.push(msg.params.entry.level.toUpperCase() + ' ' + msg.params.entry.text);
         }
+        if (msg.method === 'Page.javascriptDialogOpening') {
+          this.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {});
+        }
       }
     };
   }
@@ -153,6 +156,8 @@ const SNAPSHOT = `(() => {
     role: a.role, screen: a.screen, code: a.code || '',
     name: a.name || '',
     phase: v?.phase, round: v?.round, tick: v?.tick, w: v?.w, h: v?.h,
+    settings: v?.settings ? { ...v.settings } : null,
+    preview: v?.preview ? { ...v.preview } : null,
     me: v?.me ? {
       id: v.me.id, name: v.me.name, color: v.me.color, alive: v.me.alive, spectator: v.me.spectator,
       canAct: v.me.canAct, queue: Array.isArray(v.me.queue) ? v.me.queue.length : 0,
@@ -271,16 +276,10 @@ async function justAfterTick(browser) {
 async function clickTile(browser, index, shiftKey = false) {
   return pageFn(browser, (idx, shift) => {
     const a = window.__generalsLab.app;
-    const v = a.view;
+    const point = window.__generalsLab.board?.getCellClientPoint(idx);
+    if (!point) throw new Error('board.getCellClientPoint 无法返回格子坐标 ' + idx);
     const c = document.getElementById('boardCanvas');
-    const r = c.getBoundingClientRect();
-    const pad = Math.max(6, Math.min(12, r.width * 0.012));
-    const cssH = r.width * v.h / v.w;
-    const cw = (r.width - pad * 2) / v.w;
-    const ch = (cssH - pad * 2) / v.h;
-    const col = idx % v.w, row = Math.floor(idx / v.w);
-    const x = r.left + pad + (col + 0.5) * cw;
-    const y = r.top + pad + (row + 0.5) * ch;
+    const { x, y } = point;
     c.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: x, clientY: y, shiftKey: shift }));
     return { x, y, selected: a.selected, localAlert: a.localAlert, screen: a.screen };
   }, index, shiftKey);
@@ -289,20 +288,94 @@ async function clickTile(browser, index, shiftKey = false) {
 /** 对画布上的某一格发右键事件，走真实的 contextmenu 监听链。 */
 async function contextTile(browser, index) {
   return pageFn(browser, (idx) => {
-    const a = window.__generalsLab.app;
-    const v = a.view;
+    const point = window.__generalsLab.board?.getCellClientPoint(idx);
+    if (!point) throw new Error('board.getCellClientPoint 无法返回格子坐标 ' + idx);
     const c = document.getElementById('boardCanvas');
-    const r = c.getBoundingClientRect();
-    const pad = Math.max(6, Math.min(12, r.width * 0.012));
-    const cssH = r.width * v.h / v.w;
-    const cw = (r.width - pad * 2) / v.w;
-    const ch = (cssH - pad * 2) / v.h;
-    const col = idx % v.w, row = Math.floor(idx / v.w);
-    const x = r.left + pad + (col + 0.5) * cw;
-    const y = r.top + pad + (row + 0.5) * ch;
+    const { x, y } = point;
     c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
     return { x, y };
   }, index);
+}
+
+/** 通过画布像素确认经典灰色格、山地斜纹以及 ◆/★ 标记实际绘制。 */
+async function inspectBoardVisuals(browser) {
+  return pageFn(browser, () => {
+    const lab = window.__generalsLab;
+    const v = lab.app.view;
+    const board = lab.board;
+    const canvas = document.getElementById('boardCanvas');
+    const ctx = canvas?.getContext('2d');
+    if (!v || !board || !canvas || !ctx) return null;
+    const mountain = v.grid.findIndex((tile) => Number(tile) === 2);
+    const silhouette = v.grid.findIndex((tile) => Number(tile) === 5);
+    const city = v.grid.findIndex((tile) => Array.isArray(tile) && tile[0] === 1);
+    const general = v.grid.findIndex((tile) => Array.isArray(tile) && tile[0] === 3);
+    const plain = v.grid.findIndex((tile) => Array.isArray(tile) && tile[0] === 0 && tile[2] < 0);
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / Math.max(1, rect.width);
+    const sy = canvas.height / Math.max(1, rect.height);
+    // 一次读回后在内存采样，避免测试本身触发 Canvas 多次读回警告与性能扰动。
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const pixel = (index, fx, fy) => {
+      const p = board.getCellClientPoint(index);
+      if (!p) return null;
+      const x = Math.max(0, Math.min(canvas.width - 1, Math.round((p.left - rect.left + p.width * fx) * sx)));
+      const y = Math.max(0, Math.min(canvas.height - 1, Math.round((p.top - rect.top + p.height * fy) * sy)));
+      const offset = (y * canvas.width + x) * 4;
+      return [...pixels.subarray(offset, offset + 4)];
+    };
+    const colors = (index, from = 0.16, to = 0.84, steps = 9) => {
+      if (index < 0) return [];
+      const out = new Set();
+      for (let y = 0; y < steps; y++) for (let x = 0; x < steps; x++) {
+        const p = pixel(index, from + (to - from) * x / (steps - 1), from + (to - from) * y / (steps - 1));
+        if (p) out.add(p.slice(0, 3).join(','));
+      }
+      return [...out];
+    };
+    const bright = (index) => colors(index, 0.04, 0.48, 13).filter((value) => value.split(',').map(Number).some((channel) => channel > 185)).length;
+    const gray = [plain, city, mountain, silhouette].filter((index) => index >= 0).some((index) => colors(index, 0.35, 0.65, 3).some((value) => {
+      const [r, g, b] = value.split(',').map(Number);
+      return Math.max(r, g, b) - Math.min(r, g, b) <= 45;
+    }));
+    return {
+      mountain, silhouette, city, general, plain,
+      mountainColors: colors(mountain),
+      mountainStripeVariance: colors(mountain).length,
+      gray,
+      cityGlyphPixels: bright(city),
+      generalGlyphPixels: bright(general),
+      points: [mountain, city, general].filter((index) => index >= 0).map((index) => ({ index, point: board.getCellClientPoint(index) })),
+    };
+  });
+}
+
+/** CSS 主城脉冲层须与对应 Canvas 格完全重合，避免格子内描边偏移。 */
+async function inspectPulseAlignment(browser) {
+  return pageFn(browser, () => {
+    const lab = window.__generalsLab;
+    const v = lab?.app?.view;
+    const board = lab?.board;
+    const layer = document.querySelector('.generals-board-pulse-layer');
+    if (!v || !board || !layer || layer.hidden) return { visible: false, matched: false, count: 0 };
+    const cells = [];
+    for (let index = 0; index < v.grid.length; index++) {
+      const tile = v.grid[index];
+      if (Array.isArray(tile) && tile[0] === 3) {
+        const point = board.getCellClientPoint(index);
+        if (point) cells.push(point);
+      }
+    }
+    const nodes = [...layer.querySelectorAll('.generals-board-general-pulse:not([hidden])')];
+    const matched = nodes.length === cells.length && nodes.every((node) => {
+      const rect = node.getBoundingClientRect();
+      return cells.some((cell) => Math.abs(rect.left - cell.left) <= 2
+        && Math.abs(rect.top - cell.top) <= 2
+        && Math.abs(rect.width - cell.width) <= 2
+        && Math.abs(rect.height - cell.height) <= 2);
+    });
+    return { visible: true, matched, count: nodes.length, cellCount: cells.length };
+  });
 }
 
 /** 从 from 到相邻的 to 应按下哪个方向键。 */
@@ -510,6 +583,37 @@ try {
   }, { timeout: 45000, interval: 250, label: '两位玩家进入同一大厅' });
   const lobbyDom = await host.cdp.eval(`({count: document.getElementById('lobbyCount').textContent, players: document.querySelectorAll('#lobbyPlayers .lobby-player').length, startDisabled: document.getElementById('lobbyStartBtn').disabled})`);
   check('lobby DOM lists both players', lobbyDom.players === 2 && !lobbyDom.startDisabled);
+  const lobbySettings = await Promise.all([host, guest].map((browser) => browser.cdp.eval(`(() => {
+    const box = document.getElementById('roomSettings');
+    const selects = [...(box?.querySelectorAll('select') || [])];
+    return {
+      count: selects.length,
+      values: selects.map((select) => select.value),
+      disabled: selects.map((select) => select.disabled),
+      preview: box?.querySelector('.settings-preview')?.textContent || '',
+    };
+  })()`)));
+  check('classic room exposes four settings with host edit and guest read-only',
+    lobbySettings[0].count === 4 && lobbySettings[1].count === 4
+      && lobbySettings[0].disabled.every((disabled) => !disabled)
+      && lobbySettings[1].disabled.every(Boolean));
+  const settingChange = await host.cdp.eval(`(() => {
+    const select = [...document.querySelectorAll('#roomSettings select')].find((node) => node.options.length > 1);
+    if (!select) return null;
+    select.value = select.options[1].value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return { key: select.dataset.setting, value: select.value };
+  })()`);
+  check('host can change a classic room setting before start', Boolean(settingChange));
+  const changedSettings = await waitFor(async () => {
+    const [h, g] = await Promise.all([snap(host), snap(guest)]);
+    return h.settings && g.settings && JSON.stringify(h.settings) === JSON.stringify(g.settings)
+      && h.preview && g.preview && JSON.stringify(h.preview) === JSON.stringify(g.preview) ? { h, g } : null;
+  }, { timeout: 5000, interval: 100, label: '房间设置同步到来客' });
+  check('classic room settings and preview match on both clients',
+    changedSettings.h.settings[settingChange.key] === settingChange.value
+      && JSON.stringify(changedSettings.h.settings) === JSON.stringify(changedSettings.g.settings)
+      && JSON.stringify(changedSettings.h.preview) === JSON.stringify(changedSettings.g.preview));
   await sleep(350);
   report.screenshots.hostLobbyTwo = await screenshot(host, path.join(SHOTS, 'generals-host-lobby-two.png'));
   report.screenshots.guestLobby = await screenshot(guest, path.join(SHOTS, 'generals-guest-lobby.png'));
@@ -522,6 +626,19 @@ try {
     return h.screen === 'arena' && h.phase === 'playing' && g.screen === 'arena' && g.phase === 'playing' && h.tick >= 1 && g.tick >= 1 ? { h, g } : null;
   }, { timeout: 25000, interval: 220, label: '对局开始并持续收帧' });
   check('two players each acting', playing.h.players.length === 2 && playing.h.players.every((p) => p.alive && !p.spectator) && playing.g.me.alive && playing.g.me.canAct);
+  const playingSettings = await Promise.all([host, guest].map((browser) => browser.cdp.eval(`(() => {
+    const box = document.getElementById('arenaRoomSettings');
+    const selects = [...(box?.querySelectorAll('select') || [])];
+    const pane = (id) => {
+      const el = document.getElementById(id), cs = el && getComputedStyle(el), r = el?.getBoundingClientRect();
+      return Boolean(el && cs && cs.display !== 'none' && cs.visibility !== 'hidden' && r && r.width > 1 && r.height > 1);
+    };
+    return { values: selects.map((select) => select.value), disabled: selects.map((select) => select.disabled), logVisible: pane('logPane'), chatVisible: pane('chatPane') };
+  })()`)));
+  check('room settings lock for both clients while playing',
+    playingSettings.every((state) => state.values.length === 4 && state.disabled.every(Boolean))
+      && JSON.stringify(playingSettings[0].values) === JSON.stringify(playingSettings[1].values));
+  check('log and chat panes are visible at the same time', playingSettings.every((state) => state.logVisible && state.chatVisible));
   check('host UI shows round and players', /1/.test(playing.h.phaseLabel + playing.h.boardTitle) || playing.h.round === 1);
   await sleep(1000);
   const ticking = await snap(host);
@@ -677,6 +794,7 @@ try {
 
   // 模拟台上最后一局把键盘焦点留在侧栏按钮上：新一局开始后应当自动还给棋盘。
   await guest.cdp.eval('document.getElementById("tabChatBtn").focus()');
+  const fullMapVisuals = await inspectBoardVisuals(spectator);
   await clickId(host, 'rematchBtn');
   const rematch = await waitFor(async () => {
     const [h, g, s] = await Promise.all([snap(host), snap(guest), snap(spectator)]);
@@ -687,8 +805,17 @@ try {
   report.screenshots.hostRoundTwo = await screenshot(host, path.join(SHOTS, 'generals-host-round-two.png'));
   report.layouts.push({ name: 'host-round-two', ...(await host.cdp.eval(LAYOUT_AUDIT)) });
   report.snapshots.push({ name: 'rematch-playing', at: new Date().toISOString(), host: rematch.h, guest: rematch.g, spectator: rematch.s });
+  const pulseAlignment = await inspectPulseAlignment(spectator);
+  report.pulseAlignment = pulseAlignment;
+  check('general pulse overlays align with their canvas tiles', pulseAlignment.visible && pulseAlignment.matched && pulseAlignment.count > 0);
 
   // ---------- 4b. 键盘/鼠标操控：对齐原版，不依赖 Enter 确认 ----------
+  const boardVisuals = fullMapVisuals;
+  report.boardVisuals = boardVisuals;
+  check('classic board draws gray tiles, diagonal mountain stripes and ◆/★ glyph pixels',
+    boardVisuals && boardVisuals.mountain >= 0 && boardVisuals.city >= 0 && boardVisuals.general >= 0
+      && boardVisuals.gray && boardVisuals.mountainStripeVariance >= 2
+      && boardVisuals.cityGlyphPixels > 0 && boardVisuals.generalGlyphPixels > 0);
   report.keyboard = { wasd: [], arrows: [], shiftCursorOnly: [], hostMove: null, guestMove: null, undo: null, clear: null };
   const keyboardStartH = await snap(host), keyboardStartG = await snap(guest);
   report.keyboard.legend = keyboardStartH.keyHints;
@@ -700,10 +827,11 @@ try {
   const keyW = keyboardStartH.w, keyH = keyboardStartH.h;
   // 找一个上下左右都不是山的中心格，确保八个方向键都能检查。
   const safeCenter = await host.cdp.eval(`(() => {
-    const a = window.__generalsLab.app, e = a.engine, w = e.w, h = e.h;
+    const a = window.__generalsLab.app, e = a.view, w = e.w, h = e.h;
+    const blocked = (tile) => tile === 2 || tile === 5 || Boolean(tile?.mountain);
     for (let r = 1; r < h - 1; r++) for (let c = 1; c < w - 1; c++) {
       const i = r * w + c;
-      if (!e.grid[i].mountain && !e.grid[i - 1].mountain && !e.grid[i + 1].mountain && !e.grid[i - w].mountain && !e.grid[i + w].mountain) return i;
+      if (![i, i - 1, i + 1, i - w, i + w].some((index) => blocked(e.grid[index]))) return i;
     }
     return -1;
   })()`);
@@ -778,6 +906,9 @@ try {
   await pressKey(host, 'q');
   let afterQ = await snap(host);
   check('Q jumps the selection back to own general', afterQ.selected === ownGeneral);
+  await clickTile(host, safeCenter, true);
+  await clickId(host, 'findGeneralBtn');
+  check('find general button jumps the selection back to own general', (await snap(host)).selected === ownGeneral);
   await clickTile(host, safeCenter, true);
   await pressKey(host, 'Space');
   afterQ = await snap(host);
@@ -897,8 +1028,9 @@ try {
   report.zoom = { initial: zoomInitial.zoom, zoomed: zoomed.zoom, zoomLabel: zoomed.zoomLabel, viewport: zoomed.viewport };
   check('zoom in button enlarges the board and the label shows a percentage',
     zoomed.zoom > zoomInitial.zoom && /^\d+%$/.test(zoomed.zoomLabel.trim()));
-  check('zoomed board is scrollable inside the board viewport',
-    zoomed.viewport.scrollWidth > zoomed.viewport.clientWidth || zoomed.viewport.scrollHeight > zoomed.viewport.clientHeight);
+  const zoomScrollable = zoomed.viewport.scrollWidth > zoomed.viewport.clientWidth
+    || zoomed.viewport.scrollHeight > zoomed.viewport.clientHeight;
+  check('zoomed board is scrollable inside the board viewport', zoomScrollable);
   const wheelBefore = await host.cdp.eval(`(() => {
     const v = document.getElementById('boardViewport'), a = window.__generalsLab.app;
     const before = a.zoom;
@@ -933,10 +1065,31 @@ try {
   await sleep(80);
   const zoomReset = await snap(host);
   report.zoom.reset = zoomReset.zoom; report.zoom.resetLabel = zoomReset.zoomLabel;
-  check('zoom reset returns the board to the fitted 100% view', zoomReset.zoom === 1 && zoomReset.zoomLabel.trim() === '100%' && zoomReset.viewport.scrollWidth <= zoomReset.viewport.clientWidth + 1 && zoomReset.viewport.scrollHeight <= zoomReset.viewport.clientHeight + 1);
+  const zoomFits = zoomReset.zoom === 1 && zoomReset.zoomLabel.trim() === '适应'
+    && zoomReset.viewport.scrollWidth <= zoomReset.viewport.clientWidth + 1
+    && zoomReset.viewport.scrollHeight <= zoomReset.viewport.clientHeight + 1;
+  check('zoom reset returns the board to the fitted view', zoomFits);
   report.snapshots.push({ name: 'after-zoom-and-mark-tests', at: new Date().toISOString(), host: zoomReset, guest: await snap(guest) });
 
-  // ---------- 5. 对局中一人掉线：移出棋盘、其余玩家继续；房主离开时来客收到提示 ----------
+  // ---------- 5. 投降保留连接与房主结束本局 ----------
+  const guestBeforeSurrender = await snap(guest);
+  await clickId(guest, 'surrenderBtn');
+  const surrendered = await waitFor(async () => {
+    const [h, g, s] = await Promise.all([snap(host), snap(guest), snap(spectator)]);
+    return g.me && !g.me.alive && !g.me.canAct && g.guestDc === 'open'
+      && h.phase === 'playing' && s.phase === 'playing' ? { h, g, s } : null;
+  }, { timeout: 5000, interval: 100, label: '投降后保留连接并转为观战' });
+  check('surrender keeps guest connected as a full-map spectator while game continues',
+    surrendered.g.guestDc === 'open' && !surrendered.g.me.alive && !surrendered.g.me.canAct
+      && surrendered.g.phase === 'playing' && surrendered.g.w === guestBeforeSurrender.w
+      && surrendered.h.phase === 'playing' && surrendered.s.phase === 'playing');
+  check('surrender control is visible only for an acting player',
+    !surrendered.g.me.alive && surrendered.h.me.canAct
+      && await host.cdp.eval('document.getElementById("surrenderBtn").hidden') === false
+      && await guest.cdp.eval('document.getElementById("surrenderBtn").hidden') === true);
+  report.snapshots.push({ name: 'guest-surrender-spectating', at: new Date().toISOString(), host: surrendered.h, guest: surrendered.g, spectator: surrendered.s });
+
+  // ---------- 6. 对局中一人掉线：移出棋盘、房主结束并重开 ----------
   const beforeLeave = await snap(host);
   await guest.cdp.send('Page.navigate', { url: 'about:blank' });
   const afterLeave = await waitFor(async () => {
@@ -947,6 +1100,25 @@ try {
   report.snapshots.push({ name: 'after-guest-drop', at: new Date().toISOString(), host: afterLeave.h, spectator: afterLeave.s });
   report.screenshots.hostAfterDrop = await screenshot(host, path.join(SHOTS, 'generals-host-after-drop.png'));
 
+  await clickId(host, 'stopRoundBtn');
+  const stopped = await waitFor(async () => {
+    const [h, s] = await Promise.all([snap(host), snap(spectator)]);
+    return h.enginePhase === 'waiting' && h.screen === 'lobby' && s.phase === 'waiting' ? { h, s } : null;
+  }, { timeout: 5000, interval: 100, label: '房主结束本局并返回候场' });
+  check('host can stop a round and return all connected clients to lobby',
+    stopped.h.enginePhase === 'waiting' && stopped.s.phase === 'waiting'
+      && stopped.h.players.length === 2 && stopped.s.players.length === 2);
+  const stoppedSettings = await host.cdp.eval(`(() => [...document.querySelectorAll('#roomSettings select')].map((node) => node.value))()`);
+  check('room settings persist when the host stops a round',
+    JSON.stringify(stoppedSettings) === JSON.stringify(Object.values(stopped.h.settings)));
+  await clickId(host, 'lobbyStartBtn');
+  const restarted = await waitFor(async () => {
+    const [h, s] = await Promise.all([snap(host), snap(spectator)]);
+    return h.phase === 'playing' && h.round === stopped.h.round + 1 && s.phase === 'playing' ? { h, s } : null;
+  }, { timeout: 10000, interval: 120, label: '房主结束后能够重开一局' });
+  check('stopped room can start a fresh next round', restarted.h.phase === 'playing' && restarted.h.round === stopped.h.round + 1);
+
+  // ---------- 7. 房主离开时来客收到提示 ----------
   await host.cdp.send('Page.navigate', { url: 'about:blank' });
   const disconnected = await waitFor(async () => {
     const s = await snap(spectator);
@@ -958,7 +1130,7 @@ try {
   report.screenshots.guestDisconnected = await screenshot(spectator, path.join(SHOTS, 'generals-guest-disconnected.png'));
   report.layouts.push({ name: 'guest-disconnected', ...(await spectator.cdp.eval(LAYOUT_AUDIT)) });
 
-  // ---------- 6. 控制台与横向溢出检查 ----------
+  // ---------- 8. 控制台与横向溢出检查 ----------
   report.console = browsers.map((b) => ({ name: b.name, events: b.cdp.events }));
   report.checks['no visible controls leave viewport'] = report.layouts.every((x) => x.outsideInteractive.length === 0);
   report.checks['no document-level horizontal overflow in any screen'] = report.layouts.every((x) => !x.horizontalOverflow);

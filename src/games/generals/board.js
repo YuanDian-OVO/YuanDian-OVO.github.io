@@ -1,12 +1,15 @@
 /**
- * 将军棋 · 棋盘绘制
+ * 将军棋 · 经典房间棋盘绘制
  *
- * 只读 Host 发来的裁剪视图；不持有权威数据，也不会从隐藏格推导对手信息。
- * 输入用 pointer 坐标算格子，绘制用 devicePixelRatio 保证高分屏清晰。
+ * Host 只发送裁剪后的 view；Canvas 只负责把这份协议绘出来，并把指针坐标
+ * 换回格子索引。布局、颜色和标记沿用 .tooling/generals-reference 的规则。
  */
 import { TILE } from './engine.js';
 
 const FONT_STACK = '"Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif';
+const CELL_GAP = 1;
+const BOARD_PAD = 4;
+const OWNED_CELL_STROKE = 'rgba(255,255,255,0.13)';
 
 function roundRect(ctx, x, y, w, h, r) {
   const rr = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -36,78 +39,124 @@ function rgba(hex, alpha) {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-function drawCrown(ctx, cx, cy, size, color) {
+function isLightTheme(canvas) {
+  const root = canvas.closest?.('.ga');
+  return Boolean(
+    root?.classList.contains('classic-light')
+      || root?.dataset?.theme === 'light'
+      || document.body?.classList.contains('light')
+      || document.documentElement?.dataset?.theme === 'light',
+  );
+}
+
+function paletteFor(canvas) {
+  const light = isLightTheme(canvas);
+  const root = canvas.closest?.('.ga') || document.documentElement;
+  const computed = getComputedStyle(root);
+  const variable = (name, fallback) => computed.getPropertyValue(name).trim() || fallback;
+  const fallback = light
+    ? {
+      plain: '#c8ccd6', plainText: '#4a4f5e', city: '#9ea2ac', cityText: '#1a1a1a',
+      fog: '#7a7e88', board: '#9a9dac', mountain: '#7a7d88', stripe: 'rgba(0,0,0,.32)',
+      dimMountain: '#5a5d68', dimStripe: 'rgba(0,0,0,.4)',
+    }
+    : {
+      plain: '#3a3a44', plainText: '#a0a0b0', city: '#5a5f6a', cityText: '#e6eaf2',
+      fog: '#0a0a0a', board: '#0a0a0a', mountain: '#2a2a38', stripe: 'rgba(215,215,245,.6)',
+      dimMountain: '#15151f', dimStripe: 'rgba(150,150,170,.5)',
+    };
+  return {
+    plain: variable('--plain-bg', fallback.plain),
+    plainText: variable('--plain-text', fallback.plainText),
+    city: variable('--city-bg', fallback.city),
+    cityText: variable('--city-text', fallback.cityText),
+    fog: variable('--fog-bg', fallback.fog),
+    board: variable('--board-bg', fallback.board),
+    mountain: variable('--mountain-bg', fallback.mountain),
+    stripe: variable('--mountain-stripe', fallback.stripe),
+    dimMountain: variable('--dim-mountain-bg', fallback.dimMountain),
+    dimStripe: variable('--dim-mountain-stripe', fallback.dimStripe),
+  };
+}
+
+function stripeTile(ctx, x, y, w, h, radius, fill, stripe) {
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.fillStyle = fill;
+  ctx.fill();
   ctx.save();
-  ctx.translate(cx - size / 2, cy - size / 2);
-  ctx.scale(size / 24, size / 24);
-  ctx.strokeStyle = color;
-  ctx.lineWidth = 2.2;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(3.5, 8);
-  ctx.lineTo(8, 11.5);
-  ctx.lineTo(12, 4.8);
-  ctx.lineTo(16, 11.5);
-  ctx.lineTo(20.5, 8);
-  ctx.lineTo(18.8, 19);
-  ctx.lineTo(5.2, 19);
-  ctx.closePath();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.clip();
+  ctx.strokeStyle = stripe;
+  ctx.lineWidth = Math.max(1, Math.min(2, w * 0.055));
+  for (let p = x - h; p < x + w + h; p += Math.max(6, w * 0.34)) {
+    ctx.beginPath();
+    ctx.moveTo(p, y + h);
+    ctx.lineTo(p + h, y);
+    ctx.stroke();
+  }
+  ctx.restore();
+  roundRect(ctx, x, y, w, h, radius);
+  ctx.strokeStyle = 'rgba(0,0,0,.5)';
+  ctx.lineWidth = 0.7;
   ctx.stroke();
-  ctx.restore();
 }
 
-function drawCity(ctx, cx, cy, size, color) {
+function strokeInset(ctx, x, y, w, h, inset, color, lineWidth, radius = 3) {
+  const safeInset = Math.min(inset, Math.max(0, Math.min(w, h) / 2 - 0.5));
+  roundRect(ctx, x + safeInset, y + safeInset, w - safeInset * 2, h - safeInset * 2, Math.max(0.5, radius - safeInset));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.stroke();
+}
+
+function drawCityTag(ctx, x, y, size, color) {
   ctx.save();
-  ctx.translate(cx - size / 2, cy - size / 2);
-  ctx.scale(size / 24, size / 24);
+  ctx.font = `900 ${size}px ${FONT_STACK}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
   ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.moveTo(4, 20);
-  ctx.lineTo(4, 8);
-  ctx.lineTo(8, 8);
-  ctx.lineTo(8, 11);
-  ctx.lineTo(10.4, 11);
-  ctx.lineTo(10.4, 8);
-  ctx.lineTo(15.6, 8);
-  ctx.lineTo(15.6, 11);
-  ctx.lineTo(18, 11);
-  ctx.lineTo(18, 8);
-  ctx.lineTo(22, 8);
-  ctx.lineTo(22, 20);
-  ctx.closePath();
-  ctx.fill();
+  ctx.shadowColor = 'rgba(0,0,0,.9)';
+  ctx.shadowBlur = Math.max(1, size * 0.12);
+  ctx.fillText('◆', x, y);
   ctx.restore();
 }
 
-function drawMountain(ctx, x, y, w, h) {
-  const cx = x + w / 2;
-  const base = y + h * 0.83;
+function drawGeneralTag(ctx, x, y, size, color) {
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(x + w * 0.18, base);
-  ctx.lineTo(cx - w * 0.04, y + h * 0.23);
-  ctx.lineTo(x + w * 0.84, base);
-  ctx.closePath();
-  ctx.fillStyle = '#17253a';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(cx - w * 0.31, base);
-  ctx.lineTo(cx - w * 0.19, y + h * 0.43);
-  ctx.lineTo(cx + w * 0.22, base);
-  ctx.closePath();
-  ctx.fillStyle = '#223651';
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(cx - w * 0.04, y + h * 0.23);
-  ctx.lineTo(cx - w * 0.15, y + h * 0.47);
-  ctx.lineTo(cx + w * 0.01, y + h * 0.4);
-  ctx.lineTo(cx + w * 0.1, y + h * 0.51);
-  ctx.closePath();
-  ctx.fillStyle = '#425c80';
-  ctx.globalAlpha = 0.62;
-  ctx.fill();
+  ctx.font = `900 ${size}px ${FONT_STACK}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = color;
+  ctx.shadowColor = 'rgba(0,0,0,.9)';
+  ctx.shadowBlur = Math.max(1, size * 0.12);
+  ctx.fillText('★', x, y);
   ctx.restore();
+}
+
+function ensurePulseStyle() {
+  const styleId = 'generals-board-pulse-style';
+  if (document.getElementById(styleId)) return;
+  const style = document.createElement('style');
+  style.id = styleId;
+  style.textContent = `
+    @keyframes generalsBoardGeneralPulse {
+      0%, 100% { opacity: .72; }
+      50% { opacity: 1; }
+    }
+    .generals-board-general-pulse {
+      position: absolute;
+      box-sizing: border-box;
+      border: 0;
+      border-radius: 3px;
+      pointer-events: none;
+      box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255,255,255,.84);
+      animation: generalsBoardGeneralPulse 1.6s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .generals-board-general-pulse { animation: none; opacity: .82; }
+    }
+  `;
+  (document.head || document.documentElement).appendChild(style);
 }
 
 /**
@@ -118,11 +167,104 @@ export function createBoard(canvas, { onPick }) {
   let view = null;
   let selected = null;
   let cursor = null;
-  let hovered = -1;
   let metrics = null;
   let raf = 0;
   let lastKey = '';
   let zoom = 1;
+  let palette = null;
+  let paletteSignature = '';
+  let layoutKey = '';
+  let emptyLayoutKey = '';
+  let pulseLayer = null;
+  const pulseNodes = new Map();
+  let pulseGeneralKey = '';
+  let pulseLayoutKey = '';
+  let pulseVisible = false;
+  let pulsePosition = { left: 0, top: 0 };
+
+  function themeSignature() {
+    const root = canvas.closest?.('.ga');
+    return [
+      root?.className || '', root?.dataset?.theme || '',
+      document.body?.className || '', document.documentElement?.dataset?.theme || '',
+    ].join('|');
+  }
+
+  function currentPalette() {
+    const signature = themeSignature();
+    if (!palette || paletteSignature !== signature) {
+      palette = paletteFor(canvas);
+      paletteSignature = signature;
+    }
+    return palette;
+  }
+
+  function getPulseLayer() {
+    if (pulseLayer) return pulseLayer;
+    const parent = canvas.parentElement;
+    if (!parent) return null;
+    ensurePulseStyle();
+    if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+    pulseLayer = document.createElement('div');
+    pulseLayer.className = 'generals-board-pulse-layer';
+    pulseLayer.setAttribute('aria-hidden', 'true');
+    pulseLayer.style.position = 'absolute';
+    pulseLayer.style.pointerEvents = 'none';
+    pulseLayer.style.zIndex = '2';
+    parent.appendChild(pulseLayer);
+    return pulseLayer;
+  }
+
+  function syncPulseOverlay(generalIndices = []) {
+    const layer = getPulseLayer();
+    if (!layer) return;
+    if (!view || !metrics || !Array.isArray(view.grid) || !view.grid.length
+      || view.phase === 'waiting' || view.phase === 'ended') {
+      layer.hidden = true;
+      for (const node of pulseNodes.values()) node.hidden = true;
+      pulseVisible = false;
+      pulseGeneralKey = '';
+      return;
+    }
+    const generalKey = generalIndices.join(',');
+    const nextLayoutKey = `${metrics.width}x${metrics.height}@${pulsePosition.left},${pulsePosition.top}`;
+    const layoutChanged = pulseLayoutKey !== nextLayoutKey;
+    const generalSetChanged = pulseGeneralKey !== generalKey;
+    if (pulseVisible && !layoutChanged && !generalSetChanged) return;
+    layer.hidden = false;
+    pulseVisible = true;
+    if (layoutChanged) {
+      layer.style.left = `${pulsePosition.left}px`;
+      layer.style.top = `${pulsePosition.top}px`;
+      layer.style.width = `${metrics.width}px`;
+      layer.style.height = `${metrics.height}px`;
+      pulseLayoutKey = nextLayoutKey;
+    }
+    if (generalSetChanged) pulseGeneralKey = generalKey;
+    const visible = generalSetChanged ? new Set(generalIndices) : null;
+    for (const index of generalIndices) {
+      const m = tileMetrics(index);
+      if (!m) continue;
+      let node = pulseNodes.get(index);
+      if (!node) {
+        node = document.createElement('div');
+        node.className = 'generals-board-general-pulse';
+        node.setAttribute('aria-hidden', 'true');
+        layer.appendChild(node);
+        pulseNodes.set(index, node);
+      }
+      node.hidden = false;
+      node.style.left = `${m.x}px`;
+      node.style.top = `${m.y}px`;
+      node.style.width = `${m.w}px`;
+      node.style.height = `${m.h}px`;
+    }
+    if (visible) {
+      for (const [index, node] of pulseNodes) {
+        if (!visible.has(index)) node.hidden = true;
+      }
+    }
+  }
 
   function queueDraw() {
     if (raf) return;
@@ -136,59 +278,59 @@ export function createBoard(canvas, { onPick }) {
     if (!metrics || index < 0 || index >= metrics.w * metrics.h) return null;
     const col = index % metrics.w;
     const row = Math.floor(index / metrics.w);
-    const x = metrics.pad + col * metrics.cw;
-    const y = metrics.pad + row * metrics.ch;
-    return { x, y, w: metrics.cw, h: metrics.ch, col, row };
+    const step = metrics.cell + metrics.gap;
+    return {
+      x: metrics.pad + col * step,
+      y: metrics.pad + row * step,
+      w: metrics.cell,
+      h: metrics.cell,
+      col,
+      row,
+    };
   }
 
   function indexAt(clientX, clientY) {
     if (!view || !metrics || !view.w || !view.h) return -1;
     const rect = canvas.getBoundingClientRect();
-    const px = clientX - rect.left;
-    const py = clientY - rect.top;
-    const col = Math.floor((px - metrics.pad) / metrics.cw);
-    const row = Math.floor((py - metrics.pad) / metrics.ch);
+    const px = clientX - rect.left - metrics.pad;
+    const py = clientY - rect.top - metrics.pad;
+    const step = metrics.cell + metrics.gap;
+    const col = Math.floor(px / step);
+    const row = Math.floor(py / step);
     if (col < 0 || row < 0 || col >= view.w || row >= view.h) return -1;
+    const withinX = px - col * step;
+    const withinY = py - row * step;
+    if (withinX > metrics.cell || withinY > metrics.cell) return -1;
     return row * view.w + col;
   }
 
-  canvas.addEventListener('pointermove', (event) => {
-    if (!view) return;
-    const next = indexAt(event.clientX, event.clientY);
-    if (next !== hovered) {
-      hovered = next;
-      queueDraw();
-    }
-  });
-  canvas.addEventListener('pointerleave', () => {
-    if (hovered !== -1) {
-      hovered = -1;
-      queueDraw();
-    }
-  });
   canvas.addEventListener('click', (event) => {
     if (!view) return;
     const index = indexAt(event.clientX, event.clientY);
     if (index >= 0) onPick(index, event);
   });
-  window.addEventListener('resize', queueDraw);
+  window.addEventListener('resize', () => {
+    lastKey = '';
+    palette = null;
+    paletteSignature = '';
+    layoutKey = '';
+    emptyLayoutKey = '';
+    queueDraw();
+  });
 
-  /**
-   * 更新要画的视图。只有视图 / 选中格变化时才重绘，悬停由内部事件触发。
-   * 传入 null 会清掉旧棋盘，避免对局切换时闪回上一局。
-   */
+  /** 更新棋盘快照；重复快照只保留一次 rAF 绘制。 */
   function setState(nextView, nextSelected, nextCursor) {
     const prevKey = lastKey;
     view = nextView && nextView.w > 0 && nextView.h > 0 ? nextView : null;
     selected = Number.isInteger(nextSelected) ? nextSelected : null;
     cursor = Number.isInteger(nextCursor) ? nextCursor : null;
     if (view) {
-      const ratio = `${view.w} / ${view.h}`;
-      if (canvas.style.aspectRatio !== ratio) canvas.style.aspectRatio = ratio;
-      const markKey = Array.isArray(view.marks) ? view.marks.map((m) => `${m.cell}:${m.color}`).join(',') : '';
-      const queueKey = Array.isArray(view.me?.queue) ? view.me.queue.map((op) => Number.isInteger(op?.from) ? op.from : -1).join(',') : '';
-      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${selected}|${cursor}|${markKey}|${queueKey}`;
-      // 同一张快照（例如聊天、窗口事件或本地输入合并）不重复渲染整张棋盘。
+      emptyLayoutKey = '';
+      const markKey = Array.isArray(view.marks)
+        ? view.marks.map((m) => `${m.cell}:${m.color}`).join(',') : '';
+      const queueKey = Array.isArray(view.me?.queue)
+        ? view.me.queue.map((op) => `${op?.from ?? -1}>${op?.to ?? -1}`).join(',') : '';
+      lastKey = `${view.round}|${view.tick}|${view.phase}|${view.w}|${view.h}|${selected}|${cursor}|${markKey}|${queueKey}`;
       if (lastKey === prevKey) return;
     } else {
       lastKey = '';
@@ -198,37 +340,35 @@ export function createBoard(canvas, { onPick }) {
 
   function refresh() {
     lastKey = '';
+    palette = null;
+    paletteSignature = '';
+    layoutKey = '';
     queueDraw();
   }
 
-  /** zoom=1 为「适应」整幅铺满；放大后由外层滚动容器承担滚动与拖动平移。 */
+  /** zoom=1 按原版 fit；放大后滚动容器负责滚动和平移。 */
   function setZoom(next) {
     const value = Number(next);
     if (!Number.isFinite(value)) return;
     zoom = Math.max(0.5, Math.min(4, value));
-    canvas.style.width = Math.abs(zoom - 1) < 0.001 ? '100%' : `${Math.round(zoom * 10000) / 100}%`;
     lastKey = '';
+    layoutKey = '';
     queueDraw();
   }
 
-  /** 把某格滚到滚动容器中央（键盘找主城 / 缩放后保持视野）。 */
+  /** 把目标格滚到滚动容器中央。坐标直接取当前布局，和命中测试保持一致。 */
   function revealCell(index, smooth = false) {
     if (!view || !Number.isInteger(index) || index < 0 || index >= view.w * view.h) return;
     const scroller = canvas.parentElement;
     if (!scroller) return;
     requestAnimationFrame(() => {
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (!w || !h) return;
+      if (!metrics || metrics.w !== view.w || metrics.h !== view.h) layout(view.w, view.h);
+      const m = tileMetrics(index);
+      if (!m) return;
       const cr = canvas.getBoundingClientRect();
       const sr = scroller.getBoundingClientRect();
-      const pad = Math.max(6, Math.min(12, w * 0.012));
-      const cw = (w - pad * 2) / view.w;
-      const ch = (h - pad * 2) / view.h;
-      const col = index % view.w;
-      const row = Math.floor(index / view.w);
-      const left = scroller.scrollLeft + (cr.left - sr.left) + pad + (col + 0.5) * cw;
-      const top = scroller.scrollTop + (cr.top - sr.top) + pad + (row + 0.5) * ch;
+      const left = scroller.scrollLeft + cr.left - sr.left + m.x + m.w / 2;
+      const top = scroller.scrollTop + cr.top - sr.top + m.y + m.h / 2;
       scroller.scrollTo({
         left: Math.max(0, left - scroller.clientWidth / 2),
         top: Math.max(0, top - scroller.clientHeight / 2),
@@ -237,344 +377,267 @@ export function createBoard(canvas, { onPick }) {
     });
   }
 
-  function draw() {
+  /** 返回格子中心的 viewport 坐标，供 E2E/辅助操作读取，不改变状态。 */
+  function getCellClientPoint(index) {
+    if (!view || !metrics || !Number.isInteger(index)) return null;
+    const m = tileMetrics(index);
+    if (!m) return null;
     const rect = canvas.getBoundingClientRect();
-    if (rect.width < 2) return;
-    const ctx = canvas.getContext('2d');
-    const cssW = rect.width;
-    // 放大到 4 倍时 CSS 画布可达数千像素；限制背板最长边，避免高分屏上分配过大的位图。
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.5, 4096 / Math.max(1, cssW)));
+    return {
+      x: rect.left + m.x + m.w / 2,
+      y: rect.top + m.y + m.h / 2,
+      left: rect.left + m.x,
+      top: rect.top + m.y,
+      width: m.w,
+      height: m.h,
+    };
+  }
 
+  function layout(w, h) {
+    const scroller = canvas.parentElement;
+    const viewportW = Math.max(0, scroller?.clientWidth || canvas.clientWidth || 0);
+    const viewportH = Math.max(0, scroller?.clientHeight || (window.innerHeight || 800) - 150);
+    const availW = Math.max(0, viewportW - 16);
+    const availH = Math.max(320, viewportH - 16);
+    if (availW < 2) return null;
+    // board-viewport is a centered flex box with 8px padding and a 1px border;
+    // client dimensions already include the padding, so these offsets match the
+    // canvas position without reading offsetLeft/offsetTop after style writes.
+    const nextLayoutKey = `${w}x${h}@${zoom}|${availW}x${availH}|${viewportW}x${viewportH}`;
+    if (metrics && layoutKey === nextLayoutKey) return metrics;
+    // Fit against the viewport content box so its own padding cannot create
+    // scrollbars at 100% or hide the leading edge when zoomed.
+    const fitW = Math.floor((availW - 2 * BOARD_PAD - (w - 1) * CELL_GAP) / w);
+    const fitH = Math.floor((availH - 2 * BOARD_PAD - (h - 1) * CELL_GAP) / h);
+    const fit = Math.max(4, Math.min(fitW, fitH));
+    const cell = Math.max(4, Math.min(200, Math.round(fit * zoom)));
+    const width = 2 * BOARD_PAD + w * cell + (w - 1) * CELL_GAP;
+    const height = 2 * BOARD_PAD + h * cell + (h - 1) * CELL_GAP;
+    const widthStyle = `${width}px`;
+    const heightStyle = `${height}px`;
+    const marginStyle = 'auto';
+    if (canvas.style.width !== widthStyle) canvas.style.width = widthStyle;
+    if (canvas.style.height !== heightStyle) canvas.style.height = heightStyle;
+    if (canvas.style.aspectRatio !== `${width} / ${height}`) canvas.style.aspectRatio = `${width} / ${height}`;
+    if (canvas.style.borderRadius !== '8px') canvas.style.borderRadius = '8px';
+    if (canvas.style.margin !== marginStyle) canvas.style.margin = marginStyle;
+    metrics = { pad: BOARD_PAD, gap: CELL_GAP, cell, w, h, width, height };
+    emptyLayoutKey = '';
+    layoutKey = nextLayoutKey;
+    pulsePosition = {
+      left: 8 + Math.max(0, (viewportW - 16 - width) / 2),
+      top: 8 + Math.max(0, (viewportH - 16 - height) / 2),
+    };
+    return { width, height };
+  }
+
+  function drawNumber(ctx, text, x, y, size) {
+    ctx.fillStyle = '#fff';
+    ctx.shadowBlur = 1.1;
+    ctx.font = `700 ${size}px ${FONT_STACK}`;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 0;
+  }
+
+  function draw() {
+    const p = currentPalette();
     if (!view) {
-      const h = Math.max(140, cssW / 1.875);
-      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(h * dpr)) {
-        canvas.width = Math.round(cssW * dpr);
-        canvas.height = Math.round(h * dpr);
+      const width = Math.max(2, canvas.parentElement?.clientWidth || canvas.clientWidth || 2);
+      const height = Math.max(140, width / 1.875);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextEmptyLayoutKey = `${width}x${height}@${dpr}`;
+      if (emptyLayoutKey !== nextEmptyLayoutKey) {
+        canvas.style.width = '100%';
+        canvas.style.height = `${height}px`;
+        canvas.style.aspectRatio = '1.875';
+        canvas.style.borderRadius = '8px';
+        canvas.style.margin = '0';
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        emptyLayoutKey = nextEmptyLayoutKey;
       }
+      const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cssW, h);
-      ctx.fillStyle = '#09111f';
-      ctx.fillRect(0, 0, cssW, h);
+      ctx.fillStyle = p.board;
+      ctx.fillRect(0, 0, width, height);
       metrics = null;
+      syncPulseOverlay();
       return;
     }
 
-    const w = view.w;
-    const h = view.h;
-    const cssH = cssW * h / w;
+    const layoutSize = layout(view.w, view.h);
+    if (!layoutSize) return;
+    const { width: cssW, height: cssH } = layoutSize;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.5, 4096 / Math.max(cssW, cssH)));
     const pixelW = Math.max(1, Math.round(cssW * dpr));
     const pixelH = Math.max(1, Math.round(cssH * dpr));
     if (canvas.width !== pixelW || canvas.height !== pixelH) {
       canvas.width = pixelW;
       canvas.height = pixelH;
     }
+    const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-
-    const bg = ctx.createLinearGradient(0, 0, cssW, cssH);
-    bg.addColorStop(0, '#0c182b');
-    bg.addColorStop(0.52, '#091321');
-    bg.addColorStop(1, '#08101b');
-    ctx.fillStyle = bg;
+    ctx.fillStyle = p.board;
     ctx.fillRect(0, 0, cssW, cssH);
-
-    const pad = Math.max(6, Math.min(12, cssW * 0.012));
-    const cw = (cssW - pad * 2) / w;
-    const ch = (cssH - pad * 2) / h;
-    const gap = Math.max(1.1, Math.min(2.7, Math.min(cw, ch) * 0.105));
-    metrics = { pad, cw, ch, w, h };
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,.9)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0.5;
 
     const players = Array.isArray(view.players) ? view.players : [];
     const me = view.me || null;
-    const myPlayer = me ? players.find((p) => p.id === me.id) : null;
-    const myColor = myPlayer?.color?.hex || '#6f96ff';
     const queue = Array.isArray(me?.queue) ? me.queue : [];
-    const queuedSources = new Set(queue.map((op) => op.from));
     const canAct = Boolean(me?.canAct);
     const selectedValid = canAct && selected != null && selected >= 0 && selected < view.grid.length;
-    const cursorValid = canAct && cursor != null && cursor >= 0 && cursor < view.grid.length;
+    const selectedTile = selectedValid ? view.grid[selected] : null;
+    const selectedIsPassable = Array.isArray(selectedTile);
+    const neighbors = [];
+    if (selectedValid && selectedIsPassable) {
+      const col = selected % view.w;
+      const row = Math.floor(selected / view.w);
+      if (col > 0) neighbors.push(selected - 1);
+      if (col < view.w - 1) neighbors.push(selected + 1);
+      if (row > 0) neighbors.push(selected - view.w);
+      if (row < view.h - 1) neighbors.push(selected + view.w);
+    }
 
-    for (let index = 0; index < view.grid.length; index++) {
+    const step = metrics.cell + metrics.gap;
+    const generalIndices = [];
+    const gridLength = Math.min(view.grid.length, view.w * view.h);
+    for (let index = 0; index < gridLength; index++) {
+      const col = index % view.w;
+      const row = Math.floor(index / view.w);
+      const tx = metrics.pad + col * step;
+      const ty = metrics.pad + row * step;
+      const tw = metrics.cell;
+      const th = metrics.cell;
+      const radius = Math.min(3, tw * 0.12);
       const tile = view.grid[index];
-      const col = index % w;
-      const row = Math.floor(index / w);
-      const tx = pad + col * cw + gap / 2;
-      const ty = pad + row * ch + gap / 2;
-      const tw = cw - gap;
-      const th = ch - gap;
-      const rad = Math.min(5.2, tw * 0.24);
-
       if (!Array.isArray(tile)) {
-        const type = Number(tile);
-        if (type === TILE.FOG) {
-          roundRect(ctx, tx, ty, tw, th, rad);
-          ctx.fillStyle = '#07111e';
+        if (Number(tile) === TILE.MOUNTAIN) {
+          stripeTile(ctx, tx, ty, tw, th, radius, p.mountain, p.stripe);
+        } else if (Number(tile) === TILE.SILHOUETTE) {
+          stripeTile(ctx, tx, ty, tw, th, radius, p.dimMountain, p.dimStripe);
+        } else {
+          roundRect(ctx, tx, ty, tw, th, radius);
+          ctx.fillStyle = p.fog;
           ctx.fill();
-          ctx.strokeStyle = 'rgba(132, 155, 205, 0.065)';
+          ctx.strokeStyle = 'rgba(60,60,90,.35)';
           ctx.lineWidth = 0.7;
           ctx.stroke();
-        } else if (type === TILE.SILHOUETTE) {
-          roundRect(ctx, tx, ty, tw, th, rad);
-          ctx.fillStyle = '#0b1627';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(151, 176, 225, 0.10)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-          const sz = Math.min(tw, th) * 0.17;
-          ctx.save();
-          ctx.translate(tx + tw / 2, ty + th / 2);
-          ctx.rotate(Math.PI / 4);
-          ctx.fillStyle = 'rgba(151, 176, 225, 0.13)';
-          ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
-          ctx.restore();
-        } else if (type === TILE.MOUNTAIN) {
-          roundRect(ctx, tx, ty, tw, th, rad);
-          ctx.fillStyle = '#0e192b';
-          ctx.fill();
-          ctx.strokeStyle = 'rgba(160, 184, 229, 0.08)';
-          ctx.lineWidth = 0.7;
-          ctx.stroke();
-          drawMountain(ctx, tx, ty, tw, th);
         }
         continue;
       }
 
-      const type = tile[0];
+      const type = Number(tile[0]);
       const army = Number(tile[1]) || 0;
       const ownerIdx = tile[2];
       const owner = Number.isInteger(ownerIdx) && ownerIdx >= 0 ? players[ownerIdx] : null;
-      const ownerHex = owner?.color?.hex || '#6f96ff';
-      const isOwn = Boolean(owner && me && owner.id === me.id);
-      const isGeneral = type === TILE.GENERAL;
+      const ownerHex = owner?.color?.hex || '';
       const isCity = type === TILE.CITY;
+      const isGeneral = type === TILE.GENERAL;
+      if (isGeneral) generalIndices.push(index);
+      roundRect(ctx, tx, ty, tw, th, radius);
+      ctx.fillStyle = ownerHex || (isCity || isGeneral ? p.city : p.plain);
+      ctx.fill();
 
-      roundRect(ctx, tx, ty, tw, th, rad);
-      if (owner) {
-        ctx.fillStyle = ownerHex;
-        ctx.fill();
-        if (isCity) {
-          ctx.fillStyle = 'rgba(255, 201, 104, 0.18)';
-          ctx.fill();
-        }
-        ctx.strokeStyle = isGeneral
-          ? 'rgba(255, 244, 190, 0.96)'
-          : isCity ? 'rgba(255, 211, 119, 0.92)' : rgba('#ffffff', 0.18);
-        ctx.lineWidth = isGeneral
-          ? Math.min(2.1, Math.max(1.2, tw * 0.075))
-          : isCity ? Math.min(1.6, Math.max(0.95, tw * 0.06)) : 0.65;
-        ctx.stroke();
-        if (isGeneral) {
-          ctx.save();
-          ctx.shadowColor = 'rgba(255, 214, 114, 0.72)';
-          ctx.shadowBlur = Math.max(3, Math.min(10, tw * 0.35));
-          drawCrown(ctx, tx + tw / 2, ty + th / 2, Math.min(tw, th) * 0.78, '#fff0b0');
-          ctx.restore();
-          roundRect(ctx, tx + 1.5, ty + 1.5, tw - 3, th - 3, Math.max(1, rad - 1.5));
-          ctx.strokeStyle = 'rgba(255, 231, 157, 0.48)';
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        } else if (isCity) {
-          roundRect(ctx, tx + 1.4, ty + 1.4, tw - 2.8, th - 2.8, Math.max(1, rad - 1.4));
-          ctx.strokeStyle = 'rgba(255, 238, 178, 0.48)';
-          ctx.lineWidth = 0.75;
-          ctx.stroke();
-          ctx.save();
-          ctx.shadowColor = 'rgba(255, 211, 119, 0.48)';
-          ctx.shadowBlur = Math.max(2, Math.min(7, tw * 0.24));
-          drawCity(ctx, tx + tw / 2, ty + th * 0.51, Math.min(tw, th) * 0.72, '#fff0b0');
-          ctx.restore();
-        }
-      } else if (isCity) {
-        ctx.fillStyle = '#3e3420';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 211, 119, 0.92)';
-        ctx.lineWidth = Math.max(1, Math.min(1.6, tw * 0.065));
-        ctx.stroke();
-        roundRect(ctx, tx + 1.5, ty + 1.5, tw - 3, th - 3, Math.max(1, rad - 1.5));
-        ctx.strokeStyle = 'rgba(255, 236, 171, 0.44)';
-        ctx.lineWidth = 0.75;
-        ctx.stroke();
-        ctx.save();
-        ctx.shadowColor = 'rgba(255, 201, 104, 0.72)';
-        ctx.shadowBlur = Math.max(3, Math.min(9, tw * 0.32));
-        drawCity(ctx, tx + tw / 2, ty + th * 0.51, Math.min(tw, th) * 0.78, '#ffd477');
-        ctx.restore();
+      if (owner && isCity) {
+        strokeInset(ctx, tx, ty, tw, th, Math.max(1, tw * 0.055), '#fff5d0', Math.max(1.2, tw * 0.07), radius);
+        strokeInset(ctx, tx, ty, tw, th, Math.max(2.8, tw * 0.12), 'rgba(0,0,0,.38)', Math.max(0.7, tw * 0.035), radius);
+      } else if (owner && isGeneral) {
+        strokeInset(ctx, tx, ty, tw, th, Math.max(0.9, tw * 0.045), '#fff', Math.max(1.1, tw * 0.07), radius);
+        strokeInset(ctx, tx, ty, tw, th, Math.max(2.7, tw * 0.13), 'rgba(0,0,0,.42)', Math.max(0.8, tw * 0.04), radius);
+        strokeInset(ctx, tx, ty, tw, th, Math.max(4.1, tw * 0.18), '#fff', Math.max(0.7, tw * 0.04), radius);
       } else {
-        ctx.fillStyle = '#0c1a2d';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(156, 180, 227, 0.075)';
+        ctx.strokeStyle = owner ? OWNED_CELL_STROKE : 'rgba(255,255,255,.12)';
         ctx.lineWidth = 0.65;
         ctx.stroke();
       }
 
-      if (owner || type === TILE.CITY) {
+      if (isGeneral) {
+        drawGeneralTag(ctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.38, '#fff');
+      } else if (isCity) {
+        drawCityTag(ctx, tx + Math.max(1.5, tw * 0.07), ty + Math.max(1, tw * 0.045), tw * 0.34, '#fff');
+      }
+      if (army > 0) {
         const text = String(army);
-        let fontSize = Math.min(13.2, Math.max(8.2, Math.min(tw, th) * 0.5));
-        if (text.length >= 4) fontSize *= 0.69;
-        else if (text.length === 3) fontSize *= 0.84;
-        ctx.font = `750 ${fontSize}px ${FONT_STACK}`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillStyle = owner ? '#07111c' : '#ffe1a1';
-        ctx.fillText(text, tx + tw / 2, ty + th / 2 + 0.6);
-      }
-      if (isOwn && isGeneral) {
-        ctx.fillStyle = myColor;
-        // 主城边界留白，方便在混战中一眼定位自己的老巢。
-        ctx.strokeStyle = 'rgba(255,255,255,.47)';
-        ctx.lineWidth = 0.8;
-        roundRect(ctx, tx + 0.9, ty + 0.9, tw - 1.8, th - 1.8, Math.max(1, rad - 1));
-        ctx.stroke();
+        const ratio = text.length >= 5 ? 0.23 : text.length === 4 ? 0.30 : text.length === 3 ? 0.38 : 0.50;
+        const fontSize = Math.max(5, tw * ratio);
+        drawNumber(ctx, text, tx + tw / 2, ty + th * 0.63, fontSize);
       }
     }
 
-    // 可走的相邻格：只提示范围，不把目标格的兵力 / 归属透露出来。
-    if (selectedValid) {
-      const col = selected % w;
-      const row = Math.floor(selected / w);
-      const candidates = [];
-      if (col > 0) candidates.push(selected - 1);
-      if (col < w - 1) candidates.push(selected + 1);
-      if (row > 0) candidates.push(selected - w);
-      if (row < h - 1) candidates.push(selected + w);
-      for (const index of candidates) {
-        const tile = view.grid[index];
-        if (tile === TILE.MOUNTAIN || tile === TILE.FOG || tile === TILE.SILHOUETTE) continue;
-        if (Number.isInteger(tile)) continue;
-        const m = tileMetrics(index);
-        if (!m) continue;
-        const tx = m.x + gap / 2;
-        const ty = m.y + gap / 2;
-        const tw = cw - gap;
-        const th = ch - gap;
-        roundRect(ctx, tx + 0.8, ty + 0.8, tw - 1.6, th - 1.6, Math.min(4.3, tw * 0.2));
-        ctx.fillStyle = 'rgba(215, 255, 122, 0.045)';
-        ctx.fill();
-        ctx.strokeStyle = hovered === index || (cursorValid && cursor === index) ? 'rgba(215, 255, 122, 0.72)' : 'rgba(215, 255, 122, 0.31)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
+    // 原版把箭头画在队列目标格，而不是源头格。
+    const queueTargets = new Map();
+    for (const op of queue) {
+      if (!Number.isInteger(op?.from) || !Number.isInteger(op?.to)) continue;
+      if (queueTargets.has(op.to)) continue;
+      const delta = op.to - op.from;
+      queueTargets.set(op.to, delta === 1 ? '→' : delta === -1 ? '←' : delta === view.w ? '↓' : delta === -view.w ? '↑' : '·');
     }
-
-    if (selectedValid) {
-      const m = tileMetrics(selected);
-      if (m) {
-        const tx = m.x + gap / 2;
-        const ty = m.y + gap / 2;
-        const tw = cw - gap;
-        const th = ch - gap;
-        ctx.save();
-        ctx.shadowColor = 'rgba(215, 255, 122, 0.6)';
-        ctx.shadowBlur = 11;
-        roundRect(ctx, tx + 0.8, ty + 0.8, tw - 1.6, th - 1.6, Math.min(4.5, tw * 0.22));
-        ctx.strokeStyle = '#d7ff7a';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // 已经排入队列的源头：右上角的一个小光点。
-    for (const index of queuedSources) {
+    for (const [index, arrow] of queueTargets) {
       const m = tileMetrics(index);
-      if (!m) continue;
-      const tx = m.x + gap / 2;
-      const ty = m.y + gap / 2;
-      const tw = cw - gap;
-      const th = ch - gap;
-      ctx.beginPath();
-      ctx.arc(tx + tw - Math.min(4, tw * 0.19), ty + Math.min(4, th * 0.19), Math.max(1.3, Math.min(2.2, tw * 0.085)), 0, Math.PI * 2);
-      ctx.fillStyle = '#efffc7';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(7, 17, 28, 0.6)';
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
+      if (!m || view.grid[index] === TILE.MOUNTAIN) continue;
+      ctx.save();
+      ctx.font = `700 ${Math.max(8, m.w * 0.62)}px ${FONT_STACK}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,225,180,.75)';
+      ctx.shadowColor = 'rgba(0,0,0,.8)';
+      ctx.shadowBlur = 1.5;
+      ctx.fillText(arrow, m.x + m.w / 2, m.y + m.h / 2);
+      ctx.restore();
     }
 
-    // 原版右键标记：上右角的小圆点，带同色光晕，10 秒后自动消失。
-    const marks = Array.isArray(view.marks) ? view.marks : [];
-    for (const mark of marks) {
-      if (!mark || !Number.isInteger(mark.cell) || mark.cell < 0 || mark.cell >= view.grid.length) continue;
+    // 右键标记：原版位置是格子右上角的小圆点。
+    for (const mark of Array.isArray(view.marks) ? view.marks : []) {
+      if (!mark || !Number.isInteger(mark.cell)) continue;
       const m = tileMetrics(mark.cell);
       if (!m) continue;
-      const tx = m.x + gap / 2;
-      const ty = m.y + gap / 2;
-      const tw = cw - gap;
-      const th = ch - gap;
-      const color = /^#[0-9a-f]{6}$/i.test(String(mark.color || '')) ? mark.color : '#f8fbff';
-      const radius = Math.max(1.6, Math.min(3.2, Math.min(tw, th) * 0.115));
-      const cx = tx + tw - Math.min(5, tw * 0.2);
-      const cy = ty + Math.min(5, th * 0.2);
-      ctx.save();
-      ctx.shadowColor = color;
-      ctx.shadowBlur = Math.max(6, Math.min(14, tw * 0.22));
+      const color = /^#[0-9a-f]{6}$/i.test(String(mark.color || '')) ? mark.color : '#fff';
+      const radius = Math.max(1.6, Math.min(3.2, m.w * 0.115));
+      const cx = m.x + m.w - Math.min(5, m.w * 0.2);
+      const cy = m.y + Math.min(5, m.h * 0.2);
       ctx.beginPath();
       ctx.arc(cx, cy, radius, 0, Math.PI * 2);
       ctx.fillStyle = color;
       ctx.fill();
-      ctx.restore();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(5, 12, 24, 0.75)';
+      ctx.strokeStyle = 'rgba(5,12,24,.75)';
       ctx.lineWidth = Math.max(0.8, radius * 0.35);
       ctx.stroke();
     }
 
-    // 鼠标悬停描边；不改变任何格的可见信息。
-    if (hovered >= 0 && hovered < view.grid.length && hovered !== selected) {
-      const m = tileMetrics(hovered);
-      if (m) {
-        const tx = m.x + gap / 2;
-        const ty = m.y + gap / 2;
-        const tw = cw - gap;
-        const th = ch - gap;
-        roundRect(ctx, tx + 0.75, ty + 0.75, tw - 1.5, th - 1.5, Math.min(4.5, tw * 0.22));
-        ctx.strokeStyle = 'rgba(240, 247, 255, 0.65)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-      }
+    // 经典选择/邻格描边均为白色；不绘制黄绿色取景框和自创悬停装饰。
+    for (const index of neighbors) {
+      if (!Array.isArray(view.grid[index])) continue;
+      const m = tileMetrics(index);
+      if (!m) continue;
+      strokeInset(ctx, m.x, m.y, m.w, m.h, Math.max(1, m.w * 0.045), 'rgba(255,255,255,.6)', Math.max(1.2, m.w * 0.07), Math.min(3, m.w * 0.12));
     }
-
-    // 键盘光标：四角取景框式描边，在明暗不同的领地色上都清晰可辨。
-    if (cursorValid) {
-      const m = tileMetrics(cursor);
+    if (selectedValid) {
+      const m = tileMetrics(selected);
       if (m) {
-        const tx = m.x + gap / 2;
-        const ty = m.y + gap / 2;
-        const tw = cw - gap;
-        const th = ch - gap;
-        const inset = 2.2;
-        const corner = Math.max(4, Math.min(10, Math.min(tw, th) * 0.3));
-        const left = tx + inset;
-        const right = tx + tw - inset;
-        const top = ty + inset;
-        const bottom = ty + th - inset;
         ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(left, top + corner);
-        ctx.lineTo(left, top);
-        ctx.lineTo(left + corner, top);
-        ctx.moveTo(right - corner, top);
-        ctx.lineTo(right, top);
-        ctx.lineTo(right, top + corner);
-        ctx.moveTo(right, bottom - corner);
-        ctx.lineTo(right, bottom);
-        ctx.lineTo(right - corner, bottom);
-        ctx.moveTo(left + corner, bottom);
-        ctx.lineTo(left, bottom);
-        ctx.lineTo(left, bottom - corner);
-        ctx.lineWidth = Math.max(2.8, Math.min(3.4, tw * 0.13));
-        ctx.strokeStyle = 'rgba(4, 10, 20, 0.86)';
-        ctx.stroke();
-        ctx.lineWidth = Math.max(1.5, Math.min(1.9, tw * 0.075));
-        ctx.strokeStyle = '#f8fbff';
-        ctx.stroke();
+        ctx.shadowColor = 'rgba(255,255,255,.8)';
+        ctx.shadowBlur = Math.max(4, Math.min(12, m.w * 0.35));
+        strokeInset(ctx, m.x, m.y, m.w, m.h, 1, '#fff', Math.max(1.6, m.w * 0.08), Math.min(3, m.w * 0.12));
         ctx.restore();
       }
     }
+    syncPulseOverlay(generalIndices);
   }
 
-  return { setState, refresh, queueDraw, setZoom, revealCell, indexAtClient: indexAt };
+  return {
+    setState,
+    refresh,
+    queueDraw,
+    setZoom,
+    revealCell,
+    getCellClientPoint,
+    indexAtClient: indexAt,
+  };
 }
