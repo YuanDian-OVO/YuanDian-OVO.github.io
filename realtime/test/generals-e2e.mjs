@@ -235,11 +235,35 @@ const LAYOUT_AUDIT = `(() => {
   }
   const canvas = document.getElementById('boardCanvas');
   const cr = canvas && visible(canvas) ? canvas.getBoundingClientRect() : null;
+  const panelMetrics = (selector) => {
+    const el = document.querySelector(selector);
+    if (!el || !visible(el)) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      left: Math.round(r.left), top: Math.round(r.top),
+      width: Math.round(r.width), height: Math.round(r.height),
+      clientHeight: el.clientHeight, scrollHeight: el.scrollHeight,
+      overflowY: getComputedStyle(el).overflowY,
+      children: [...el.children].map((child) => {
+        const cr = child.getBoundingClientRect();
+        return {
+          label: child.id ? '#' + child.id : child.tagName.toLowerCase() + '.' + String(child.className || '').trim().replace(/\s+/g, '.'),
+          top: Math.round(cr.top), height: Math.round(cr.height),
+          clientHeight: child.clientHeight, scrollHeight: child.scrollHeight,
+        };
+      }),
+    };
+  };
   return {
     active: active ? label(active) : '', viewportWidth: vw, viewportHeight: window.innerHeight,
     documentScrollWidth: document.documentElement.scrollWidth, documentScrollHeight: document.documentElement.scrollHeight,
     horizontalOverflow: document.documentElement.scrollWidth > vw + 1,
     outsideInteractive: outside.slice(0, 16), clipped: clipped.slice(0, 20),
+    panels: {
+      lobbyGrid: panelMetrics('.lobby-grid'), roster: panelMetrics('.roster-panel'),
+      lobbyPlayers: panelMetrics('.lobby-players'), boardViewport: panelMetrics('.board-viewport'),
+      roomInfo: panelMetrics('.room-card'),
+    },
     canvas: cr ? { left: Math.round(cr.left), top: Math.round(cr.top), width: Math.round(cr.width), height: Math.round(cr.height), bottom: Math.round(cr.bottom), right: Math.round(cr.right) } : null,
   };
 })()`;
@@ -1155,6 +1179,12 @@ try {
   report.checks['no clipped text in active screens'] = report.layouts.every((x) => x.clipped.length === 0);
   report.checks['board uses at least 40% of desktop viewport width'] = report.layouts
     .filter((x) => x.canvas).every((x) => x.canvas.width >= x.viewportWidth * 0.4);
+  report.checks['lobby roster stays within its compact viewport cap'] = report.layouts
+    .filter((x) => x.panels?.roster).every((x) => x.panels.roster.height <= x.viewportHeight * 0.53);
+  report.checks['arena info panel stays within its compact viewport cap'] = report.layouts
+    .filter((x) => x.panels?.roomInfo).every((x) => x.panels.roomInfo.height <= x.viewportHeight * 0.53);
+  report.checks['arena board viewport stays near original 52vh height'] = report.layouts
+    .filter((x) => x.panels?.boardViewport).every((x) => x.panels.boardViewport.height <= x.viewportHeight * 0.53);
   report.checks['no browser errors logged'] = report.console.every((x) => x.events.length === 0);
   report.layout = await Promise.all(browsers.filter((b) => b.name !== 'guest').map(async (b) => {
     const metrics = await snap(b);
@@ -1174,6 +1204,9 @@ try {
   report.ok = false;
   report.browserEvents = Object.fromEntries(browsers.map((b) => [b.name, b.cdp.events]));
   try {
+    report.failureState = Object.fromEntries(await Promise.all(browsers.map(async (b) => {
+      try { return [b.name, await snap(b)]; } catch (snapshotError) { return [b.name, { error: String(snapshotError) }]; }
+    })));
     await fsp.mkdir(SHOTS, { recursive: true });
     await fsp.writeFile(path.join(SHOTS, 'generals-e2e-report.json'), JSON.stringify(report, null, 2));
     for (const b of browsers) {

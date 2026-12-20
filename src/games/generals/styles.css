@@ -410,6 +410,9 @@
 .ga .roster-panel {
   display: flex;
   flex-direction: column;
+  align-self: start;
+  max-height: min(52vh, calc(100vh - 180px));
+  overflow-y: auto;
 }
 
 .ga .count-badge {
@@ -422,6 +425,8 @@
 
 .ga .lobby-players {
   min-height: 100px;
+  max-height: min(52vh, calc(100vh - 300px));
+  overflow-y: auto;
   margin: 4px 0 12px;
   padding: 0;
   list-style: none;
@@ -513,7 +518,7 @@
 
 .ga .board-viewport {
   display: flex;
-  height: calc(100vh - 150px);
+  height: min(52vh, calc(100vh - 150px));
   min-height: 360px;
   max-height: calc(100vh - 150px);
   align-items: flex-start;
@@ -600,8 +605,17 @@
 }
 
 .ga .room-card {
-  overflow: hidden;
+  align-self: start;
+  max-height: min(52vh, calc(100vh - 180px));
+  overflow-x: hidden;
+  overflow-y: auto;
   padding: 0;
+}
+
+.ga .arena-players {
+  max-height: 14vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .ga .room-summary {
@@ -609,6 +623,15 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 1px;
   background: var(--border);
+}
+
+.ga .room-status {
+  max-height: 12vh;
+  overflow-y: auto;
+}
+
+.ga .room-status:empty {
+  display: none;
 }
 
 .ga .room-summary > div {
