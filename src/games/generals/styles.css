@@ -240,6 +240,130 @@
   gap: 8px;
 }
 
+.ga #app[data-screen="landing"] .topbar,
+.ga #app[data-screen="join"] .topbar {
+  display: none;
+}
+
+.ga .simple-screen.landing {
+  grid-template-columns: minmax(0, 700px);
+  justify-content: center;
+  padding: 16px;
+}
+
+.ga .start-card {
+  width: min(700px, 94vw);
+  padding: 28px 34px 22px;
+  border-radius: 12px;
+  text-align: center;
+  box-shadow: 0 14px 42px rgba(0, 0, 0, .24);
+}
+
+.ga .start-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.ga .start-emblem {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--input-bg);
+  color: var(--title);
+}
+
+.ga .start-emblem .icon {
+  width: 27px;
+  height: 27px;
+}
+
+.ga .start-brand .kicker {
+  margin-bottom: 2px;
+  text-align: left;
+}
+
+.ga .start-brand h1 {
+  margin: 0;
+  color: var(--title);
+  font-size: 30px;
+  letter-spacing: .04em;
+}
+
+.ga .start-sub {
+  margin: 10px 0 20px;
+  color: var(--text-dim);
+}
+
+.ga .start-card > label {
+  max-width: 440px;
+  margin-right: auto;
+  margin-left: auto;
+  text-align: left;
+}
+
+.ga .start-card > .input-row,
+.ga .start-card > .start-go {
+  width: min(100%, 440px);
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.ga .start-card > .input-row .text-input {
+  padding: 10px 12px;
+  font-size: 15px;
+}
+
+.ga .start-card > .start-go {
+  min-height: 42px;
+  margin-top: 16px;
+  font-weight: 700;
+}
+
+.ga .start-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.ga .start-details > div {
+  display: grid;
+  gap: 2px;
+}
+
+.ga .start-details b {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.ga .start-details span,
+.ga .start-hint {
+  color: var(--text-dim);
+  font-size: 11px;
+}
+
+.ga .start-hint {
+  margin: 12px 0 4px;
+}
+
+.ga .start-rules {
+  color: var(--text-dim);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.ga .start-rules:hover {
+  color: var(--title);
+  text-decoration: underline;
+}
+
 .ga .entry-card,
 .ga .entry-note,
 .ga .connect-card {

@@ -260,6 +260,7 @@ const LAYOUT_AUDIT = `(() => {
     horizontalOverflow: document.documentElement.scrollWidth > vw + 1,
     outsideInteractive: outside.slice(0, 16), clipped: clipped.slice(0, 20),
     panels: {
+      landingCard: panelMetrics('.start-card'),
       lobbyGrid: panelMetrics('.lobby-grid'), roster: panelMetrics('.roster-panel'),
       lobbyPlayers: panelMetrics('.lobby-players'), boardViewport: panelMetrics('.board-viewport'),
       roomInfo: panelMetrics('.room-card'),
@@ -578,6 +579,23 @@ try {
   const hostIdle = await snap(host);
   report.idle = { host: hostIdle };
   check('host lands on create view', hostIdle.screen === 'landing' && hostIdle.activeView === 'landingView');
+  const landingLayout = await host.cdp.eval(`(() => {
+    const card = document.querySelector('#landingView .start-card');
+    const rect = card?.getBoundingClientRect();
+    return {
+      visible: !!card && !card.closest('[hidden]'),
+      centered: !!rect && Math.abs((rect.left + rect.right) / 2 - innerWidth / 2) < 48,
+      viewportWidth: innerWidth,
+      left: rect?.left || 0,
+      center: rect ? (rect.left + rect.right) / 2 : 0,
+      width: rect?.width || 0,
+      topbarHidden: getComputedStyle(document.querySelector('.topbar')).display === 'none',
+      details: document.querySelectorAll('#landingView .start-details > div').length,
+      createButton: document.getElementById('createBtn')?.textContent.includes('创建房间') || false,
+    };
+  })()`);
+  report.landingLayout = landingLayout;
+  check('landing uses the centered classic start card', landingLayout.visible && landingLayout.centered && landingLayout.width >= 520 && landingLayout.width <= 700 && landingLayout.topbarHidden && landingLayout.details === 3 && landingLayout.createButton);
   await setField(host, 'hostName', '老周');
   await clickId(host, 'createBtn');
   const lobby = await waitFor(async () => {

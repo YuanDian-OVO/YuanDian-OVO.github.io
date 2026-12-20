@@ -34,8 +34,17 @@ const howto = `<p>将军棋是一款关于扩张、佯攻与主城攻防的即�
 
       <main>
         <section id="landingView" class="screen simple-screen landing" data-screen="landing">
-          <div class="card entry-card"><p class="kicker">将军棋 / CLASSIC ROOM</p><h1>创建一间自定义房间</h1><p class="muted">输入名字，创建房间后把邀请链接发给朋友。房间只在浏览器之间直连。</p><label for="hostName">指挥官名</label><div class="input-row"><input id="hostName" class="text-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="例如：北辰"><span id="hostNameCount" class="input-count">0 / 20</span></div><button id="createBtn" class="btn btn-primary" type="button"><span id="createBtnText">创建房间</span><svg class="icon"><use href="#i-arrow"></use></svg></button><p id="landingError" class="inline-error" role="alert" hidden></p></div>
-          <div class="card entry-note"><h2>基础规则</h2><p>2–16 人、战争迷雾、出兵队列。当前房间不含特殊城、组队、AI 或地图编辑器。</p><p class="muted">已有邀请链接？打开后输入名字即可加入。</p></div>
+          <div class="card start-card">
+            <div class="start-brand"><span class="start-emblem"><svg class="icon"><use href="#i-crown"></use></svg></span><div><p class="kicker">CLASSIC CUSTOM ROOM</p><h1>将军棋</h1></div></div>
+            <p class="start-sub">经典规则 · 好友联机 · 从一间房开始</p>
+            <label for="hostName">指挥官名</label>
+            <div class="input-row"><input id="hostName" class="text-input" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="最多 20 个字符"><span id="hostNameCount" class="input-count">0 / 20</span></div>
+            <button id="createBtn" class="btn btn-primary start-go" type="button"><span id="createBtnText">创建房间</span><svg class="icon"><use href="#i-arrow"></use></svg></button>
+            <p id="landingError" class="inline-error" role="alert" hidden></p>
+            <div class="start-details"><div><b>2–16 人</b><span>同场对战</span></div><div><b>战争迷雾</b><span>探索地图</span></div><div><b>邀请加入</b><span>好友房间</span></div></div>
+            <p class="start-hint">已有邀请链接？打开链接，输入名字即可加入房间。</p>
+            <a class="start-rules" href="/games/generals/rules/">查看经典规则</a>
+          </div>
         </section>
 
         <section id="joinView" class="screen simple-screen" data-screen="join" hidden>
