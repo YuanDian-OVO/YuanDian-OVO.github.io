@@ -159,7 +159,7 @@ const levelData = LEVELS.map((l) => ({
     height: 38px;
     border-radius: var(--radius-sm);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-family: var(--font-mono);
     font-size: 14px;
     font-weight: 600;
@@ -365,11 +365,11 @@ const levelData = LEVELS.map((l) => ({
     inset: 14%;
     border-radius: 50%;
     background: color-mix(in srgb, var(--err) 26%, transparent);
-    box-shadow: 0 0 8px color-mix(in srgb, var(--err) 55%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--err) 55%, transparent);
   }
   .tp-cell.is-beam.is-off::after {
     opacity: 0.18;
-    box-shadow: none;
+    outline: none;
   }
 
   /* 站在格子里的东西 */
@@ -382,7 +382,7 @@ const levelData = LEVELS.map((l) => ({
     font-family: var(--font-mono);
     font-size: 14px;
     font-weight: 700;
-    color: #fff;
+    color: var(--on-accent);
     z-index: 2;
   }
   .tp-tok.is-ghost {
@@ -391,7 +391,8 @@ const levelData = LEVELS.map((l) => ({
   }
   .tp-tok.is-you {
     background: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 1px;
   }
   .tp-tok.is-dead {
     background: var(--err);
@@ -442,7 +443,7 @@ const levelData = LEVELS.map((l) => ({
   .tp-key:active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
   .tp-key-up {
     grid-area: 1 / 2;
@@ -493,15 +494,15 @@ const levelData = LEVELS.map((l) => ({
   .tp-btn-main {
     border-color: var(--accent);
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
   }
   .tp-btn-main em {
-    color: color-mix(in srgb, #fff 70%, transparent);
+    color: color-mix(in srgb, var(--on-accent) 70%, transparent);
   }
   .tp-btn-main:hover:not(:disabled) {
     background: var(--accent-2);
     border-color: var(--accent-2);
-    color: #fff;
+    color: var(--on-accent);
   }
   .tp-btn:disabled {
     opacity: 0.4;
@@ -545,7 +546,7 @@ const levelData = LEVELS.map((l) => ({
     height: 18px;
     border-radius: 50%;
     background: color-mix(in srgb, var(--ink) 52%, transparent);
-    color: #fff;
+    color: var(--on-accent);
     font-family: var(--font-mono);
     font-size: 14px;
     font-weight: 700;
@@ -618,11 +619,11 @@ const levelData = LEVELS.map((l) => ({
   }
   .tp-toast.is-bad {
     background: var(--err);
-    color: #fff;
+    color: var(--on-accent);
   }
   .tp-toast.is-good {
     background: var(--ok);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   /* ---------- 窄屏 ---------- */

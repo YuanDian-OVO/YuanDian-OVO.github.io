@@ -395,22 +395,15 @@ const MODES = [
     aspect-ratio: 5 / 7;
     padding: 8px;
     border: 1px solid rgba(13, 21, 38, 0.14);
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     background: #fdfcf7;
     color: #1b2338;
     font: inherit;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(13, 21, 38, 0.08), 0 10px 24px -18px rgba(13, 21, 38, 0.5);
-    transition: transform 0.16s var(--ease), box-shadow 0.16s var(--ease),
-      border-color 0.16s var(--ease), opacity 0.16s var(--ease);
+    transition: border-color 0.16s var(--ease), opacity 0.16s var(--ease);
   }
   .tf-card:hover {
-    transform: translateY(-3px);
     border-color: var(--accent);
-    box-shadow: 0 2px 4px rgba(13, 21, 38, 0.1), 0 18px 34px -20px rgba(13, 21, 38, 0.55);
-  }
-  .tf-card:active {
-    transform: translateY(-1px);
   }
   .tf-card:focus-visible {
     outline: 2px solid var(--accent);
@@ -435,7 +428,8 @@ const MODES = [
   }
   .tf-card.is-solved {
     border-color: var(--ok);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 45%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--ok) 45%, transparent);
+    outline-offset: 1px;
   }
   .tf-card-rank {
     font-family: var(--font-display);
@@ -600,7 +594,7 @@ const MODES = [
   .tf-btn-primary {
     border-color: transparent;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-weight: 600;
   }
   .tf-btn-primary:hover {
@@ -630,7 +624,6 @@ const MODES = [
     background: var(--paper-3);
     color: var(--ink);
     font-size: 14px;
-    box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.5);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s var(--ease), transform 0.2s var(--ease);
@@ -655,8 +648,7 @@ const MODES = [
     place-items: center;
     padding: 20px;
     border-radius: var(--radius-sm);
-    background: color-mix(in srgb, var(--paper) 82%, transparent);
-    backdrop-filter: blur(4px);
+    background: var(--paper);
     text-align: center;
   }
   .tf-result h3 {

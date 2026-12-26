@@ -1,0 +1,30 @@
+---
+const { title, description, parent } = Astro.props;
+---
+<header class="page-head work-heading">
+  <div class="wrap">
+    <nav class="work-links" aria-label="本页导航">
+      <a href={parent.href}>← {parent.label}</a>
+      <slot />
+    </nav>
+    <h1>{title}</h1>
+    <p class="lede">{description}</p>
+  </div>
+</header>
+
+<style>
+  .work-heading { padding-top: clamp(8px, 1.5vw, 20px); }
+  .work-heading h1 { font-size: clamp(28px, 3.2vw, 36px); }
+  .work-links { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 18px; color: var(--ink-3); margin-bottom: 10px; font-size: 14px; }
+  .work-links :global(a) { padding-block: 6px; }
+  .work-links a:first-child { margin-right: auto; }
+  .work-links :global(a:is(:hover, :focus-visible)) { color: var(--accent); }
+  .work-heading .lede { max-width: 50em; margin-top: 12px; line-height: 1.75; }
+  @media (max-width: 540px) {
+    .work-links { gap: 0 12px; margin-bottom: 6px; }
+    .work-heading .lede { font-size: 15px; }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    .work-links { display: none; }
+  }
+</style>

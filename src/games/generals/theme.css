@@ -1,78 +1,132 @@
-body:has(.game-page-shell[data-game="generals"]) {
-  margin: 0;
-  padding: 0;
-  background: #1a1a1a;
+/* 将军棋 · 与站点共用的纸页界面；棋盘色也取自同一套墨色。 */
+.game-page-shell[data-game="generals"] .workbench { padding-bottom: 44px; }
+
+.ga,
+.ga.classic-light {
+  --bg: #f4f2ee;
+  --card: #fffefb;
+  --text: #1c1822;
+  --text-dim: #62596e;
+  --text-faint: #62596e;
+  --border: #d9d2de;
+  --input-bg: #fffefb;
+  --btn: #5c46e6;
+  --num-bg: #5c46e6;
+  --good: #1e6652;
+  --bad: #a1323a;
+  --warn: #775410;
+  --title: #1c1822;
+  --host-bg: #ebe8f8;
+  --host-text: #4933c7;
+  --log: #40394a;
+  --chat-bg: #eeeae6;
+  --plain-bg: #e3dedb;
+  --plain-text: #1c1822;
+  --city-bg: #b6aebd;
+  --city-text: #1c1822;
+  --fog-bg: #b6aebd;
+  --board-bg: #e3dedb;
+  --disabled: #e3dedb;
+  --mountain-bg: #b6aebd;
+  --mountain-stripe: rgba(255, 254, 251, .42);
+  --dim-mountain-bg: #cbc4d1;
+  --dim-mountain-stripe: rgba(255, 254, 251, .22);
+  min-height: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: 15px/1.65 var(--font-body);
 }
 
-body:has(.game-page-shell[data-game="generals"]) .site-header,
-body:has(.game-page-shell[data-game="generals"]) .site-footer {
-  display: none;
+[data-theme="dark"] .ga,
+[data-theme="dark"] .ga.classic-light {
+  --bg: #0d0b12;
+  --card: #16141d;
+  --text: #f1edf7;
+  --text-dim: #aaa1b9;
+  --text-faint: #aaa1b9;
+  --border: #342f3d;
+  --input-bg: #1e1b27;
+  --btn: #b7a4ff;
+  --num-bg: #b7a4ff;
+  --good: #7cd5b4;
+  --bad: #f2939c;
+  --warn: #e0b774;
+  --title: #f1edf7;
+  --host-bg: #292532;
+  --host-text: #d2c4ff;
+  --log: #c9c0d6;
+  --chat-bg: #1e1b27;
+  --plain-bg: #292532;
+  --plain-text: #c9c0d6;
+  --city-bg: #51495f;
+  --city-text: #f1edf7;
+  --fog-bg: #16141d;
+  --board-bg: #1e1b27;
+  --disabled: #292532;
+  --mountain-bg: #51495f;
+  --mountain-stripe: rgba(241, 237, 247, .36);
+  --dim-mountain-bg: #292532;
+  --dim-mountain-stripe: rgba(241, 237, 247, .18);
 }
 
-body:has(.game-page-shell[data-game="generals"]) main {
-  padding: 0;
+.ga #themeBtn { display: none; }
+.ga .btn { border-radius: 0; }
+.ga .btn-primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+.ga .topbar { border: 0; border-bottom: 1px solid var(--line); background: var(--paper); border-radius: 0; }
+.ga .top-actions { flex-wrap: wrap; }
+.ga .card { border-radius: 0; box-shadow: none; }
+
+/* 入口直接就是需要填写的东西，不定在整屏中间。 */
+.ga .simple-screen.landing {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1.1fr) minmax(220px, .9fr);
+  gap: 40px;
+  align-items: start;
+  justify-content: start;
+  padding: 24px 0;
+}
+.ga .start-card { width: 100%; max-width: 560px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; text-align: left; }
+.ga .start-card > label,
+.ga .start-card > .input-row,
+.ga .start-card > .start-go { width: 100%; max-width: none; }
+.ga .start-card > button.start-go { margin-top: 16px; }
+.ga .start-card h2 { margin: 0 0 8px; font: 600 26px/1.4 var(--font-display); color: var(--text); }
+.ga .start-hint { color: var(--text-dim); font-size: 14px; line-height: 1.8; }
+.ga .join-note { align-self: start; padding-top: 20px; border-top: 1px solid var(--line); }
+.ga .join-note h2 { margin: 0 0 8px; font: 600 20px/1.4 var(--font-display); }
+.ga .join-note p { color: var(--text-dim); font-size: 14px; line-height: 1.85; }
+.ga .text-input,
+.ga select { border-radius: 0; background: var(--input-bg); color: var(--text); border-color: var(--line-2, var(--border)); }
+.ga .input-count { color: var(--text-dim); }
+.ga .start-card > label { color: var(--text-dim); font-size: 14px; }
+.ga .start-card .text-input { min-height: 42px; }
+.ga .start-card .btn-primary { min-height: 42px; border-radius: 0; }
+.ga .muted { color: var(--text-dim); }
+.ga .desktop-gate { color: var(--ink); }
+
+/* 大厅与战场仍保留游戏所需的工具条、侧栏和棋盘。 */
+.ga .lobby-grid { gap: 24px; }
+.ga .arena { padding: 12px; }
+.ga .board-card,
+.ga .room-card,
+.ga .feed-card,
+.ga .chat-card { border-radius: 0; background: var(--paper); color: var(--ink); }
+.ga .section-heading h1 { font-family: var(--font-display); color: var(--ink); }
+.ga .kicker { color: var(--ink-3); letter-spacing: .08em; }
+
+@media (max-width: 1099px) {
+  /* 手机仍可读怎么建桌；只有真正需要键盘和宽屏的大厅、战场显示门槛。 */
+  .ga:has(#app[data-screen="landing"]) .app,
+  .ga:has(#app[data-screen="join"]) .app,
+  .ga:has(#app[data-screen="connect"]) .app { display: block; }
+  .ga:has(#app[data-screen="landing"]) .desktop-gate,
+  .ga:has(#app[data-screen="join"]) .desktop-gate,
+  .ga:has(#app[data-screen="connect"]) .desktop-gate { display: none; }
 }
 
-.game-page-shell[data-game="generals"] {
-  min-height: 100vh;
-  background: #1a1a1a;
-  color: #e8e8e8;
-}
-
-.game-page-shell[data-game="generals"] .page-head {
-  display: none;
-}
-
-.game-page-shell[data-game="generals"] > .section {
-  padding: 8px 0 0 !important;
-}
-
-.game-page-shell[data-game="generals"] > .section > .wrap {
-  width: auto;
-  max-width: none;
-  padding: 0 8px;
-}
-
-body:has(.game-page-shell[data-game="generals"] .ga.classic-light) {
-  background: #eef1f5;
-}
-
-body:has(.game-page-shell[data-game="generals"] .ga.classic-light) .game-page-shell[data-game="generals"] {
-  background: #eef1f5;
-  color: #1a1a1a;
-}
-
-.game-page-shell[data-game="generals"] .prose-tool {
-  max-width: none;
-  margin: 12px 0 0;
-  padding: 10px;
-  border: 1px solid #3a3a3a;
-  background: #262626;
-  color: #aaa;
-  font-size: 13px;
-}
-
-.game-page-shell[data-game="generals"] .prose-tool h2 {
-  margin: 0 0 6px;
-  color: #e8e8e8;
-  font-size: 15px;
-}
-
-.game-page-shell[data-game="generals"] .prose-tool p,
-.game-page-shell[data-game="generals"] .prose-tool li {
-  font-size: 13px;
-}
-
-.game-page-shell[data-game="generals"] .credit {
-  max-width: none;
-  margin: 8px 0 0;
-  padding: 8px;
-  color: #aaa;
-  font-size: 12px;
-}
-
-/* 对局页只保留战场与右侧信息栏，玩法说明维护在独立规则页。 */
-.game-page-shell[data-game="generals"] .prose-tool,
-.game-page-shell[data-game="generals"] .credit {
-  display: none;
+@media (max-width: 720px) {
+  .ga .simple-screen.landing { grid-template-columns: 1fr; gap: 28px; padding: 16px 0; }
+  .ga .join-note { padding-top: 18px; }
 }

@@ -4,10 +4,10 @@ import { getTool } from '../../tools/registry.js';
 
 const tool = getTool('english-classroom');
 const activities = [
-  { file: 'ROGER_VOCAB.html', title: '词汇闯关', label: '01 · 词汇训练', desc: '按词库、词性、教材单元组卷；记录已测词和错题本，内置离线美式发音。', icon: 'Aa', featured: true },
-  { file: 'random-vocab.html', title: '词汇随缘小测', label: '02 · 单词卡片', desc: '随机抽词，翻看释义与例句；可编辑词库、朗读并记录本轮学习。', icon: '↻' },
-  { file: 'random-student.html', title: '课堂随机抽签', label: '03 · 课堂互动', desc: '从自定义名单中随机选人，支持不重复抽取、抽取记录和励志谚语。', icon: '抽' },
-  { file: 'crossword-generator.html', title: '填字游戏生成器', label: '04 · 题目制作', desc: '输入词汇和提示生成英文填字题，可在页面内填写和检查答案。', icon: '▦' },
+  { file: 'ROGER_VOCAB.html', title: '词汇闯关', desc: '按词库、词性、教材单元组卷；记录已测词和错题本，内置离线美式发音。' },
+  { file: 'random-vocab.html', title: '词汇随缘小测', desc: '随机抽词，翻看释义与例句；可编辑词库、朗读并记录本轮学习。' },
+  { file: 'random-student.html', title: '课堂随机抽签', desc: '从自定义名单中随机选人，支持不重复抽取、抽取记录和励志谚语。' },
+  { file: 'crossword-generator.html', title: '填字游戏生成器', desc: '输入词汇和提示生成英文填字题，可在页面内填写和检查答案。' },
 ];
 const materials = [
   { file: '2019版人教版新课标高中英语必修1第一册单词表.docx', title: '高中英语必修一词表', type: 'DOCX' },
@@ -20,59 +20,78 @@ const howto = `<p>四个课堂活动均为单文件 HTML，不加载第三方脚
 
 <ToolPage {tool} {howto}>
   <div class="classroom">
-    <section class="classroom-intro" aria-label="英语课堂工具简介">
-      <div>
-        <p class="classroom-kicker">A SMALL TOOLKIT FOR THE ENGLISH CLASSROOM</p>
-        <h2>备课、练习、互动，<br /><span>打开就能用。</span></h2>
-        <p class="classroom-lede">四个轻量课堂工具，词表与记录留在本机。在线直接打开，也可以整套下载后离线使用。</p>
+    <section class="classroom-section" aria-labelledby="classroom-activities">
+      <div class="section-line">
+        <h2 id="classroom-activities">课堂活动</h2>
+        <p>四个单文件网页，打开就能用；记录留在本机。</p>
       </div>
-      <div class="offline-mark"><span class="offline-dot"></span><strong>本地运行</strong><small>无需登录 · 无第三方脚本</small></div>
+      <ol class="activity-list">
+        {activities.map((item, i) => (
+          <li class="activity-row">
+            <span class="activity-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <div class="activity-main">
+              <h3><a href={asset(item.file)}>{item.title}</a></h3>
+              <p>{item.desc}</p>
+            </div>
+            <div class="activity-links">
+              <a class="activity-open" href={asset(item.file)}>打开 <span aria-hidden="true">→</span></a>
+              <a class="activity-download" href={asset(item.file)} download>下载 HTML</a>
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
 
-    <div class="section-label"><div><span>CLASSROOM ACTIVITIES</span><h3>课堂活动</h3></div><p>选择一个活动开始</p></div>
-    <div class="activity-grid">
-      {activities.map((item) => (
-        <article class:list={['activity-card', item.featured && 'activity-featured']}>
-          <div class="activity-top"><span class="activity-icon" aria-hidden="true">{item.icon}</span><span class="activity-label">{item.label}</span></div>
-          <h4>{item.title}</h4>
-          <p>{item.desc}</p>
-          <div class="activity-actions"><a class="activity-open" href={asset(item.file)}>打开活动 <span aria-hidden="true">→</span></a><a class="activity-download" href={asset(item.file)} download>下载 HTML</a></div>
-        </article>
-      ))}
-    </div>
-
-    <section class="materials">
-      <div class="section-label"><div><span>REFERENCE MATERIALS</span><h3>配套词表</h3></div><p>2019 版人教新课标</p></div>
+    <section class="classroom-section" aria-labelledby="classroom-materials">
+      <div class="section-line">
+        <h2 id="classroom-materials">配套词表</h2>
+        <p>2019 版人教新课标，可整套下载后离线使用。</p>
+      </div>
       <div class="material-list">
-        {materials.map((item) => <a class="material-row" href={asset(item.file)} download><span class="file-mark">{item.type}</span><strong>{item.title}</strong><span class="material-download">下载 <span aria-hidden="true">↓</span></span></a>)}
+        {materials.map((item) => (
+          <a class="material-row" href={asset(item.file)} download>
+            <span class="file-mark">{item.type}</span>
+            <strong>{item.title}</strong>
+            <span class="material-download">下载 <span aria-hidden="true">↓</span></span>
+          </a>
+        ))}
       </div>
     </section>
+
     <p class="classroom-footnote">隐私说明：名单、词库、答题和错题记录由浏览器本地保存；清除浏览器站点数据会同时清除这些记录。教材文件仅供课堂学习使用。</p>
   </div>
 </ToolPage>
 
 <style>
-  .classroom { --class-ink:#14243a; --class-muted:#596a7d; --class-line:#d6dee7; --class-paper:#fff; --class-soft:#f3f6f8; --class-accent:#176b68; color:var(--class-ink); }
-  .classroom-intro { display:flex; align-items:flex-end; justify-content:space-between; gap:32px; padding:34px 0 42px; border-bottom:1px solid var(--class-line); }
-  .classroom-kicker,.section-label span { margin:0 0 12px; color:var(--class-accent); font:700 11px/1.4 var(--font-mono); letter-spacing:.12em; }
-  .classroom-intro h2 { margin:0; font-size:clamp(30px,5vw,48px); line-height:1.18; letter-spacing:-.04em; }
-  .classroom-intro h2 span { color:var(--class-accent); }
-  .classroom-lede { max-width:570px; margin:16px 0 0; color:var(--class-muted); font-size:15px; line-height:1.8; }
-  .offline-mark { min-width:200px; display:grid; grid-template-columns:12px 1fr; align-items:center; column-gap:9px; padding:13px 15px; border:1px solid var(--class-line); background:var(--class-soft); }
-  .offline-dot { width:9px; height:9px; border-radius:50%; background:#258b68; box-shadow:0 0 0 3px #258b681d; grid-row:span 2; }
-  .offline-mark strong { font-size:13px; }.offline-mark small { color:var(--class-muted); font-size:11px; margin-top:2px; }
-  .section-label { display:flex; align-items:flex-end; justify-content:space-between; gap:20px; margin:34px 0 16px; }
-  .section-label span { display:block; margin:0 0 5px; font-size:10px; }.section-label h3 { margin:0; font-size:21px; letter-spacing:-.02em; }.section-label>p { margin:0 0 2px; color:var(--class-muted); font-size:13px; }
-  .activity-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
-  .activity-card { display:flex; flex-direction:column; min-height:220px; padding:20px 21px 17px; border:1px solid var(--class-line); background:var(--class-paper); transition:border-color .16s,transform .16s; }
-  .activity-card:hover { transform:translateY(-2px); border-color:var(--class-accent); }
-  .activity-featured { border-top:3px solid var(--class-accent); padding-top:18px; }
-  .activity-top { display:flex; align-items:center; justify-content:space-between; }.activity-icon { display:grid; place-items:center; width:34px; height:34px; border:1px solid #b7d0ce; color:var(--class-accent); background:#edf5f4; font:700 15px var(--font-mono); }.activity-label { color:var(--class-muted); font:11px var(--font-mono); letter-spacing:.04em; }
-  .activity-card h4 { margin:17px 0 7px; font-size:19px; letter-spacing:-.02em; }.activity-card>p { margin:0 0 20px; color:var(--class-muted); font-size:13px; line-height:1.7; flex:1; }
-  .activity-actions { display:flex; align-items:center; gap:17px; border-top:1px solid var(--class-line); padding-top:12px; }.activity-open { color:var(--class-accent); font-size:13px; font-weight:700; text-decoration:none; }.activity-open span { margin-left:4px; }.activity-download { color:var(--class-muted); font-size:12px; text-decoration:underline; text-underline-offset:3px; }
-  .materials { margin-top:36px; }.materials .section-label { margin-top:0; }.material-list { border-top:1px solid var(--class-line); }.material-row { min-height:56px; display:grid; grid-template-columns:56px 1fr auto; align-items:center; gap:12px; border-bottom:1px solid var(--class-line); color:var(--class-ink); text-decoration:none; }.material-row:hover strong,.material-row:hover .material-download { color:var(--class-accent); }.file-mark { width:max-content; padding:4px 6px; border:1px solid var(--class-line); color:var(--class-muted); font:10px var(--font-mono); }.material-row strong { font-size:13px; }.material-download { color:var(--class-muted); font-size:12px; }
-  .classroom-footnote { margin:17px 0 0; color:var(--class-muted); font-size:12px; line-height:1.7; }
-  :global(html[data-theme='dark']) .classroom { --class-ink:#edf1f5; --class-muted:#bac5d1; --class-line:#354253; --class-paper:#17212d; --class-soft:#1d2a38; --class-accent:#75c6bc; }
-  :global(html[data-theme='dark']) .activity-icon { border-color:#42605d; color:#92ddd3; background:#1b3434; }
-  @media(max-width:680px) { .classroom-intro { align-items:flex-start; flex-direction:column; padding:22px 0 28px; gap:18px; }.offline-mark { width:100%; }.activity-grid { grid-template-columns:1fr; }.activity-card { min-height:0; }.section-label { align-items:flex-start; }.material-row { grid-template-columns:48px 1fr auto; gap:8px; }.material-row strong { font-size:12px; } }
+  .classroom { color: var(--ink-2); font-size: 15px; }
+  .classroom-section + .classroom-section { margin-top: 36px; }
+  .section-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; padding-bottom: 10px; border-bottom: 1px solid var(--line-2); }
+  .section-line h2 { margin: 0; font: 600 22px/1.4 var(--font-display); color: var(--ink); }
+  .section-line p { margin: 0; color: var(--ink-3); font-size: 14px; }
+  .activity-list { margin: 0; padding: 0; list-style: none; }
+  .activity-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .activity-no { padding-top: 3px; color: var(--ink-3); font: 13px/1.8 var(--font-mono); }
+  .activity-main { min-width: 0; }
+  .activity-main h3 { margin: 0 0 4px; font: 600 19px/1.45 var(--font-serif); color: var(--ink); }
+  .activity-main h3 a { color: inherit; text-decoration: none; }
+  .activity-main h3 a:hover { color: var(--accent); }
+  .activity-main p { max-width: 62ch; margin: 0; font-size: 14px; line-height: 1.75; }
+  .activity-links { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 3px; font-size: 13px; white-space: nowrap; }
+  .activity-open { color: var(--accent); text-decoration: none; }
+  .activity-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .activity-download { color: var(--ink-3); text-underline-offset: 3px; }
+  .activity-links a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .material-list { display: grid; }
+  .material-row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+  .material-row:hover strong, .material-row:hover .material-download { color: var(--accent); }
+  .file-mark { width: max-content; color: var(--ink-3); font: 12px/1.5 var(--font-mono); }
+  .material-row strong { font-size: 14px; font-weight: 600; }
+  .material-download { color: var(--ink-3); font-size: 13px; }
+  .classroom-footnote { margin: 20px 0 0; color: var(--ink-3); font-size: 13px; line-height: 1.75; }
+  @media (max-width: 620px) {
+    .activity-row { grid-template-columns: 24px minmax(0, 1fr); gap: 10px; padding: 16px 0; }
+    .activity-links { grid-column: 2; padding-top: 2px; }
+    .material-row { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 8px; }
+    .material-row strong { font-size: 13px; }
+  }
 </style>

@@ -114,10 +114,7 @@ const howto = `
     padding: 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    background: var(--paper);
     /* 结构线统一用 ink 的透明度：浅色是深墨线，深色自动变成浅线，
        两套主题都不用单独调，也不会出现「深色下看不见框」的问题。 */
     --gw-line: color-mix(in srgb, var(--ink) 58%, transparent);
@@ -167,13 +164,12 @@ const howto = `
     height: 26px;
     padding: 0 8px;
     border-radius: var(--radius-pill);
-    background: var(--grad);
-    color: #fff;
+    background: var(--accent);
+    color: var(--on-accent);
     font-family: var(--font-mono);
     font-size: 14px;
     font-weight: 700;
     letter-spacing: 0.04em;
-    box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--accent) 90%, transparent);
   }
   .gw-title-wrap {
     min-width: 0;
@@ -210,9 +206,7 @@ const howto = `
     padding: 3px;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    background: var(--glass-2);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    background: var(--paper-2);
   }
   .gw-nav-num {
     min-width: 46px;
@@ -258,14 +252,12 @@ const howto = `
     font-family: inherit;
     cursor: pointer;
     white-space: nowrap;
-    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease),
-      transform 0.2s var(--ease-out);
+    transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
   }
   .gw-btn:hover {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
     color: var(--accent);
     background: var(--accent-soft);
-    transform: translateY(-1px);
   }
   .gw-btn-rm,
   .gw-btn-rm:hover {
@@ -531,9 +523,7 @@ const howto = `
     padding: 0;
     border: 2px solid var(--gw-line);
     border-radius: var(--radius-sm);
-    background: linear-gradient(155deg, color-mix(in srgb, var(--paper) 90%, transparent), var(--gw-panel));
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper) 65%, transparent),
-      0 2px 5px color-mix(in srgb, var(--ink) 10%, transparent);
+    background: var(--paper);
     color: var(--ink);
     font-family: var(--font-mono);
     font-size: max(14px, var(--gw-font, 12.5px));
@@ -541,23 +531,22 @@ const howto = `
     letter-spacing: 0.05em;
     line-height: 1.1;
     cursor: pointer;
-    transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease), color 0.15s var(--ease);
+    transition: border-color 0.15s var(--ease), color 0.15s var(--ease);
   }
   .gw-gate:hover {
     border-color: var(--accent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--paper) 65%, transparent),
-      0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent),
-      0 3px 8px color-mix(in srgb, var(--ink) 12%, transparent);
   }
   .gw-gate.on {
     border-color: var(--accent);
     color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: 1px;
   }
   .gw-gate.is-sel {
     border-color: var(--err);
     color: var(--err);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 14%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--err) 45%, transparent);
+    outline-offset: 1px;
   }
   /* 小字副标题是 JS 注入的，没有 data-astro-cid-*，必须走 :global */
   :global(.gw-gate-sub) {
@@ -656,12 +645,13 @@ const howto = `
     border-radius: 50%;
     border: 2px solid var(--gw-line);
     background: transparent;
-    transition: background 0.18s var(--ease), border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+    transition: background 0.18s var(--ease), border-color 0.18s var(--ease);
   }
   .gw-lamp.on .gw-lamp-dot {
     background: var(--ok);
     border-color: var(--ok);
-    box-shadow: 0 0 12px color-mix(in srgb, var(--ok) 70%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--ok) 55%, transparent);
+    outline-offset: 1px;
   }
   .gw-lamp-val {
     font-family: var(--font-mono);
@@ -864,9 +854,9 @@ const howto = `
     padding: 10px 18px;
     border-radius: var(--radius-pill);
     background: var(--ink);
+    border: 1px solid var(--line-2);
     color: var(--paper);
     font-size: 14px;
-    box-shadow: var(--shadow-lg);
     opacity: 0;
     transform: translate(-50%, 10px);
     pointer-events: none;

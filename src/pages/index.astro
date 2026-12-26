@@ -1,269 +1,148 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import GeometrySketch from '../components/GeometrySketch.astro';
 import Icon from '../components/Icon.astro';
-import GameArt from '../components/GameArt.astro';
-import { FEATURED, READY } from '../tools/registry.js';
-import { READY_GAMES } from '../games/registry.js';
+import { getTool } from '../tools/registry.js';
+import { getGame } from '../games/registry.js';
 import { SITE } from '../config.js';
 
-const featured = FEATURED.slice(0, 3);
-const others = READY.filter((t) => !featured.includes(t)).slice(0, 6);
+const tools = ['geometry', 'cpp', 'audio', 'stress', 'image', 'json']
+  .map(getTool).filter((t) => t?.ready);
+const games = ['chuange', 'gate-workshop', 'tape'].map(getGame).filter((g) => g?.ready);
+const notes = (await getCollection('notes', ({ data }) => !data.draft))
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime()).slice(0, 3);
 ---
 
 <Base title="" description={SITE.description} path="/">
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <h1>
-          顺手的小工具，<br />
-          <span class="hl">打开就能用。</span>
-        </h1>
-        <p class="hero-desc">
-          文本、图片、代码处理，一处搞定。<br />
-          <strong>无需注册</strong>，大部分工具在浏览器本地运行。
-        </p>
-        <div class="hero-actions">
-          <a class="btn" href="/tools/">
-            <Icon name="tools" size={15} /> 浏览全部工具
-          </a>
-          <a class="btn ghost" href="/games/">玩会儿游戏</a>
+  <div class="wrap homepage">
+    <section class="intro" aria-labelledby="greeting">
+      <div class="letter">
+        <h1 id="greeting">你好，我是<span>原点<svg viewBox="0 0 110 13" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M1 10Q46 -1 106 4Q112 5 106 7Q51 4 6 12Z" fill="var(--accent)" />
+        </svg></span>。</h1>
+        <p>写题的时候，我用<a href="/tools/stress/">对拍器</a>找反例。<br />不想写题的时候，就拿<a href="/games/chuange/">函数下棋</a>。</p>
+        <p>工具、游戏和笔记都放在这儿。</p>
+        <div class="byline">
+          <a href="/about/">关于本站</a>
+          <a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12"><path d="M2 10L10 2M3 2H10V9" fill="none" stroke="currentColor" stroke-width="1.4" /></svg></a>
         </div>
       </div>
+      <GeometrySketch />
+    </section>
 
-      <aside class="hero-side">
-        <div class="stat-list">
-          <div class="stat">
-            <span class="stat-num" data-count={READY.length}>{READY.length}</span>
-            <span class="stat-label">个工具可用</span>
-          </div>
-          <div class="stat">
-            <span class="stat-num" data-count={READY_GAMES.length}>{READY_GAMES.length}</span>
-            <span class="stat-label">款小游戏</span>
-          </div>
-          <div class="stat">
-            <span class="stat-num" data-count="0">0</span>
-            <span class="stat-label">注册门槛</span>
-          </div>
+    <div class="directory">
+      <section aria-labelledby="tools-heading">
+        <div class="heading">
+          <h2 id="tools-heading">常用工具</h2>
+          <a href="/tools/">全部工具 <Icon name="arrowRight" size={16} /></a>
         </div>
-        <p class="stat-note">
-          C++ 编译与几何识别需联网，提交前由你确认。
-        </p>
-      </aside>
+        <ul class="shortcuts">
+          {tools.map((tool) => (
+            <li><a href={`/tools/${tool.slug}/`}><Icon name={tool.icon} size={18} />{tool.title}</a></li>
+          ))}
+        </ul>
+      </section>
+
+      {notes.length > 0 && (
+        <section aria-labelledby="notes-heading">
+          <div class="heading">
+            <h2 id="notes-heading">最近写的</h2>
+            <a href="/notes/">全部笔记 <Icon name="arrowRight" size={16} /></a>
+          </div>
+          <ul class="journal">
+            {notes.map(({ id, data }) => {
+              const date = data.date.toISOString().slice(0, 10);
+              return <li><a href={`/notes/${id}/`}>
+                <span>{data.title}</span>
+                <time datetime={date}>{date.replaceAll('-', '.')}</time>
+              </a></li>;
+            })}
+          </ul>
+        </section>
+      )}
     </div>
-  </section>
 
-  <section class="section">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">常用工具</h2>
-        </div>
-        <a class="section-more" href="/tools/">全部工具 <Icon name="arrowRight" size={14} /></a>
+    <section class="games" aria-labelledby="games-heading">
+      <div class="heading">
+        <h2 id="games-heading">小游戏</h2>
+        <a href="/games/">全部游戏 <Icon name="arrowRight" size={16} /></a>
       </div>
-
-      <div class="tool-grid">
-        {featured.map((t) => (
-          <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
-            <div class="tool-top">
-              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-            </div>
-            <h3 class="tool-title">{t.title}</h3>
-            <p class="tool-desc">{t.desc}</p>
-            <div class="tool-meta">
-              <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
-            </div>
-          </a>
+      <ul class="scenes">
+        {games.map((game) => (
+          <li>
+            <a href={`/games/${game.slug}/`}>
+              <span class="scene" aria-hidden="true" style={`--day: url('/home/${game.slug}-light.webp'); --night: url('/home/${game.slug}-dark.webp')`}></span>
+              <span class="caption"><strong>{game.title}</strong><span>{game.desc}</span></span>
+            </a>
+          </li>
         ))}
-      </div>
-    </div>
-  </section>
+      </ul>
+    </section>
+  </div>
 
-  <section class="section">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">更多工具</h2>
-        </div>
-      </div>
-
-      <div class="tool-grid">
-        {others.map((t) => (
-          <a class="tool-card reveal" href={`/tools/${t.slug}/`}>
-            <div class="tool-top">
-              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-            </div>
-            <h3 class="tool-title">{t.title}</h3>
-            <p class="tool-desc">{t.desc}</p>
-            <div class="tool-meta">
-              <span class="tool-go">打开 <Icon name="arrowRight" size={13} /></span>
-            </div>
-          </a>
-        ))}
-      </div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="wrap">
-      <div class="section-head">
-        <div>
-          <h2 class="section-title">小游戏</h2>
-        </div>
-        <a class="section-more" href="/games/">全部游戏 <Icon name="arrowRight" size={14} /></a>
-      </div>
-
-      {READY_GAMES.map((g) => (
-        <a class="play-card reveal" href={`/games/${g.slug}/`}>
-          <div class="play-art" aria-hidden="true">
-            <GameArt slug={g.slug} cls="play" />
-          </div>
-          <div class="play-body">
-            <div class="play-head">
-              <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
-              <span class="play-tag">{g.mode} · {g.pace}</span>
-            </div>
-            <h3 class="play-title">{g.title}</h3>
-            <p class="play-desc">{g.desc}</p>
-            <span class="play-go">去玩一局 <Icon name="arrowRight" size={13} /></span>
-          </div>
-        </a>
-      ))}
-
-    </div>
-  </section>
 </Base>
 
 <style>
-  /* ---- 游戏卡：玻璃壳 + 左侧艺术区 ---- */
-  .play-card {
-    display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: 0;
-    margin-top: 18px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-    color: var(--accent);
-    transition:
-      transform 0.4s var(--ease-out),
-      box-shadow 0.4s var(--ease),
-      border-color 0.35s var(--ease);
+  .homepage { font-size: 16px; }
+  .intro, .directory { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 6%; }
+  .intro { align-items: center; padding-block: clamp(42px, 4.5vw, 68px) clamp(48px, 5vw, 74px); }
+  h1, h2, .caption strong { font-family: var(--font-serif); font-weight: 600; line-height: 1.35; }
+  h1 { font-size: clamp(32px, 3.65vw, 46px); letter-spacing: -.035em; margin-bottom: 26px; }
+  h1 span { position: relative; white-space: nowrap; }
+  h1 svg { position: absolute; width: 110%; max-width: none; left: -4%; bottom: -.14em; transform: rotate(-2deg); }
+  .letter p { color: var(--ink-2); font-size: clamp(16px, 1.52vw, 18px); line-height: 1.95; text-wrap: pretty; }
+  .letter p + p { margin-top: .55em; }
+  .letter p a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 38%, transparent); text-underline-offset: .26em; margin: 0 .1em; }
+  .letter p a:hover { text-decoration-color: currentColor; }
+  .byline { display: flex; gap: 24px; margin-top: 18px; }
+  .byline a, .heading a { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; color: var(--ink-3); min-height: 36px; }
+  .directory { gap: 9%; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); }
+  .directory section, .games { border-top: 1px solid var(--line-2); padding-top: 20px; }
+  .heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  h2 { font-size: 25px; }
+  ul { list-style: none; }
+  .shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; }
+  .shortcuts a, .journal a { display: flex; align-items: center; gap: 12px; min-height: 46px; line-height: 1.55; padding-block: 6px; }
+  .shortcuts :global(svg) { color: var(--ink-3); flex: none; }
+  .journal a { justify-content: space-between; }
+  time { font: 13px/1.4 var(--font-mono); color: var(--ink-3); flex-shrink: 0; }
+  .games { margin-top: clamp(40px, 4.5vw, 64px); }
+  .games .heading { margin-bottom: 22px; }
+  .scenes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 2.5vw, 32px); }
+  .scenes a { display: block; }
+  .scene { display: block; aspect-ratio: 16/9; background: var(--paper) var(--day) center / cover; outline: 1px solid var(--line); outline-offset: -1px; }
+  :global([data-theme='dark']) .scene { background-image: var(--night); }
+  .caption { display: grid; gap: 5px; margin-top: 15px; }
+  .caption strong { font-size: 21px; }
+  .caption span { color: var(--ink-3); font-size: 14px; line-height: 1.75; text-wrap: pretty; }
+  a { transition: color .15s; }
+  a:is(:hover, :focus-visible), .shortcuts a:is(:hover, :focus-visible) :global(svg) { color: var(--accent); }
+  .scenes a:is(:hover, :focus-visible) .scene { outline-color: var(--accent); }
+  @media (max-width: 960px) {
+    .directory { gap: 5%; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); }
+    .shortcuts a, .journal a { font-size: 15px; gap: 9px; }
+    .intro { gap: 3%; }
   }
-  .play-card:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg), 0 24px 50px -26px rgba(79,123,255,.55);
+  @media (max-width: 720px) {
+    .intro, .directory { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .intro { padding-block: 30px 35px; }
+    h1 { margin-bottom: 18px; font-size: clamp(30px, 8.5vw, 38px); }
+    .byline { margin-top: 10px; }
+    .directory section, .games { padding-top: 14px; }
+    .heading, .games .heading { margin-bottom: 10px; }
+    h2 { font-size: 22px; }
+    .games { margin-top: 32px; }
+    .scenes { grid-template-columns: 1fr; gap: 20px; }
+    .scenes a { display: grid; grid-template-columns: 40% 1fr; align-items: center; gap: 16px; }
+    .caption { margin: 0; }
+    .caption strong { font-size: 18px; }
+    .caption span { font-size: 13px; line-height: 1.55; }
   }
-  .play-art {
-    position: relative;
-    background: var(--grad-soft);
-    border-right: 1px solid var(--line);
-    overflow: hidden;
-  }
-  .play-art svg { display: block; width: 100%; height: 100%; }
-
-  .play-body {
-    padding: 26px 28px;
-    display: flex;
-    flex-direction: column;
-    color: var(--ink);
-  }
-  .play-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .play-tag {
-    font-family: var(--font-mono);
-    font-size: 14px;
-    letter-spacing: 0;
-    color: var(--ink-2);
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
-    border-radius: var(--radius-pill);
-    padding: 4px 11px;
-  }
-  .play-title {
-    font-family: var(--font-display);
-    font-size: 22px;
-    font-weight: 750;
-    letter-spacing: -.02em;
-    margin-top: 16px;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  .play-desc {
-    margin-top: 10px;
-    font-size: 16px;
-    line-height: 1.8;
-    color: var(--ink-2);
-    flex: 1;
-  }
-  .play-go {
-    margin-top: 18px;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--accent);
-    transition: gap .25s var(--ease);
-  }
-  .play-card:hover .play-go { gap: 10px; }
-
-  @media (max-width: 760px) {
-    .play-card { grid-template-columns: minmax(0, 1fr); }
-    .play-art { height: 150px; border-right: 0; border-bottom: 1px solid var(--line); }
+  @media (max-width: 380px) {
+    .shortcuts a { gap: 8px; font-size: 14px; }
+    .shortcuts { column-gap: 8px; }
+    .scenes a { gap: 12px; }
+    .journal a { align-items: baseline; }
   }
 </style>
-
-<script>
-  // 统计数字滚动
-  const nodes = document.querySelectorAll('[data-count]');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // HTML 里预渲染的是终值（无 JS / 首屏无动画时数字也是对的），
-  // 这里再归零，等它进入视口才数上去。
-  nodes.forEach((n) => (n.textContent = '0'));
-  if (!reduce && nodes.length) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const el = entry.target;
-          io.unobserve(el);
-          const target = Number(el.dataset.count) || 0;
-          if (target === 0) {
-            el.textContent = '0';
-            return;
-          }
-          const dur = 900;
-          const t0 = performance.now();
-          const step = (now) => {
-            const p = Math.min(1, (now - t0) / dur);
-            const eased = 1 - Math.pow(1 - p, 3);
-            el.textContent = String(Math.round(target * eased));
-            if (p < 1) requestAnimationFrame(step);
-            else el.textContent = String(target);
-          };
-          requestAnimationFrame(step);
-        });
-      },
-      { threshold: 0.4 }
-    );
-    nodes.forEach((n) => io.observe(n));
-    // 兜底：两秒半还没轮到的直接给终值，宁可不动也不能显示 0
-    setTimeout(() => {
-      nodes.forEach((n) => {
-        if (n.textContent !== n.dataset.count) n.textContent = n.dataset.count;
-      });
-    }, 2500);
-  } else {
-    nodes.forEach((n) => (n.textContent = n.dataset.count));
-  }
-</script>

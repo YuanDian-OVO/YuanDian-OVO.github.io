@@ -19,54 +19,23 @@ const howto = `
 
 <GamePage
   game={game}
-  lede="圆桌已备好，谁值得信任？5–10 人围坐，抽身份、组队、投票、做任务，在谎言与推理里找出梅林。"
+  lede="5–10 人的推理局。好人要完成三次任务，还得让刺客猜错谁是梅林。"
   howto={howto}
 >
   <div class="av" id="avApp">
     <section class="av-screen av-landing" id="avLanding">
-      <div class="av-landing-grid">
-        <div class="av-hero">
-          <p class="av-eyebrow"><span class="av-eyebrow-dot"></span> SOCIAL DEDUCTION · 5–10 SEATS</p>
-          <h1>圆桌已备好，<br /><span class="av-title-grad">谁值得信任？</span></h1>
-          <p class="av-lede">
-            阿瓦隆 · 桌上推理局。抽一张只有自己能看的身份牌，在车队轮替、投票表决与任务表决里分辨敌友。好人要保护梅林，坏人要把水搅浑。
-          </p>
-          <div class="av-stats" aria-label="游戏信息">
-            <div class="av-stat"><b>5–10</b><span>位玩家</span></div>
-            <div class="av-stat"><b>5</b><span>轮任务</span></div>
-            <div class="av-stat"><b>5s</b><span>天黑时间</span></div>
-            <div class="av-stat"><b>P2P</b><span>房主直连</span></div>
-          </div>
-          <div class="av-landing-note">
-            <span class="av-note-mark" aria-hidden="true">A</span>
-            <p><b>为电脑而做，一桌一副牌。</b>房主浏览器保存完整牌局并负责裁决，访客只拿到自己该看的信息。把邀请链接发给朋友，凑够 5 人就能开局；信令只负责牵线，对局不经过服务器。</p>
-          </div>
-        </div>
-
         <div class="av-entry">
           <section class="av-entry-card av-entry-create">
-            <div class="av-entry-head">
-              <div>
-                <span class="av-kicker">HOST A TABLE</span>
-                <h2 class="av-form-title">开一张新圆桌</h2>
-              </div>
-              <span class="av-tag">创建</span>
-            </div>
+            <h2 class="av-form-title">开一张新圆桌</h2>
             <label class="av-label" for="hostName">你的名字</label>
             <input class="av-input" id="hostName" type="text" maxlength="20" autocomplete="off" spellcheck="false" placeholder="例如：北辰" />
             <p class="av-error" id="landingError" role="alert" hidden></p>
-            <button class="av-btn av-btn-primary av-btn-wide" id="createBtn" type="button">创建圆桌 <span aria-hidden="true">→</span></button>
-            <p class="av-field-foot">房主需要保持页面在前台，直到朋友们都加入。</p>
+            <button class="av-btn av-btn-primary av-btn-wide" id="createBtn" type="button">创建圆桌</button>
+            <p class="av-field-foot">把邀请链接发给朋友。所有人入座前，请把这个页面留在前台。</p>
           </section>
 
           <section class="av-entry-card av-entry-join">
-            <div class="av-entry-head">
-              <div>
-                <span class="av-kicker">JOIN THE TABLE</span>
-                <h2 class="av-form-title">加入朋友的圆桌</h2>
-              </div>
-              <span class="av-tag av-tag-quiet">加入</span>
-            </div>
+            <h2 class="av-form-title">加入朋友的圆桌</h2>
             <div class="av-join-fields">
               <div>
                 <label class="av-label" for="joinCode">6 位房间码</label>
@@ -78,17 +47,15 @@ const howto = `
               </div>
             </div>
             <p class="av-error" id="joinError" role="alert" hidden></p>
-            <button class="av-btn av-btn-wide av-btn-soft" id="joinBtn" type="button">加入房间 <span aria-hidden="true">→</span></button>
+            <button class="av-btn av-btn-wide av-btn-soft" id="joinBtn" type="button">加入房间</button>
+            <p class="av-field-foot">用电脑和房主直连。身份牌只在本局显示，不会保存在服务器上。</p>
           </section>
         </div>
-      </div>
-      <p class="av-landing-foot">桌面端 · 房主权威 · WebRTC DataChannel · 不保存身份牌</p>
     </section>
 
     <section class="av-screen av-connect" id="avConnect" hidden>
       <div class="av-connect-card av-panel">
-        <span class="av-kicker">OPENING THE GATE</span>
-        <h2 id="avConnectTitle">正在敲房主的门</h2>
+        <h2 id="avConnectTitle">正在连接房主</h2>
         <p class="av-connect-desc" id="avConnectDesc">先接入信令室，再和房主交换一条加密直连。</p>
         <div class="av-connect-code"><span>房间码</span><b id="avConnectCode">······</b></div>
         <div class="av-connect-steps" id="avConnectSteps" aria-hidden="true">
@@ -126,7 +93,6 @@ const howto = `
         <aside class="av-col av-col-left">
           <section class="av-panel av-identity" id="avIdentity">
             <div class="av-panel-head">
-              <span class="av-kicker">YOUR IDENTITY</span>
               <button class="av-eye-btn" id="avHideRole" type="button" aria-pressed="false" title="隐藏 / 显示身份（H）">隐藏 <span class="av-key">H</span></button>
             </div>
             <div class="av-role-card" id="avRoleCard"></div>
@@ -135,7 +101,6 @@ const howto = `
 
           <section class="av-panel av-seats-panel">
             <div class="av-panel-head">
-              <span class="av-kicker">THE ROUND TABLE</span>
               <span class="av-count" id="avSeatCount">0 / 10</span>
             </div>
             <ul class="av-seats" id="avSeats" aria-label="圆桌席位"></ul>
@@ -155,7 +120,6 @@ const howto = `
           <section class="av-history">
             <div class="av-history-head">
               <h3>轮次记录</h3>
-              <span class="av-kicker">ROUND HISTORY</span>
             </div>
             <div class="av-history-list" id="avHistory"><p class="av-muted">还没有轮次，等开局后这里会记录每次组队与任务。</p></div>
           </section>
@@ -164,7 +128,6 @@ const howto = `
         <aside class="av-col av-col-right">
           <section class="av-panel av-chat-panel">
             <div class="av-panel-head av-chat-head">
-              <span class="av-kicker">TABLE TALK</span>
               <span class="av-count" id="avChatCount">0</span>
             </div>
             <div class="av-chat-list" id="avChatList" aria-live="polite"></div>
@@ -175,7 +138,7 @@ const howto = `
           </section>
 
           <details class="av-panel av-log-panel" open>
-            <summary><span class="av-kicker">EVENT LOG</span><span class="av-log-chevron" aria-hidden="true">⌄</span></summary>
+            <summary>对局记录<span class="av-log-chevron" aria-hidden="true">⌄</span></summary>
             <div class="av-log-list" id="avLogList"></div>
           </details>
         </aside>
@@ -184,7 +147,6 @@ const howto = `
 
     <div class="av-modal" id="avAssassinModal" hidden>
       <div class="av-modal-card" role="dialog" aria-modal="true" aria-labelledby="avAssassinTitle">
-        <span class="av-kicker">ASSASSIN'S DAGGER</span>
         <h2 id="avAssassinTitle">你要刺杀谁？</h2>
         <p class="av-modal-desc">只有一次机会。刺中梅林，坏人立即获胜；刺错，好人获胜。也可以放弃刺杀。</p>
         <div class="av-assassin-list" id="avAssassinList"></div>
@@ -204,9 +166,3 @@ const howto = `
 <script>
   import '../../games/avalon/client.js';
 </script>
-
-<style is:global>
-  .game-page-shell[data-game='avalon'] .page-head .lede {
-    max-width: 62ch;
-  }
-</style>

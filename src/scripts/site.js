@@ -1,4 +1,4 @@
-/* 全站通用交互：主题、移动端菜单、滚动吸顶、入场动画、年份 */
+/* 全站通用交互：主题、移动端菜单、滚动吸顶、卡片密度、年份 */
 
 (function () {
   'use strict';
@@ -11,15 +11,16 @@
 
   function paintIcons() {
     const dark = root.dataset.theme === 'dark';
+    toggle?.setAttribute('aria-pressed', String(dark));
     if (lightIcon) lightIcon.hidden = dark;
     if (darkIcon) darkIcon.hidden = !dark;
     // theme-color 有两条（深/浅各一条，靠 media 区分），这里按用户选的
     // 主题统一刷一遍：用户手切过的主题比系统偏好优先，地址栏颜色得跟上。
-    const metaColor = dark ? '#070a11' : '#f7f8fc';
+    const metaColor = dark ? '#0d0b12' : '#f4f2ee';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       m.setAttribute('content', metaColor);
     });
-    // 图标跟着主题走，否则深色标签栏里那枚深蓝图标会糊成一块
+    // 标签页的坐标图标与站点标志同步。
     const fav = document.querySelector('[data-yd-favicon]');
     if (fav) {
       const want = dark ? '/favicon-dark.svg' : '/favicon.svg';
@@ -39,68 +40,38 @@
   /* ---------- 移动端菜单 ---------- */
   const nav = document.getElementById('nav');
   const navToggle = document.getElementById('nav-toggle');
+  const header = document.getElementById('header');
 
-  navToggle?.addEventListener('click', () => {
-    const open = nav.classList.toggle('open');
+  function setMenu(open) {
+    nav.classList.toggle('open', open);
     navToggle.setAttribute('aria-expanded', String(open));
     navToggle.setAttribute('aria-label', open ? '关闭菜单' : '打开菜单');
+  }
+  navToggle?.addEventListener('click', (e) => {
+    const open = !nav.classList.contains('open');
+    setMenu(open);
+    if (open && e.detail === 0) nav.querySelector('a')?.focus();
   });
-
-  nav?.addEventListener('click', (e) => {
-    if (e.target.closest('a')) {
-      nav.classList.remove('open');
-      navToggle?.setAttribute('aria-expanded', 'false');
+  document.addEventListener('click', (e) => {
+    if (nav.classList.contains('open') && !navToggle.contains(e.target)) setMenu(false);
+  });
+  header.addEventListener('focusout', (e) => {
+    if (nav.classList.contains('open') && !header.contains(e.relatedTarget)) setMenu(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && nav.classList.contains('open')) {
+      setMenu(false);
+      navToggle.focus();
     }
   });
+  matchMedia('(max-width: 720px)').addEventListener('change', () => setMenu(false));
 
   /* ---------- 滚动吸顶 ---------- */
-  const header = document.getElementById('header');
-  let lastY = window.scrollY;
   function onScroll() {
-    const y = window.scrollY;
-    if (y > 8) header?.classList.add('is-stuck');
-    else header?.classList.remove('is-stuck');
-    lastY = y;
+    header.classList.toggle('is-stuck', window.scrollY > 8);
   }
   onScroll();
   window.addEventListener('scroll', onScroll, { passive: true });
-
-  /* ---------- 入场动画 ---------- */
-  const reveals = document.querySelectorAll('.reveal');
-  if (reveals.length) {
-    if (
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !('IntersectionObserver' in window)
-    ) {
-      reveals.forEach((el) => el.classList.add('in'));
-    } else {
-      const io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              entry.target.classList.add('in');
-              io.unobserve(entry.target);
-            }
-          });
-        },
-        // 阈值放低 + 提前触发，避免长页面或高缩放下元素卡在不可见状态
-        { rootMargin: '200px 0px 0px 0px', threshold: 0 }
-      );
-      reveals.forEach((el, i) => {
-        el.style.transitionDelay = Math.min(i * 45, 320) + 'ms';
-        io.observe(el);
-      });
-      // 兜底：3 秒后还没出现的直接显示，宁可不动也不能空着
-      setTimeout(() => {
-        reveals.forEach((el) => {
-          if (!el.classList.contains('in')) {
-            el.style.transitionDelay = '0ms';
-            el.classList.add('in');
-          }
-        });
-      }, 3000);
-    }
-  }
 
   /* ---------- 卡片密度 ---------- */
   // 跟主题一样：状态挂在 <html> 上，CSS 负责长相，这里只负责改属性和存下来。

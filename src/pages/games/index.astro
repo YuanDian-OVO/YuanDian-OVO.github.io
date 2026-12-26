@@ -56,7 +56,7 @@ const tags = Object.entries(tagCount).sort(
       <div class="hall" id="hall">
         {READY_GAMES.map((g) => (
           <div
-            class="hall-card reveal"
+            class="hall-card"
             data-game={g.slug}
             data-tags={g.tags.join(' ')}
             data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
@@ -139,53 +139,27 @@ const tags = Object.entries(tagCount).sort(
   .hall {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
+    gap: 34px 32px;
   }
 
   .hall-card {
     position: relative;
     display: flex;
     flex-direction: column;
-    min-height: 340px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--glass);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: var(--shadow);
-    overflow: hidden;
-    transition:
-      transform 0.4s var(--ease-out),
-      box-shadow 0.4s var(--ease),
-      border-color 0.35s var(--ease);
-    color: var(--accent);
-  }
-  .hall-card::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: color-mix(in srgb, var(--ink) 2%, transparent);
-    opacity: .35;
-    z-index: 0;
-  }
-  .hall-card:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg);
+    color: var(--ink);
   }
 
   .hall-art {
     position: relative;
-    height: clamp(138px, 15vw, 170px);
+    height: clamp(150px, 15vw, 186px);
     flex-shrink: 0;
-    background: var(--glass-2);
-    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
     overflow: hidden;
   }
   .hall-body {
-    padding: 20px 22px 22px;
+    padding: 0 0 2px;
     display: flex;
     flex-direction: column;
     flex: 1;
@@ -198,35 +172,35 @@ const tags = Object.entries(tagCount).sort(
   }
   .hall-tag {
     font-family: var(--font-mono);
-    font-size: 16px;
-    letter-spacing: 0;
-    text-transform: uppercase;
-    color: var(--ink-2);
-    padding: 3px 0;
-    border-bottom: 1px solid var(--line-2);
+    font-size: 13px;
+    letter-spacing: .02em;
+    color: var(--ink-3);
   }
   .hall-title {
-    font-family: var(--font-display);
+    font-family: var(--font-serif);
     font-size: 22px;
-    font-weight: 750;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: .01em;
+    line-height: 1.4;
     color: var(--ink);
-    margin-top: 14px;
+    margin-top: 8px;
     display: flex;
     align-items: baseline;
     gap: 10px;
     flex-wrap: wrap;
+    transition: color .16s var(--ease);
   }
+  .hall-card:not(.is-soon):hover .hall-title { color: var(--accent); }
   .hall-desc {
-    margin-top: 8px;
-    font-size: 16px;
+    margin-top: 6px;
+    font-size: 15px;
     line-height: 1.7;
     color: var(--ink-2);
     flex: 1;
   }
   .hall-foot {
-    margin-top: 20px;
-    padding-top: 16px;
+    margin-top: 16px;
+    padding-top: 12px;
     border-top: 1px solid var(--line);
     display: flex;
     align-items: center;
@@ -257,39 +231,28 @@ const tags = Object.entries(tagCount).sort(
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 16px;
+    font-size: 14px;
     color: var(--ink-2);
     white-space: nowrap;
   }
-  .hall-rules:hover {
-    color: var(--accent);
-  }
+  .hall-rules:hover { color: var(--accent); }
   .hall-play {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     color: var(--accent);
-    padding: 4px 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
     pointer-events: none;
     white-space: nowrap;
-    transition: gap .2s var(--ease), color .2s var(--ease), border-color .2s var(--ease);
+    transition: gap .16s var(--ease);
   }
-  .hall-card:hover .hall-play {
-    gap: 10px;
-    border-color: var(--accent);
-  }
+  .hall-card:not(.is-soon):hover .hall-play { gap: 8px; }
 
   .hall-card.is-soon {
     color: var(--ink-4);
-    border-style: dashed;
-    background: var(--glass-2);
   }
-  .hall-card.is-soon .hall-title {
-    color: var(--ink-2);
-  }
+  .hall-card.is-soon .hall-title { color: var(--ink-2); }
 
   @media (max-width: 940px) {
     .hall {
@@ -304,6 +267,7 @@ const tags = Object.entries(tagCount).sort(
   .hall-toolbar .search-box {
     flex: 1 1 260px;
     max-width: 360px;
+    min-width: 220px;
   }
   .hall-empty {
     padding: 40px 16px;

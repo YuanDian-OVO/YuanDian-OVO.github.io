@@ -1,67 +1,54 @@
 ---
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
 ---
 
 <Base title="404" description="页面不存在。" path="/404.html">
-  <section class="nf">
-    <div class="wrap nf-inner">
-      <p class="eyebrow">ERROR 404</p>
-      <h1 class="nf-code">404</h1>
-      <p class="nf-title">找不到。</p>
-      <p class="nf-desc">
-        这个地址对应的页面不存在，可能改结构时被挪走了，也可能是链接本来就写错了。
-      </p>
-      <div class="hero-actions nf-actions">
-        <a class="btn" href="/"><Icon name="arrowRight" size={15} /> 回首页</a>
-        <a class="btn ghost" href="/tools/">看工具</a>
-      </div>
+  <section class="wrap missing">
+    <div>
+      <h1>404</h1>
+      <p>这个坐标上没有页面。</p>
+      <nav aria-label="换个去处">
+        <a href="/">← 回到原点</a>
+        <a href="/tools/">看看工具 →</a>
+      </nav>
     </div>
+
+    <svg viewBox="0 0 320 252" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M68 40H236V208" stroke="var(--ink-3)" stroke-dasharray="5 5" />
+      <path d="M12 208H295l-7 -4m7 4-7 4M68 239V9l-4 7m4-7 4 7" stroke="currentColor" stroke-width="1.5" />
+      <g fill="currentColor">
+        <text x="302" y="214">x</text><text x="82" y="19">y</text>
+        <text x="44" y="232">O</text>
+      </g>
+      <g class="tick" fill="var(--ink-3)">
+        <text x="20" y="45">404</text><text x="222" y="232">404</text>
+      </g>
+      <path d="M15 191.3Q41.5 208 68 208Q152 208 236 40Q243 26 250 10.8" stroke="var(--accent)" stroke-width="3" />
+      <circle cx="68" cy="208" r="6" fill="var(--accent)" stroke="var(--bg)" stroke-width="2" />
+      <circle cx="236" cy="40" r="8" fill="var(--bg)" stroke="var(--accent)" stroke-width="3" />
+    </svg>
   </section>
 </Base>
 
 <style>
-  .nf {
-    padding-block: clamp(72px, 11vw, 150px);
-    position: relative;
-  }
-  .nf-inner {
-    display: flex;
-    flex-direction: column;
+  .missing {
+    max-width: calc(48rem + 2 * var(--pad));
+    padding-block: clamp(64px, 10vw, 140px);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: center;
-    text-align: center;
+    column-gap: 8%;
   }
-  /* 大号数字做成渐隐的底纹，比纯黑大字更有层次 */
-  .nf-code {
-    font-family: var(--font-display);
-    font-size: clamp(96px, 22vw, 220px);
-    font-weight: 800;
-    line-height: .92;
-    letter-spacing: -.055em;
-    margin-top: 22px;
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    opacity: .9;
-    user-select: none;
-  }
-  .nf-title {
-    font-family: var(--font-display);
-    font-size: clamp(24px, 4vw, 34px);
-    font-weight: 800;
-    letter-spacing: -.03em;
-    margin-top: 6px;
-  }
-  .nf-desc {
-    margin-top: 16px;
-    max-width: 46ch;
-    font-size: 14.5px;
-    line-height: 1.9;
-    color: var(--ink-3);
-  }
-  .nf-actions {
-    margin-top: 32px;
-    justify-content: center;
+  h1 { font: 600 clamp(76px, 10vw, 112px)/1.1 var(--font-serif); letter-spacing: -.04em; }
+  p { margin-top: 14px; font-size: clamp(18px, 2.3vw, 22px); color: var(--ink-2); }
+  nav { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-top: 20px; }
+  a { padding-block: 8px; color: var(--accent); }
+  a:is(:hover, :focus-visible) { text-decoration: underline; text-underline-offset: .3em; }
+  svg { width: 100%; font: italic 20px var(--font-serif); }
+  .tick { font: 15px var(--font-mono); }
+  @media (max-width: 640px) {
+    .missing { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 32px; padding-block: 36px; text-align: center; }
+    nav { justify-content: center; margin-top: 12px; }
+    svg { max-width: 270px; }
   }
 </style>

@@ -1231,10 +1231,7 @@ const howto = `
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    background: var(--paper);
     --cy-soft: color-mix(in srgb, var(--ink) 6%, transparent);
     --cy-line: color-mix(in srgb, var(--ink) 14%, transparent);
   }
@@ -1257,12 +1254,11 @@ const howto = `
     width: 46px;
     height: 46px;
     flex: 0 0 auto;
-    border-radius: 12px;
-    background: var(--grad);
-    color: #fff;
-    box-shadow: var(--shadow);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
   }
-  .cy-brand-mark .cy-ico { width: 26px; height: 26px; color: #fff; }
+  .cy-brand-mark .cy-ico { width: 26px; height: 26px; color: var(--on-accent); }
   .cy-head-stats { display: flex; align-items: flex-end; gap: 20px; }
   .cy-stat { display: flex; align-items: flex-end; gap: 8px; }
   .cy-stat > .cy-ico { font-size: 18px; margin-bottom: 5px; }
@@ -1296,10 +1292,7 @@ const howto = `
     padding: 16px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    background: var(--paper);
   }
   .cy-meta-head h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
   .cy-meta-head p { margin-top: 2px; font-size: 14px; color: var(--ink-3); }
@@ -1353,8 +1346,8 @@ const howto = `
     font-size: 14px;
     font-style: normal;
     border-radius: var(--radius-pill);
-    background: var(--grad);
-    color: #fff;
+    background: var(--accent);
+    color: var(--on-accent);
   }
   .cy-mult {
     font-size: 14px;
@@ -1448,10 +1441,8 @@ const howto = `
     inset: 0;
     border-radius: 50%;
     border: 1px solid var(--line-2);
-    background:
-      radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 66%),
-      color-mix(in srgb, var(--paper) 60%, transparent);
-    transition: transform .22s var(--ease-out), border-color .22s;
+    background: var(--paper-2);
+    transition: border-color .16s, background-color .16s;
   }
   .cy-maestro-core {
     position: relative;
@@ -1479,8 +1470,7 @@ const howto = `
   .cy-maestro:active .cy-maestro-ring,
   .cy-maestro.is-holding .cy-maestro-ring {
     border-color: var(--accent);
-    transform: scale(.965);
-    box-shadow: 0 0 0 6px var(--accent-soft);
+    background: var(--accent-soft);
   }
   .cy-maestro:focus-visible {
     outline: 2px solid var(--accent);
@@ -1499,6 +1489,9 @@ const howto = `
   @keyframes cy-float {
     from { opacity: 1; transform: translate(-50%, 0); }
     to { opacity: 0; transform: translate(-50%, -34px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cy-pop { display: none; }
   }
 
   /* 温度 */
@@ -1601,23 +1594,19 @@ const howto = `
     min-width: 78px;
     padding: 7px 10px;
     font-family: inherit;
-    color: #fff;
-    background: var(--grad);
+    color: var(--on-accent);
+    background: var(--accent);
     border: 0;
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: filter .16s, transform .16s;
+    transition: background-color .16s, border-color .16s;
   }
   .cy-buy:hover {
-    filter: brightness(1.06);
-  }
-  .cy-buy:active {
-    transform: translateY(1px);
+    background: var(--accent-2);
   }
   .cy-buy-n {
     font-size: 14px;
     letter-spacing: .08em;
-    opacity: .85;
   }
   .cy-buy-cost {
     font-size: 14px;
@@ -1675,7 +1664,7 @@ const howto = `
   .cy-bulk button[aria-pressed="true"] {
     color: var(--ink);
     background: var(--paper);
-    box-shadow: var(--shadow);
+    border: 1px solid var(--line-2);
   }
 
   .cy-list {
@@ -1788,11 +1777,10 @@ const howto = `
     cursor: not-allowed;
   }
   .cy-reset-btn.is-ready {
-    color: #fff;
+    color: var(--on-accent);
     background: var(--grad);
     border-color: transparent;
     cursor: pointer;
-    box-shadow: var(--shadow-glow);
   }
 
   /* ============ 一期：合约 / 成就 / 每日补给 ============ */
@@ -1838,8 +1826,8 @@ const howto = `
     padding: 7px 14px;
     font-family: inherit;
     font-size: 14px;
-    color: #fff;
-    background: var(--grad);
+    color: var(--on-accent);
+    background: var(--accent);
     border: 0;
     border-radius: var(--radius-sm);
     cursor: pointer;
@@ -1896,8 +1884,8 @@ const howto = `
     cursor: pointer;
   }
   .cy-meta-tab.is-active {
-    color: #fff;
-    background: var(--grad);
+    color: var(--on-accent);
+    background: var(--accent);
     border-color: transparent;
   }
   .cy-meta-panel[hidden] { display: none; }
@@ -1918,7 +1906,7 @@ const howto = `
   }
   .cy-chal.is-active { border-color: var(--accent); }
   .cy-chal.is-done { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
-  .cy-chal.is-locked, .cy-auto:not(.is-on) { opacity: .7; }
+  .cy-chal.is-locked, .cy-auto:not(.is-on) { border-style: dashed; color: var(--ink-3); }
   .cy-chal-top {
     display: flex;
     align-items: baseline;
@@ -1932,7 +1920,7 @@ const howto = `
   .cy-chal em { font-size: 14px; font-style: normal; color: var(--ink-4); line-height: 1.5; }
   .cy-chal .cy-extra-btn, .cy-auto .cy-extra-btn { align-self: flex-start; }
   .cy-auto { flex-direction: row; align-items: center; justify-content: space-between; }
-  .cy-auto.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .cy-auto.is-on { border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
   /* 三期：飞升 / 遗物 */
   .cy-ascend-row {
     display: flex;
@@ -1959,7 +1947,7 @@ const howto = `
     background: color-mix(in srgb, var(--paper) 45%, transparent);
   }
   .cy-relic.is-equipped { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
-  .cy-relic.is-locked { opacity: .55; }
+  .cy-relic.is-locked { border-style: dashed; color: var(--ink-3); }
   .cy-relic b { font-size: 14px; font-weight: 600; }
   .cy-relic span { font-size: 14px; color: var(--ink-3); line-height: 1.45; }
   .cy-relic em { font-size: 14px; font-style: normal; color: var(--ink-4); }
@@ -2006,11 +1994,11 @@ const howto = `
     flex-direction: column;
     gap: 1px;
     padding: 7px 10px;
-    border: 1px solid var(--line);
+    border: 1px dashed var(--line);
     border-radius: var(--radius-sm);
-    opacity: .55;
+    color: var(--ink-3);
   }
-  .cy-ach.is-on { opacity: 1; border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+  .cy-ach.is-on { color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
   .cy-ach b { font-size: 14px; font-weight: 600; }
   .cy-ach span { font-size: 14px; color: var(--ink-3); }
   .cy-toast {
@@ -2022,10 +2010,10 @@ const howto = `
     max-width: min(90vw, 560px);
     padding: 10px 18px;
     font-size: 14px;
-    color: #fff;
+    color: var(--paper);
     background: var(--ink);
+    border: 1px solid var(--line-2);
     border-radius: var(--radius-pill);
-    box-shadow: var(--shadow);
     pointer-events: none;
   }
 

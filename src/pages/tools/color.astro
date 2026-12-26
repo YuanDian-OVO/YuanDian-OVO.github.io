@@ -117,12 +117,13 @@ const tool = getTool('color');
     overflow: hidden;
     text-align: center;
     cursor: pointer;
-    transition: filter .2s var(--ease), transform .25s var(--ease-out);
+    outline: 2px solid transparent;
+    outline-offset: 1px;
+    transition: outline-color .16s var(--ease);
   }
   :global(.swatch) span { white-space: nowrap; }
   :global(.swatch):hover {
-    filter: brightness(1.06);
-    transform: translateY(-2px);
+    outline-color: var(--ink);
   }
   .preview span:last-child {
     font-size: 15px !important;
@@ -281,11 +282,10 @@ const tool = getTool('color');
       .map((v) => {
         const rgb = hslToRgb({ h: v.h ?? hsl.h, s: v.s, l: v.l });
         const hx = '#' + toHex(rgb.r) + toHex(rgb.g) + toHex(rgb.b);
-        const lum = luminance(rgb);
-        const fg = lum > 0.45 ? '#121821' : '#f2f5f9';
-        return `<div class="swatch" data-hex="${hx}" style="background:${hx};color:${fg};">
+        const fg = contrast(rgb, WHITE) >= contrast(rgb, BLACK) ? '#fff' : '#000';
+        return `<button type="button" class="swatch" data-hex="${hx}" style="background:${hx};color:${fg};">
           <span>${v.label}</span><span>${hx.toUpperCase()}</span>
-        </div>`;
+        </button>`;
       })
       .join('');
   }

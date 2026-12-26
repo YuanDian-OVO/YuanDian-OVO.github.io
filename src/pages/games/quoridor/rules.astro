@@ -87,4 +87,10 @@ const sections = [
 ];
 ---
 
-<RulePage title="步步为营 · 规则" sections={sections} />
+<RulePage
+  title="步步为营的规则"
+  path="/games/quoridor/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/quoridor/', label: '步步为营' }]}
+  back={{ href: '/games/quoridor/', label: '回到棋盘' }}
+  sections={sections}
+/>

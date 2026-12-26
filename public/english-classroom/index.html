@@ -3,24 +3,41 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f5f7f8">
+  <meta name="theme-color" content="#f4f2ee">
   <title>英语课堂工具箱 · 离线版</title>
   <style>
-    :root{color-scheme:light;--ink:#14243a;--muted:#596a7d;--line:#d6dee7;--paper:#fff;--soft:#f3f6f8;--accent:#176b68}*{box-sizing:border-box}body{margin:0;background:#f5f7f8;color:var(--ink);font:15px/1.6 "Microsoft YaHei",system-ui,sans-serif}.wrap{width:min(1040px,calc(100% - 36px));margin:0 auto;padding:54px 0}.eyebrow{font:700 11px var(--mono,monospace);letter-spacing:.12em;color:var(--accent)}h1{font-size:clamp(30px,5vw,48px);line-height:1.2;letter-spacing:-.04em;margin:12px 0}.lede{max-width:660px;color:var(--muted);line-height:1.8}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:34px 0}.card{min-height:175px;padding:20px;border:1px solid var(--line);background:var(--paper);text-decoration:none;color:var(--ink);display:flex;flex-direction:column}.card:hover{border-color:var(--accent)}.num{font:11px monospace;color:var(--accent)}h2{font-size:19px;margin:17px 0 5px}.card p{font-size:13px;color:var(--muted);margin:0;line-height:1.7}.open{margin-top:auto;padding-top:16px;color:var(--accent);font-size:13px;font-weight:700}.materials{border-top:1px solid var(--line);padding-top:18px}.materials h2{margin:0 0 8px}.materials a{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:13px}.materials a:hover{color:var(--accent)}small{display:block;color:var(--muted);margin-top:18px}@media(max-width:620px){.wrap{padding:32px 0}.grid{grid-template-columns:1fr}.card{min-height:150px}}
+    :root{color-scheme:light dark;--bg:#f4f2ee;--paper:#fffefb;--ink:#1c1822;--muted:#62596e;--line:#d9d2de;--accent:#5c46e6}
+    @media(prefers-color-scheme:dark){:root{--bg:#0d0b12;--paper:#16141d;--ink:#f1edf7;--muted:#aaa1b9;--line:#342f3d;--accent:#b7a4ff}}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+    a{color:inherit}.wrap{width:min(840px,calc(100% - 36px));margin:0 auto;padding:44px 0 56px}
+    h1{margin:0 0 10px;font:600 clamp(28px,4vw,36px)/1.4 "Noto Serif SC","Songti SC",Georgia,serif;letter-spacing:0}
+    .lede{max-width:60ch;margin:0;color:var(--muted);line-height:1.9}
+    h2{margin:0;font:600 21px/1.4 "Noto Serif SC","Songti SC",Georgia,serif}.section{margin-top:36px}
+    .line{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;padding-bottom:9px;border-bottom:2px solid var(--ink)}.line p{margin:0;color:var(--muted);font-size:13px}
+    .list{margin:0;padding:0;list-style:none}.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:start;padding:17px 0;border-bottom:1px solid var(--line)}
+    .num{padding-top:4px;color:var(--muted);font:13px/1.7 ui-monospace,monospace}
+    .row h3{margin:0 0 3px;font:600 19px/1.45 "Noto Serif SC","Songti SC",Georgia,serif}.row h3 a{text-decoration:none}.row h3 a:hover{color:var(--accent)}
+    .row p{margin:0;color:var(--muted);font-size:14px}.go{padding-top:3px;color:var(--accent);font-size:13px;text-decoration:none;white-space:nowrap}.go:hover{text-decoration:underline;text-underline-offset:3px}
+    .materials a{display:flex;justify-content:space-between;gap:12px;min-height:50px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;text-decoration:none}.materials a:hover{color:var(--accent)}.materials span{color:var(--muted);font:12px/1.6 ui-monospace,monospace;white-space:nowrap}
+    small{display:block;margin-top:20px;color:var(--muted);font-size:13px;line-height:1.8}
+    @media(max-width:600px){.wrap{padding:28px 0 40px}.row{grid-template-columns:22px minmax(0,1fr);gap:10px}.go{grid-column:2;padding-top:2px}}
   </style>
 </head>
 <body><main class="wrap">
-  <p class="eyebrow">OFFLINE CLASSROOM KIT</p><h1>英语课堂工具箱</h1>
+  <h1>英语课堂工具箱</h1>
   <p class="lede">本页面和活动均可离线使用。词汇闯关、单词卡片与抽签名单会保存在当前浏览器中；填字游戏在页面内生成和作答。</p>
-  <nav class="grid" aria-label="课堂活动">
-    <a class="card" href="ROGER_VOCAB.html"><span class="num">01 · VOCABULARY</span><h2>ROGER VOCAB 词汇闯关</h2><p>按词库范围、词性和教材单元选择词汇，跟踪学习进度与错题。</p><span class="open">开始闯关 →</span></a>
-    <a class="card" href="random-vocab.html"><span class="num">02 · FLASH CARDS</span><h2>词汇随缘小测</h2><p>随机翻卡学习单词、释义和例句，也可编辑自己的词库。</p><span class="open">打开单词卡 →</span></a>
-    <a class="card" href="random-student.html"><span class="num">03 · CLASSROOM</span><h2>课堂随机抽签</h2><p>随机点名并保留抽取记录，适合课堂互动和提问。</p><span class="open">开始抽签 →</span></a>
-    <a class="card" href="crossword-generator.html"><span class="num">04 · CROSSWORD</span><h2>填字游戏生成器</h2><p>用单词和提示制作英文填字练习，直接在网页中填写答案。</p><span class="open">制作填字题 →</span></a>
-  </nav>
-  <section class="materials"><h2>配套词表</h2>
-    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE1%E7%AC%AC%E4%B8%80%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.docx" download>必修一词表 <span>DOCX 下载</span></a>
-    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE2%E7%AC%AC%E4%BA%8C%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.doc" download>必修二词表 <span>DOC 下载</span></a>
-    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE3%E7%AC%AC%E4%B8%89%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.docx" download>必修三词表 <span>DOCX 下载</span></a>
-  </section><small>离线使用：将整个文件夹一并保存，再打开 index.html。浏览器需允许本地文件访问存储功能，记录仅保存在该浏览器中。</small>
+  <section class="section" aria-labelledby="activities"><div class="line"><h2 id="activities">课堂活动</h2><p>四个单文件网页 · 无需登录</p></div>
+    <ol class="list">
+      <li class="row"><span class="num" aria-hidden="true">01</span><div><h3><a href="ROGER_VOCAB.html">ROGER VOCAB 词汇闯关</a></h3><p>按词库范围、词性和教材单元选择词汇，跟踪学习进度与错题。</p></div><a class="go" href="ROGER_VOCAB.html">开始闯关 →</a></li>
+      <li class="row"><span class="num" aria-hidden="true">02</span><div><h3><a href="random-vocab.html">词汇随缘小测</a></h3><p>随机翻卡学习单词、释义和例句，也可编辑自己的词库。</p></div><a class="go" href="random-vocab.html">打开单词卡 →</a></li>
+      <li class="row"><span class="num" aria-hidden="true">03</span><div><h3><a href="random-student.html">课堂随机抽签</a></h3><p>随机点名并保留抽取记录，适合课堂互动和提问。</p></div><a class="go" href="random-student.html">开始抽签 →</a></li>
+      <li class="row"><span class="num" aria-hidden="true">04</span><div><h3><a href="crossword-generator.html">填字游戏生成器</a></h3><p>用单词和提示制作英文填字练习，直接在网页中填写答案。</p></div><a class="go" href="crossword-generator.html">制作填字题 →</a></li>
+    </ol>
+  </section>
+  <section class="section materials" aria-labelledby="materials"><div class="line"><h2 id="materials">配套词表</h2><p>2019 版人教新课标</p></div>
+    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE1%E7%AC%AC%E4%B8%80%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.docx" download><strong>必修一词表</strong><span>DOCX 下载</span></a>
+    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE2%E7%AC%AC%E4%BA%8C%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.doc" download><strong>必修二词表</strong><span>DOC 下载</span></a>
+    <a href="2019%E7%89%88%E4%BA%BA%E6%95%99%E7%89%88%E6%96%B0%E8%AF%BE%E6%A0%87%E9%AB%98%E4%B8%AD%E8%8B%B1%E8%AF%AD%E5%BF%85%E4%BF%AE3%E7%AC%AC%E4%B8%89%E5%86%8C%E5%8D%95%E8%AF%8D%E8%A1%A8.docx" download><strong>必修三词表</strong><span>DOCX 下载</span></a>
+  </section>
+  <small>离线使用：将整个文件夹一并保存，再打开 index.html。浏览器需允许本地文件访问存储功能，记录仅保存在该浏览器中。</small>
 </main></body></html>

@@ -1,120 +1,47 @@
 ---
-/**
- * 游戏页公共外壳
- * 用法：<GamePage game={getGame('2048')} howto={`<p>…</p>`}> 游戏本体 </GamePage>
- */
 import Base from './Base.astro';
-import Icon from '../components/Icon.astro';
+import WorkHeading from '../components/WorkHeading.astro';
 
 const { game, howto, lede } = Astro.props;
+const single = `/games/${game.slug}/`;
+const arena = game.arena && Astro.url.pathname.replace(/\/?$/, '/') === game.arena;
+const title = arena ? `${game.title}对战` : game.title;
+const parent = arena ? { href: single, label: `回到${game.title}` } : { href: '/games/', label: '全部游戏' };
 ---
-<Base title={game.title} description={game.desc} path={`/games/${game.slug}/`}>
+<Base title={title} description={lede || game.desc} path={arena ? game.arena : single}>
   <div class="game-page-shell" data-game={game.slug}>
-  <section class="page-head">
-    <div class="wrap">
-      <div class="crumb">
-        <a href="/">首页</a><span>/</span>
-        <a href="/games/">游戏</a><span>/</span>
-        {game.title}
-      </div>
-      <div class="game-head-kicker">
-        <span class="game-head-dot" aria-hidden="true"></span>
-        <span>{game.en}</span>
-        <span class="game-head-rule" aria-hidden="true"></span>
-        <span>{game.mode}</span>
-      </div>
-      <h1>{game.title}</h1>
-      <p class="lede">{lede || game.desc}</p>
-      <div class="game-head-meta" aria-label="游戏信息">
-        <span><b>节奏</b>{game.pace}</span>
-        <span><b>模式</b>{game.mode}</span>
-        <span><b>本地</b>无需注册</span>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" style="padding-top: 28px;">
-    <div class="wrap">
+    <WorkHeading {title} description={lede || game.desc} {parent}>
+      {howto && <a href="#usage">怎么玩 ↓</a>}
+      {game.rules && <a href={game.rules}>完整规则 →</a>}
+    </WorkHeading>
+    <div class="wrap section workbench">
       <slot />
-
       {howto && (
-        <div class="prose-tool">
-          <h2>怎么玩</h2>
-          <div set:html={howto} />
-          <div style="margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap;">
-            <a class="tt-btn" href="/games/">
-              <Icon name="arrowRight" size={13} /> 全部游戏
-            </a>
+        <section class="prose-tool" id="usage" aria-labelledby="usage-title">
+          <div>
+            <h2 id="usage-title">怎么玩</h2>
+            {!arena && <p class="play-time"><span>{game.mode}</span><span>{game.pace}</span></p>}
           </div>
-        </div>
+          <div set:html={howto} />
+        </section>
       )}
-
       {game.credit && (
-        <div class="credit">
+        <aside class="credit">
           <span class="credit-k">玩法出处</span>
           <span class="credit-v">
-            核心思路来自 <a href={game.credit.url} target="_blank" rel="noopener noreferrer"
-              >{game.credit.who}《{game.credit.work}》</a
-            >。<br />
+            <a href={game.credit.url} target="_blank" rel="noopener noreferrer">{game.credit.who}《{game.credit.work}》</a><br />
             {game.credit.note}
           </span>
-        </div>
+        </aside>
       )}
     </div>
-  </section>
   </div>
 </Base>
 
 <style>
-  .crumb,
-  .tt-btn,
-  .credit,
-  .credit-k {
-    font-size: 14px;
-  }
-  .prose-tool {
-    font-size: 15px;
-  }
-  .prose-tool :global(p),
-  .prose-tool :global(li) {
-    font-size: 15px;
-  }
-  .prose-tool :global(code) {
-    font-size: 14px;
-  }
   .game-page-shell { position: relative; }
-  .game-head-kicker {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    margin-bottom: 18px;
-    color: var(--ink-4);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: .14em;
-    text-transform: uppercase;
-  }
-  .game-head-dot {
-    width: 6px;
-    height: 6px;
-    border: 1px solid var(--accent);
-    background: transparent;
-  }
-  .game-head-rule { width: 34px; height: 1px; background: var(--line-2); }
-  .game-head-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 18px;
-    margin-top: 20px;
-    color: var(--ink-3);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    letter-spacing: .02em;
-  }
-  .game-head-meta span { display: inline-flex; align-items: baseline; gap: 7px; }
-  .game-head-meta b { color: var(--ink-4); font-weight: 500; }
-  @media (max-width: 540px) {
-    .game-head-kicker { gap: 7px; letter-spacing: .08em; }
-    .game-head-meta { gap: 7px 12px; }
+  .prose-tool .play-time { display: flex; flex-direction: column; margin-top: 6px; font-size: 14px; color: var(--ink-3); }
+  @media (max-width: 720px) {
+    .prose-tool .play-time { flex-direction: row; gap: 16px; }
   }
 </style>

@@ -1,93 +1,101 @@
 ---
 import Base from '../layouts/Base.astro';
-import Icon from '../components/Icon.astro';
 import { READY } from '../tools/registry.js';
+import { getGame } from '../games/registry.js';
 import { SITE } from '../config.js';
+
+const credit = getGame('chuange')!.credit!;
+const github = `https://github.com/${SITE.github}`;
 ---
 
-<Base title="关于" description="站点功能、玩法来源与隐私说明。" path="/about/">
-  <section class="page-head">
+<Base title="关于" description="我是原点。这里写了我怎么搭这个站、穿格的玩法从哪来，以及哪些数据会离开你的设备。" path="/about/">
+  <header class="page-head">
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>关于</div>
       <h1>关于这个站</h1>
-      <p class="lede">常用工具、小游戏和学习笔记。</p>
     </div>
-  </section>
+  </header>
 
-  <section class="section" style="padding-top: 32px;">
-    <div class="wrap">
-      <div class="prose">
-        <h2>站点功能</h2>
-        <p>目前有 {READY.length} 个可用工具。</p>
-        <ul>
-          <li><strong>文本</strong>：字数统计、编码转换、URL 处理</li>
-          <li><strong>编码</strong>：Base64、哈希、UUID</li>
-          <li><strong>开发</strong>：JSON、时间戳、颜色、密码</li>
-          <li><strong>音视频</strong>：从视频提取音轨，导出 Opus / M4A / WAV</li>
-          <li><strong>几何</strong>：用约束描述题目，探索动点与最值</li>
-        </ul>
-        <p>
-          几何助手在浏览器中实时求解；图片识题需要配置模型密钥或使用中转。
-          视频转音频也在本地完成，AAC 源支持直接提取，无需重新编码。
-        </p>
+  <div class="wrap">
+    <div class="prose">
+      <div class="intro">
+        <p>我是{SITE.author}，从 {SITE.since} 年开始写这个站。</p>
+        <p>我喜欢把数学题搬到网页上。纸上写着「设 P 为动点」，到了<a href="/#shortest-path">首页</a>，你就能亲手拖着 P 走了。</p>
+      </div>
 
-        <h2>技术</h2>
-        <p>
-          使用 <a href="https://astro.build" rel="noopener" target="_blank">Astro</a>
-          生成静态页面，托管于 GitHub Pages；工具使用原生 JavaScript。
-        </p>
+      <section>
+        <h2>自己用的工具</h2>
+        <div>
+          <p>
+            在<a href="/tools/geometry/">几何助手</a>里，给点和线段加上约束，就能在浏览器里实时看动点怎么走、距离在哪儿最短。
+            <a href="/tools/audio/">视频转音频</a>也在本地跑，能导出 Opus、M4A 和 WAV。遇到 AAC 音轨，还可以直接取出来，不用重新编码。
+          </p>
+          <p>
+            <a href="/tools/">工具箱</a>里一共有 {READY.length} 个工具。日常写东西、调代码时，还能用它们统计字数、处理 URL、转换 Base64、算哈希、生成 UUID、整理 JSON、查时间戳、挑颜色和生成密码。
+          </p>
+        </div>
+      </section>
 
-        <h2>玩法来源</h2>
+      <section>
+        <h2>怎么搭的</h2>
         <p>
-          <a href="/games/chuange/">穿格</a>的核心玩法来自 <strong>Shaihai工作室</strong>
-          于 2026 年 5 月发布的《函数棋 Function Chess》：输入函数，让曲线穿过目标格并避开禁区。
-          <a href="https://www.bilibili.com/video/BV1PMG26qEtu" rel="noopener" target="_blank">查看原作视频</a>。
+          我用 <a href="https://astro.build" rel="noopener" target="_blank">Astro</a> 生成静态页面，放在 GitHub Pages 上。
+          工具页的交互用原生 JavaScript 写。为什么不用框架、域名怎么配，都记在了<a href="/notes/">笔记</a>里。
         </p>
-        <p>
-          本站独立实现表达式解析、判定、关卡生成和联机房间，另行设计了 12 道关卡，
-          未复制原作代码、图片或文案。
-        </p>
+      </section>
 
+      <section>
+        <h2>穿格的原作</h2>
+        <div>
+          <p>
+            输入一个函数，让曲线穿过目标格、避开禁区。<a href="/games/chuange/">穿格</a>的核心玩法来自
+            <strong>{credit.who}</strong> 在 2026 年 5 月发布的<a href={credit.url} rel="noopener noreferrer" target="_blank">《{credit.work}》</a>。
+          </p>
+          <p>这个版本的表达式解析、判定、关卡生成和联机房间是我自己写的。12 道关卡也重新设计过，没有复制原作的代码、图片或文案。</p>
+        </div>
+      </section>
+
+      <section id="privacy">
         <h2>隐私</h2>
-        <p>
-          本站不使用统计脚本或 Cookie。工具默认在浏览器本地处理输入；
-          几何识题、联机等联网功能会按各自页面的说明发送必要数据。
-          C++ 在线编译会将源码上传至 <a href="https://wandbox.org" rel="noopener" target="_blank">wandbox.org</a>。
-          暗箱交易的昵称、房间操作和聊天发送到联机服务，聊天会向同房间玩家公开；重连凭证仅保存在当前浏览器会话中。
-        </p>
-        <p>
-          几何助手的内置样题在本地运行。点击「识别这张图」后，图片会先在本地压缩至 1600px，
-          再发送到你配置的地址或 DeepSeek；不附带账号信息。
-        </p>
+        <div>
+          <p>本站不使用统计脚本或 Cookie。大部分工具在浏览器里处理输入。切换主题时，浏览器会在本地记住你的选择。</p>
+          <p><strong>C++ 在线编译。</strong>点击「运行」会把源码、标准输入和编译选项发到 <a href="https://wandbox.org" rel="noopener" target="_blank">wandbox.org</a>。大样例测试器和对拍器则把代码交给你自己电脑上的运行器。</p>
+          <p><strong>几何识题。</strong>内置样题在本地运行。点「识别这张图」后，浏览器会先在本地压缩图片（长边最多 1600 像素），再把图片和补充说明发到你配置的中转地址，或用你的 API 密钥直连 DeepSeek，不附带本站账号信息。</p>
+          <p><strong>联机游戏。</strong>房间操作会发到联机服务。以<a href="/games/dark-market/">暗箱交易</a>为例，服务还会收到你的昵称和聊天内容。同房间的玩家都能看到聊天，重连凭证仅保存在当前浏览器会话中。</p>
+        </div>
+      </section>
 
-        <h2>联系</h2>
+      <section>
+        <h2>联系我</h2>
         <p>
-          反馈问题或建议，请前往
-          <a href={`https://github.com/${SITE.github}`} rel="noopener" target="_blank">GitHub</a>
-          提交 issue，也可 fork 项目自行修改。
+          我在 GitHub 上叫 <a href={github} rel="noopener" target="_blank">{SITE.github}</a>。
+          发现问题或有建议，可以给<a href={`${github}/${SITE.github}.github.io`} rel="noopener" target="_blank">这个站的仓库</a>提 issue，也欢迎 fork 一份自己改。
         </p>
-
-        <hr />
-        <p class="site-info">{SITE.name} · 建于 {SITE.since}</p>
-      </div>
-
-      <div style="margin-top: 40px; display: flex; gap: 10px; flex-wrap: wrap;">
-        <a class="btn" href="/tools/"><Icon name="tools" size={15} /> 工具</a>
-        <a class="btn ghost" href="/notes/">笔记</a>
-      </div>
+      </section>
     </div>
-  </section>
+  </div>
 </Base>
 
 <style>
-  .crumb {
-    font-size: 14px;
+  .wrap { max-width: calc(49rem + 2 * var(--pad)); }
+  .prose { max-width: none; margin-top: clamp(24px, 3vw, 36px); text-wrap: pretty; overflow-wrap: anywhere; }
+  .intro { max-width: 34em; font-size: clamp(17px, 1.65vw, 19px); margin-bottom: clamp(28px, 4vw, 44px); }
+  .intro p + p { margin-top: .45em; }
+  .prose section {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: clamp(24px, 4vw, 48px);
+    margin-top: 0;
+    padding-block: clamp(24px, 3vw, 36px);
+    border-top: 1px solid var(--line);
+    scroll-margin-top: 80px;
   }
-  .prose {
-    font-size: 16px;
-  }
-  .prose .site-info {
-    color: var(--ink-3);
-    font-size: 14px;
+  .prose section:first-of-type { border-color: var(--line-2); }
+  .prose section:last-child { padding-bottom: 0; }
+  .prose h2 { margin: 0; padding: 0; border: 0; font-size: 22px; line-height: 1.45; }
+  section p + p { margin-top: .85em; }
+  @media (max-width: 720px) {
+    .prose section { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   }
 </style>

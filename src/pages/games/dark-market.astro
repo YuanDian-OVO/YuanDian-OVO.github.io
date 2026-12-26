@@ -10,17 +10,11 @@ const howto = `
 `;
 ---
 
-<GamePage game={game} lede="真假藏在箱里，价码摆上桌面。和 2–4 位朋友，做三轮不动声色的交易。" howto={howto}>
+<GamePage game={game} lede="2–4 人，三轮交易。只有你知道手里哪件是真货，别人愿意出多少金币？" howto={howto}>
   <div class="dm" id="dark-market">
-    <header class="dm-masthead">
-      <div><p class="dm-eyebrow">THE DARK MARKET · 真人联机</p><h2>好货，还是好故事？</h2><p>说辞可以虚构，成交必须兑现。</p></div>
-      <div class="dm-seals" aria-hidden="true"><span>◇</span><span>◷</span><span>▧</span></div>
-      <a class="dm-rule-link" href="/games/dark-market/rules/">完整规则 ↗</a>
-    </header>
-
     <section class="dm-panel dm-entry" id="trade-entry" aria-labelledby="entry-title">
-      <div class="dm-heading"><h3 id="entry-title">进入交易所</h3><span class="dm-chip" id="server-status">检查服务中</span></div>
-      <p class="dm-muted">无需注册。先取一个名字，再开房或输入朋友的 6 位房间码。</p>
+      <div class="dm-heading"><h2 id="entry-title">进入交易所</h2><span class="dm-chip" id="server-status">检查服务中</span></div>
+      <p class="dm-muted">先取个名字。想加入朋友的交易桌，再填上房间码。</p>
       <div class="dm-entry-grid">
         <label>你的昵称<input id="trade-name" maxlength="16" autocomplete="nickname" placeholder="怎么称呼你" /></label>
         <button class="dm-button dm-primary" id="create-room" type="button">开一个房间 <span aria-hidden="true">＋</span></button>
@@ -102,4 +96,100 @@ const howto = `
     .game-page-shell[data-game="dark-market"] .dm input::placeholder { color: #bfc5db; }
     .game-page-shell[data-game="dark-market"] .dm-button { background: #2a3860; border-color: #7b86b5; }
     .game-page-shell[data-game="dark-market"] .dm-primary { color: #fff; }
+
+    /* 原点 · 黑市沿用同一张纸；颜色和夜间的对比度都由站点令牌决定。 */
+    .dm#dark-market {
+      --dm-bg: var(--bg);
+      --dm-panel: var(--paper);
+      --dm-line: var(--line);
+      --dm-text: var(--ink);
+      --dm-muted: var(--ink-3);
+      --dm-amber: var(--accent-2);
+      --dm-teal: var(--accent);
+      --dm-input: var(--paper);
+      --dm-ok: var(--ok);
+      --dm-err: var(--err);
+      --dm-soft: var(--paper-2);
+      --dm-scheme: light;
+      color-scheme: light;
+      color: var(--ink);
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    [data-theme="dark"] .dm#dark-market { --dm-scheme: dark; color-scheme: dark; }
+    #dark-market h2 { margin: 0 0 8px; font: 600 26px/1.4 var(--font-display); letter-spacing: 0; }
+    #dark-market h3 { font: 600 20px/1.4 var(--font-display); }
+    #dark-market h4 { font: 600 17px/1.45 var(--font-display); }
+    #dark-market .dm-entry { margin-bottom: 18px; padding: 0 0 24px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; }
+    #dark-market .dm-entry .dm-heading { margin-bottom: 8px; }
+    #dark-market .dm-eyebrow { margin: 0; color: var(--accent); font: 500 12px/1.5 var(--font-mono); letter-spacing: .08em; }
+    #dark-market .dm-panel { border: 1px solid var(--line); border-radius: 0; background: var(--paper); box-shadow: none; }
+    #dark-market .dm-chip { display: inline-flex; padding: 2px 8px; border: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--ink-3); font: 13px/1.5 var(--font-mono); }
+    #dark-market .dm-chip[data-kind="error"] { border-color: var(--err); color: var(--err); }
+    #dark-market .dm-chip[data-kind="ok"] { border-color: var(--ok); color: var(--ok); }
+    #dark-market .dm-private-chip { border-color: var(--accent); color: var(--accent); }
+    #dark-market .dm-public-chip { border-color: var(--line-2); color: var(--ink-3); }
+    #dark-market label { color: var(--ink-3); font-size: 14px; }
+    #dark-market input, #dark-market select { border: 1px solid var(--line-2); border-radius: 0; background: var(--paper); color: var(--ink); color-scheme: var(--dm-scheme); }
+    #dark-market input::placeholder { color: var(--ink-3); opacity: 1; }
+    #dark-market input:focus, #dark-market select:focus { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+    #dark-market .dm-button { border: 1px solid var(--line-2); border-radius: 0; background: var(--paper); color: var(--ink); box-shadow: none; }
+    #dark-market .dm-button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
+    #dark-market .dm-button:focus-visible, #dark-market summary:focus-visible, #dark-market a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    #dark-market .dm-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+    #dark-market .dm-primary:hover:not(:disabled) { border-color: var(--accent-2); background: var(--accent-2); color: var(--on-accent); }
+    #dark-market .dm-entry-grid { grid-template-columns: minmax(160px, 1fr) auto minmax(145px, 1fr) auto; gap: 12px 14px; }
+    #dark-market .dm-code-input { font-family: var(--font-mono) !important; }
+    #dark-market .dm-advanced { border-top-color: var(--line); }
+    #dark-market .dm-advanced summary { color: var(--ink-3); }
+    #dark-market .dm-status-line p { color: var(--ink-3); }
+    #dark-market .dm-status-line[data-kind="error"] p { color: var(--err); }
+    #dark-market .dm-status-dot { background: var(--ink-3); box-shadow: none; }
+    #dark-market .dm-status-dot[data-kind="ok"] { background: var(--ok); box-shadow: none; }
+    #dark-market .dm-status-dot[data-kind="error"] { background: var(--err); }
+    #dark-market #active-room-code { color: var(--accent); }
+    #dark-market .dm-player { border: 1px solid var(--line); border-radius: 0; background: var(--paper-2); }
+    #dark-market .dm-player.is-self { border-color: var(--accent); }
+    #dark-market .dm-player.is-seller { box-shadow: inset 0 2px var(--accent); }
+    #dark-market .dm-player-empty { border-style: dashed; color: var(--ink-3); }
+    #dark-market .dm-clock strong { color: var(--accent); }
+    #dark-market .dm-clock[data-urgent="true"] strong { color: var(--err); }
+    #dark-market .dm-private { border-color: var(--line-2); background: var(--paper-2); }
+    #dark-market .dm-public { border-color: var(--line-2); }
+    #dark-market .dm-goal { border-left: 2px solid var(--accent); padding: 8px 12px; background: var(--accent-soft); color: var(--ink); }
+    #dark-market .dm-good { border: 1px solid var(--line-2); border-radius: 0; background: var(--paper); color: var(--ink); box-shadow: none; }
+    #dark-market .dm-good:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+    #dark-market .dm-good-icon { color: var(--accent); }
+    #dark-market .dm-good .dm-aux { color: var(--ink-3); }
+    #dark-market .dm-good.is-fake { border-style: dashed; }
+    #dark-market .dm-good.is-fake .dm-good-icon { color: var(--warn); }
+    #dark-market .dm-listing { border: 1px dashed var(--line-2); border-radius: 0; background: var(--paper-2); box-shadow: none; }
+    #dark-market .dm-listing .dm-sealed, #dark-market .dm-listing h4 { color: var(--accent); }
+    #dark-market .dm-claim { color: var(--ink); }
+    #dark-market .dm-notice { border-left: 2px solid var(--accent); background: var(--accent-soft); color: var(--ink); }
+    #dark-market .dm-pass { border-color: var(--line-2); color: var(--ink); }
+    #dark-market .dm-bid { border: 1px solid var(--line); border-radius: 0; background: var(--paper-2); }
+    #dark-market .dm-bid-price { color: var(--accent); }
+    #dark-market .dm-results { border-color: var(--line-2); border-radius: 0; background: var(--paper-2); box-shadow: none; }
+    #dark-market .dm-winner { color: var(--accent); }
+    #dark-market .dm-score-card { border: 1px solid var(--line); border-radius: 0; background: var(--paper); }
+    #dark-market .dm-score-card.is-winner { border-color: var(--accent); }
+    #dark-market .dm-score-top strong { color: var(--accent); }
+    #dark-market .dm-final-goods li { border-top: 1px solid var(--line); color: var(--ink-3); }
+    #dark-market .dm-log { border: 1px solid var(--line); border-radius: 0; background: var(--paper-2); color: var(--ink); }
+    #dark-market .dm-log-line + .dm-log-line { border-top: 1px solid var(--line); }
+    #dark-market .dm-log-line.is-system { color: var(--ink-3); }
+    #dark-market .dm-log-line time { color: var(--ink-3); }
+    #dark-market .dm-log-line strong { color: var(--accent); }
+    #dark-market .dm-muted, #dark-market .dm-aux { color: var(--ink-3); }
+    @media (max-width: 1000px) {
+      #dark-market .dm-entry-grid { grid-template-columns: minmax(0, 1fr) auto; }
+    }
+    @media (max-width: 680px) {
+      #dark-market .dm-entry-grid { grid-template-columns: minmax(0, 1fr); }
+      #dark-market h2 { font-size: 24px; }
+    }
  </style>

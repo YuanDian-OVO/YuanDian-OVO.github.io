@@ -1,14 +1,14 @@
 {
   "name": "原点 · 工具与笔记",
   "short_name": "原点",
-  "description": "一堆自己用得上、顺手也给你用的小工具。全部在浏览器里跑，不上传、不登录、不埋点。",
+  "description": "原点的个人网站。自己写的工具、数学和逻辑游戏，还有一些编程笔记。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#070a11",
-  "theme_color": "#070a11",
+  "background_color": "#f4f2ee",
+  "theme_color": "#f4f2ee",
   "categories": ["utilities", "productivity", "education"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

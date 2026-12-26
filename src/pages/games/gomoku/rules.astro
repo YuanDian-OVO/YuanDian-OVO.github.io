@@ -73,7 +73,10 @@ const sections = [
 ---
 
 <RulePage
-  title="五子棋 · 游戏规则"
+  title="五子棋的规则"
+  path="/games/gomoku/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/gomoku/', label: '五子棋' }]}
+  back={{ href: '/games/gomoku/', label: '回到棋盘' }}
   {sections}
   aside={`
     <p>这局棋不需要登录，也不联网（联机模式除外）。</p>

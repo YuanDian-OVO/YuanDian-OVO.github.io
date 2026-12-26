@@ -1,113 +1,65 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import Icon from '../../components/Icon.astro';
 import State from '../../components/State.astro';
 
 const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
   (a, b) => b.data.date.getTime() - a.data.date.getTime()
 );
-
-const fmt = (d) =>
-  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
 ---
 
-<Base title="笔记" description="学习记录与问题总结。" path="/notes/">
+<Base title="笔记" description="原点的开发笔记，记下写工具、选域名和部署网站时遇到的问题。" path="/notes/">
   <section class="page-head">
     <div class="wrap">
       <div class="crumb"><a href="/">首页</a><span>/</span>笔记</div>
       <h1>笔记</h1>
-      <p class="lede">把学过的记下来，也把踩过的坑写清楚。</p>
     </div>
   </section>
 
-  <section class="section" style="padding-top: 32px;">
-    <div class="wrap">
-      {notes.length === 0 ? (
-        <State kind="empty" title="还没有笔记" />
-      ) : (
-        <div class="notes">
-          {notes.map((n) => (
-            <a class="note-row reveal" href={`/notes/${n.id}/`}>
-              <time datetime={n.data.date.toISOString()}>{fmt(n.data.date)}</time>
-              <div class="note-main">
-                <h2>{n.data.title}</h2>
-                {n.data.summary && <p>{n.data.summary}</p>}
-              </div>
-              {n.data.tag && <span class="tag">{n.data.tag}</span>}
-              <Icon name="arrowRight" size={14} />
+  <div class="wrap archive">
+    {notes.length === 0 ? (
+      <State kind="empty" title="还没有笔记" />
+    ) : (
+      <ul class="notes">
+        {notes.map(({ id, data }) => {
+          const date = data.date.toISOString().slice(0, 10);
+          return <li>
+            <a class="note-row" href={`/notes/${id}/`}>
+              <h2>{data.title}</h2>
+              <span class="meta">
+                {data.tag && <span>{data.tag}</span>}
+                <time datetime={date}>{date.replaceAll('-', '.')}</time>
+              </span>
+              {data.summary && <p>{data.summary}</p>}
             </a>
-          ))}
-        </div>
-      )}
-    </div>
-  </section>
+          </li>;
+        })}
+      </ul>
+    )}
+  </div>
 </Base>
 
 <style>
-  .crumb,
-  .note-row .tag {
-    font-size: 14px;
-  }
-  .notes {
-    margin-top: 8px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
-    overflow: hidden;
-  }
+  .wrap { max-width: calc(46rem + 2 * var(--pad)); }
+  .archive { margin-top: clamp(28px, 4vw, 44px); }
+  .notes { list-style: none; border-top: 1px solid var(--line-2); }
+  li + li { border-top: 1px solid var(--line); }
   .note-row {
     display: grid;
-    grid-template-columns: 104px minmax(0, 1fr) auto 16px;
-    align-items: center;
-    gap: 20px;
-    padding: 22px 22px;
-    border-bottom: 1px solid var(--line);
-    transition: background-color .25s var(--ease), padding-left .25s var(--ease);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px 24px;
+    padding-block: clamp(20px, 3.3vw, 32px);
+    overflow-wrap: anywhere;
   }
-  .note-row:last-child { border-bottom: 0; }
-  .note-row:hover {
-    background: var(--accent-soft);
-    padding-left: 28px;
-  }
-  .note-row time {
-    font-family: var(--font-mono);
-    font-size: 14px;
-    letter-spacing: .04em;
-    color: var(--ink-4);
-  }
-  .note-row h2 {
-    font-family: var(--font-display);
-    font-size: 17px;
-    font-weight: 750;
-    letter-spacing: -.015em;
-    line-height: 1.4;
-  }
-  .note-row p {
-    margin-top: 5px;
-    font-size: 15px;
-    line-height: 1.7;
-    color: var(--ink-3);
-  }
-  .note-row svg {
-    stroke: var(--ink-4);
-    fill: none;
-    transition: transform .25s var(--ease), stroke .25s var(--ease);
-  }
-  .note-row:hover svg {
-    stroke: var(--accent);
-    transform: translateX(4px);
-  }
-  @media (max-width: 720px) {
-    .note-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 8px 12px;
-      padding: 18px 18px;
-    }
-    .note-row time { grid-column: 1 / -1; }
-    .note-row > svg { display: none; }
+  h2 { font: 600 clamp(21px, 2.6vw, 25px)/1.45 var(--font-serif); transition: color .16s var(--ease); }
+  .note-row:is(:hover, :focus-visible) h2 { color: var(--accent); }
+  .meta { display: flex; align-items: baseline; gap: 16px; color: var(--ink-3); font-size: 14px; }
+  time { font: 13px/1.4 var(--font-mono); white-space: nowrap; }
+  p { grid-column: 1 / -1; max-width: 68ch; color: var(--ink-2); line-height: 1.85; text-wrap: pretty; }
+  @media (max-width: 680px) {
+    .note-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .meta { grid-row: 1; gap: 12px; }
+    p { font-size: 15px; }
   }
 </style>

@@ -83,15 +83,15 @@ const howto = `<p>两个方向都在这里：上面切「PDF → DOCX」或「DO
 <style>
   .pd-wrap { display: grid; gap: 18px; width: 420px; max-width: 100%; margin: 0 auto; }
   /* 两段等宽铺满容器，和上下拖放区对齐；不再左挤右空 */
-  .pd-dir { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--glass-2); }
-  .pd-dir-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-3); cursor: pointer; transition: background .18s var(--ease), color .18s var(--ease); }
+  .pd-dir { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper-2); }
+  .pd-dir-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 3px; background: transparent; color: var(--ink-3); cursor: pointer; transition: background .16s var(--ease), color .16s var(--ease); }
   /* 分段控件用内嵌焦点环，避免和容器描边叠成双圈 */
   .pd-dir-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-  .pd-dir-btn.active:focus-visible { outline-color: rgba(255, 255, 255, .9); }
+  .pd-dir-btn.active:focus-visible { outline-color: var(--on-accent); }
   .pd-dir-btn:hover { color: var(--ink); }
-  .pd-dir-btn.active { color: #fff; background: var(--grad); box-shadow: 0 6px 16px -8px rgba(79,123,255,.9); }
+  .pd-dir-btn.active { color: var(--on-accent); background: var(--accent); }
   .pd-dir-mark { font-size: 14px; font-weight: 750; letter-spacing: .04em; }
-  .pd-dir-arrow { font-size: 15px; opacity: .7; }
+  .pd-dir-arrow { font-size: 15px; }
   .pd-drop { box-sizing: border-box; height: 260px; padding: 26px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, transparent); border-radius: var(--radius); background: var(--glass-2); transition: border-color .2s var(--ease), background .2s var(--ease); }
   .pd-drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .pd-drop strong { font-size: 16px; color: var(--ink); }

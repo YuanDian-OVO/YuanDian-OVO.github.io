@@ -1,0 +1,190 @@
+---
+// 几何助手的第一道样题（p2）。图上 1 个单位 = 108，P 从 B 沿 BD 走向 D。
+const side = 216;
+const start = 132;
+const length = (Math.hypot(start - side / 2, start) + Math.hypot(start - side, start)) / (side / 2);
+---
+
+<figure class="sketch" id="shortest-path">
+  <div class="drawing">
+    <svg viewBox="-34 -32 284 284" aria-label="边长为 2 的正方形 ABCD，E 是 BC 的中点，P 在对角线 BD 上" role="group">
+      <defs>
+        <pattern id="pencil" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+          <path d="M0 0V6" stroke="var(--accent)" stroke-width="1.4" opacity=".4" />
+        </pattern>
+      </defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.4">
+        <rect width={side} height={side} />
+        <path d="M0 216L216 0" stroke-dasharray="5 5" stroke="var(--ink-3)" />
+        <path d="M0 204H12V216 M54 211v10 M162 211v10" />
+      </g>
+      <g class="fold" stroke="var(--accent)" fill="none">
+        <path d="M0 0L108 216" stroke-width="1.5" stroke-dasharray="4 4" />
+        <path d="M0 0L216 216" stroke-dasharray="2 5" />
+        <path d="M98 98l10 -10 10 10" />
+      </g>
+      <path class="route" d={`M108 216L${start} ${side-start}L216 216`} fill="url(#pencil)" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round" />
+      <g class="vertices" fill="currentColor">
+        <circle r="3"/><circle cx="216" r="3"/><circle cy="216" r="3"/><circle cx="216" cy="216" r="3"/>
+        <circle cx="108" cy="216" r="4" fill="var(--accent)" />
+        <text x="-18" y="-7">A</text><text x="-19" y="236">B</text>
+        <text x="222" y="236">C</text><text x="222" y="-7">D</text><text x="101" y="240">E</text>
+        <text x="-22" y="113" class="measure">2</text>
+      </g>
+      <path class="guide" d="M0 216L216 0" stroke="transparent" stroke-width="48" />
+      <g class="point" transform={`translate(${start} ${side-start})`}>
+        <circle r="28" fill="transparent" />
+        <circle r="15" fill="var(--accent)" opacity=".17" />
+        <circle r="8" stroke="var(--bg)" stroke-width="2.5" fill="var(--accent)" />
+        <text x="-23" y="-12" fill="var(--accent)">P</text>
+      </g>
+    </svg>
+    <div class="annotation">
+      <p>怎样让折线最短？</p>
+      <div class="sum"><i>PE + PC</i> <span>=</span> <b>{length.toFixed(3)}</b></div>
+      <button type="button" class="reveal-fold" aria-expanded="false" aria-controls="reflection" hidden>看解法</button>
+      <noscript><a href="/tools/geometry/">去几何助手试试</a></noscript>
+    </div>
+    <div class="hint" hidden>
+      <svg viewBox="0 0 90 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M88 8Q50 -6 4 34m12 -1L3 35l5 -12" />
+      </svg>
+      拖动 P 点
+    </div>
+  </div>
+  <figcaption id="reflection" hidden>
+    沿 BD 翻折，C 会落在 A 上，所以 PC = PA。把 P 放在 AE 与 BD 的交点，折线就拉直了，最短是 AE = √5。
+    <a href="/tools/geometry/">在几何助手里看</a>
+  </figcaption>
+</figure>
+
+<script>
+  const sketch = document.querySelector<HTMLElement>('#shortest-path')!;
+  const board = sketch.querySelector('svg')!;
+  const point = board.querySelector<SVGGElement>('.point')!;
+  const track = board.querySelector<SVGPathElement>('.guide')!;
+  const route = board.querySelector<SVGPathElement>('.route')!;
+  const hint = sketch.querySelector<HTMLElement>('.hint')!;
+  const fold = sketch.querySelector<HTMLButtonElement>('button')!;
+  const proof = sketch.querySelector('figcaption')!;
+  const number = sketch.querySelector('b')!;
+  const side = board.querySelector('rect')!.width.baseVal.value;
+  let pos = point.transform.baseVal.getItem(0).matrix.e;
+  let saved = pos;
+
+  function move(to: number) {
+    pos = Math.max(0, Math.min(side, Math.round(to)));
+    const t = 2 * pos / side;
+    const sum = Math.hypot(t - 1, t) + Math.hypot(t - 2, t);
+    const atMin = pos === side / 3;
+    point.setAttribute('transform', `translate(${pos} ${side - pos})`);
+    route.setAttribute('d', `M${side/2} ${side}L${pos} ${side-pos}L${side} ${side}`);
+    number.textContent = atMin ? '√5' : sum.toFixed(3);
+    point.setAttribute('aria-valuenow', String(pos));
+    point.setAttribute('aria-valuetext', `从 B 到 D 的 ${Math.round(t * 50)}%，折线长 ${atMin ? '根号五，达到最短' : number.textContent}`);
+  }
+
+  function showProof(open: boolean) {
+    proof.hidden = !open;
+    sketch.classList.toggle('unfolded', open);
+    fold.setAttribute('aria-expanded', String(open));
+    fold.textContent = open ? '收起解法' : '看解法';
+    hint.hidden = true;
+  }
+  fold.addEventListener('click', () => {
+    const open = proof.hidden;
+    if (open) saved = pos;
+    showProof(open);
+    move(open ? side / 3 : saved);
+  });
+
+  // 把指针投影到 BD 上，允许手指离开细线；图的其他部分仍可滚动。
+  let drag: number | null = null;
+  function follow(event: PointerEvent) {
+    if (drag !== event.pointerId) return;
+    const matrix = board.getScreenCTM();
+    if (!matrix) return;
+    const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+    const x = (p.x + side - p.y) / 2;
+    move(Math.abs(x - side / 3) < 3 ? side / 3 : x);
+  }
+  function begin(event: PointerEvent) {
+    if (event.button !== 0 || drag !== null) return;
+    drag = event.pointerId;
+    board.setPointerCapture(drag);
+    point.focus({ preventScroll: true });
+    showProof(false);
+    follow(event);
+  }
+  point.addEventListener('pointerdown', begin);
+  track.addEventListener('pointerdown', begin);
+  board.addEventListener('pointermove', follow);
+  board.addEventListener('lostpointercapture', () => { drag = null; });
+  point.addEventListener('keydown', (event) => {
+    const step = event.shiftKey ? 12 : 1;
+    const keys: Record<string, number> = {
+      ArrowLeft: pos - step, ArrowDown: pos - step, ArrowUp: pos + step, ArrowRight: pos + step,
+      Home: 0, End: side,
+    };
+    if (!Object.hasOwn(keys, event.key)) return;
+    event.preventDefault();
+    showProof(false);
+    move(keys[event.key]);
+  });
+  point.setAttribute('role', 'slider');
+  point.setAttribute('tabindex', '0');
+  point.setAttribute('aria-label', '沿 BD 移动点 P，方向键微调');
+  point.setAttribute('aria-valuemin', '0');
+  point.setAttribute('aria-valuemax', String(side));
+  move(pos);
+  hint.hidden = fold.hidden = false;
+</script>
+
+<style>
+  .sketch { width: 100%; max-width: 540px; justify-self: end; }
+  .drawing { display: grid; grid-template-columns: 58% 42%; align-items: center; position: relative; isolation: isolate; }
+  .drawing::before {
+    content: ''; position: absolute; inset: -6% 0 -6% -5%; z-index: -1;
+    background: radial-gradient(circle, var(--line-2) .9px, transparent 1px) center / 16px 16px;
+    mask-image: radial-gradient(ellipse 54% 62% at 42% 50%, #000 24%, transparent 100%);
+    opacity: .62;
+  }
+  svg { width: 100%; user-select: none; overflow: visible; }
+  text, .sum { font: italic 19px Georgia, 'Times New Roman', serif; }
+  .measure { font-style: normal; font-size: 16px; fill: var(--ink-3); }
+  .point { cursor: grab; touch-action: none; }
+  .point text { font-weight: bold; }
+  .guide { cursor: pointer; touch-action: none; }
+  .drawing:active .point, .drawing:active .guide { cursor: grabbing; }
+  .point:focus-visible { outline: none; }
+  .point:focus-visible circle:nth-child(2) { stroke: var(--accent); stroke-width: 2; fill: none; opacity: 1; }
+  .fold { visibility: hidden; }
+  .unfolded .fold { visibility: visible; }
+  .annotation { padding: 12% 0 0 12%; color: var(--ink-2); font-size: 15px; }
+  .sum { display: flex; align-items: baseline; gap: .25em; margin-block: 6px 12px; font-size: clamp(17px, 2vw, 23px); color: var(--ink); }
+  .sum b { color: var(--accent); font-weight: 400; font-style: normal; font-variant-numeric: tabular-nums; }
+  .reveal-fold, .sketch a { color: var(--accent); font-size: 14px; text-decoration: underline; text-underline-offset: .3em; }
+  .reveal-fold { margin: -9px 0; padding: 9px 0; }
+  .reveal-fold:hover, .sketch a:hover { color: var(--accent-2); }
+  .hint {
+    display: flex; position: absolute; left: 37%; top: 17%; align-items: start; width: 47%; gap: 8px;
+    color: var(--accent); font: 17px/1.2 'Kaiti SC', KaiTi, var(--font-serif); pointer-events: none;
+  }
+  .hint svg { width: 44%; margin-top: 3%; }
+  figcaption { font-size: 14px; line-height: 1.9; color: var(--ink-2); margin: 12px 0 0 6%; }
+  @media (max-width: 940px) {
+    .annotation { padding-left: 6%; font-size: 14px; }
+    .hint { font-size: 15px; }
+  }
+  @media (max-width: 720px) {
+    .sketch { justify-self: center; max-width: 450px; }
+    .sum { font-size: clamp(16px, 4.5vw, 20px); }
+    .point circle:first-child { r: 38px; }
+    figcaption { margin-left: 0; }
+  }
+  @media (max-width: 380px) {
+    .annotation { padding: 25% 0 0 4%; font-size: 13px; }
+    .sum { flex-wrap: wrap; font-size: 15px; gap: 3px; }
+    .hint { font-size: 14px; gap: 3px; top: 13%; }
+  }
+</style>

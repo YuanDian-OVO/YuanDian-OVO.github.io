@@ -1113,9 +1113,7 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     margin-bottom: 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--glass-2);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    background: var(--paper-2);
   }
   .geo-samples {
     display: flex;
@@ -1129,33 +1127,26 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     gap: 8px;
     padding: 7px 14px 7px 10px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: color-mix(in srgb, var(--paper) 45%, transparent);
+    border-radius: var(--radius-sm);
+    background: transparent;
     color: var(--ink-2);
     font: inherit;
     font-size: 14px;
     cursor: pointer;
-    transition: background .18s var(--ease-out), border-color .18s var(--ease-out), color .18s var(--ease-out),
-      transform .18s var(--ease-out);
+    transition: background-color .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
   }
   .geo-chip:hover {
-    border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+    border-color: var(--line-2);
     color: var(--ink);
-    transform: translateY(-1px);
   }
   .geo-chip.on {
-    background: var(--grad);
-    border-color: transparent;
-    color: #fff;
-    box-shadow: 0 10px 22px -12px rgba(79, 123, 255, 0.95);
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
   }
   .geo-chip-no {
     font-family: var(--font-mono);
     font-size: 14px;
-    opacity: 0.6;
-  }
-  .geo-chip.on .geo-chip-no {
-    opacity: 0.85;
   }
 
   .geo-case-top {
@@ -1304,11 +1295,8 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     margin: 0;
     padding: 6px 12px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
     font-size: 14px;
     line-height: 1.5;
     color: var(--ink-2);
@@ -1331,11 +1319,8 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     gap: 14px;
     padding: 6px 12px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
+    border-radius: var(--radius-sm);
+    background: var(--paper);
     font-size: 14px;
     color: var(--ink-3);
   }
@@ -1361,7 +1346,6 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
   }
   .geo-dot[data-k='driver'] {
     background: var(--c-driver);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-driver) 22%, transparent);
   }
   .geo-dot[data-k='follower'] {
     background: var(--c-follower);
@@ -1382,19 +1366,17 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     height: 34px;
     padding: 0 16px;
     border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--grad);
-    color: #fff;
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: var(--on-accent);
     font: inherit;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 10px 22px -12px rgba(79, 123, 255, 0.95);
-    transition: transform .18s var(--ease-out), filter .18s var(--ease-out);
+    transition: background-color .16s var(--ease);
   }
   .geo-play:hover {
-    transform: translateY(-1px);
-    filter: brightness(1.06);
+    background: var(--accent-2);
   }
   .geo-play svg {
     width: 13px;
@@ -1428,9 +1410,9 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     gap: 2px;
     margin: 14px 16px 6px;
     padding: 13px 16px 14px;
-    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
-    background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 13%, transparent), transparent 72%);
+    background: var(--paper-2);
   }
   .geo-hero-name {
     font-family: var(--font-mono);
@@ -1561,7 +1543,7 @@ const howto = `<p>用几何约束描述题目，再让浏览器实时求解。�
     z-index: 120;
     background: var(--paper);
     border-color: var(--line-2);
-    box-shadow: 0 32px 80px -32px rgba(0, 0, 0, 0.65);
+    outline: 1px solid var(--line);
   }
   .geo-board-panel.is-full .tt-head {
     background: var(--paper-2);

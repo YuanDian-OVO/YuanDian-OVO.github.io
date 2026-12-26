@@ -57,7 +57,7 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
       <div class="tool-grid" id="tool-grid">
         {TOOLS.map((t) => (
           <a
-            class:list={['tool-card', 'reveal', !t.ready && 'is-soon']}
+            class:list={['tool-card', !t.ready && 'is-soon']}
             href={t.ready ? `/tools/${t.slug}/` : undefined}
             data-cat={t.category}
             data-ready={t.ready ? '1' : '0'}
@@ -89,14 +89,10 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
 </Base>
 
 <style>
-  /* 还没做的工具：压暗、去掉玻璃高光，鼠标放上去也不动 */
+  /* 还没做的工具：只做减法，不抢可用条目的注意力 */
   .tool-card.is-soon {
     color: var(--ink-3);
-    background: var(--glass-2);
-    box-shadow: none;
-  }
-  .tool-card.is-soon::before {
-    opacity: .3;
+    cursor: default;
   }
   .tool-card.is-soon .tool-title,
   .tool-card.is-soon .tool-desc {
@@ -104,16 +100,12 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
   }
   .tool-card.is-soon .tool-glyph {
     color: var(--ink-4);
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
   }
-  .tool-card.is-soon:hover {
-    transform: none;
-    box-shadow: none;
-    border-color: var(--line);
-    cursor: default;
-  }
-  .tool-card.is-soon:hover::after {
-    transform: scaleX(0);
+  .tool-card.is-soon .tool-go { color: var(--ink-4); gap: 5px; }
+  .tool-card.is-soon:hover .tool-title,
+  .tool-card.is-soon:hover .tool-glyph,
+  .tool-card.is-soon:hover .tool-go {
+    color: var(--ink-3);
   }
 </style>
 

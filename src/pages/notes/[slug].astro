@@ -1,62 +1,90 @@
 ---
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
-import Icon from '../../components/Icon.astro';
+import { SITE } from '../../config.js';
 
 export async function getStaticPaths() {
-  const notes = await getCollection('notes', ({ data }) => !data.draft);
-  return notes.map((note) => ({
+  const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
+    (a, b) => b.data.date.getTime() - a.data.date.getTime()
+  );
+  return notes.map((note, i) => ({
     params: { slug: note.id },
-    props: { note },
+    props: { note, older: notes[i + 1], newer: notes[i - 1] },
   }));
 }
 
-const { note } = Astro.props;
+const { note, older, newer } = Astro.props;
 const { Content } = await render(note);
-
-const fmt = (d) =>
-  `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+const date = note.data.date.toISOString().slice(0, 10);
 ---
 
 <Base title={note.data.title} description={note.data.summary} path={`/notes/${note.id}/`}>
-  <section class="page-head">
+  <header class="page-head">
     <div class="wrap">
       <div class="crumb">
         <a href="/">首页</a><span>/</span><a href="/notes/">笔记</a>
       </div>
       <h1>{note.data.title}</h1>
       <div class="note-meta">
-        <time datetime={note.data.date.toISOString()}>{fmt(note.data.date)}</time>
-        {note.data.tag && <span class="tag">{note.data.tag}</span>}
+        <a href="/about/" rel="author">{SITE.author}</a>
+        <time datetime={date}>{date.replaceAll('-', '.')}</time>
+        {note.data.tag && <span>{note.data.tag}</span>}
       </div>
     </div>
-  </section>
+  </header>
 
-  <section class="section" style="padding-top: 28px;">
-    <div class="wrap">
-      <article class="prose">
-        <Content />
-      </article>
+  <div class="wrap">
+    <article class="prose">
+      <Content />
+    </article>
 
-      <div style="margin-top: 44px; padding-top: 24px; border-top: 1px solid var(--line);">
-        <a class="section-more" href="/notes/">
-          <Icon name="arrowRight" size={14} /> 回到笔记列表
+    <nav class="note-nav" aria-label="笔记翻页">
+      {older && (
+        <a href={`/notes/${older.id}/`}>
+          <span>← 更早一篇</span>{older.data.title}
         </a>
-      </div>
-    </div>
-  </section>
+      )}
+      {newer && (
+        <a class="newer" href={`/notes/${newer.id}/`}>
+          <span>更新一篇 →</span>{newer.data.title}
+        </a>
+      )}
+      <a class="back" href="/notes/">回到笔记列表</a>
+    </nav>
+  </div>
 </Base>
 
 <style>
+  .wrap { max-width: calc(42rem + 2 * var(--pad)); }
+  .page-head h1 { font-size: clamp(27px, 4vw, 38px); line-height: 1.45; text-wrap: balance; overflow-wrap: anywhere; }
   .note-meta {
     display: flex;
-    align-items: center;
-    gap: 12px;
+    align-items: baseline;
+    gap: 4px 18px;
     flex-wrap: wrap;
-    margin-top: 18px;
-    font-family: var(--font-mono);
+    margin-top: 20px;
     font-size: 14px;
-    letter-spacing: .06em;
-    color: var(--ink-4);
+    color: var(--ink-3);
+  }
+  time { font: 13px/1.4 var(--font-mono); }
+  .prose { max-width: none; margin-top: clamp(24px, 3.6vw, 36px); }
+  .note-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 32px;
+    margin-top: clamp(40px, 6vw, 64px);
+    padding-top: 20px;
+    border-top: 1px solid var(--line-2);
+    overflow-wrap: anywhere;
+  }
+  .note-nav a { padding-block: 6px; }
+  .note-nav span { display: block; margin-bottom: 4px; font-size: 14px; color: var(--ink-3); }
+  .newer { grid-column: 2; text-align: right; }
+  .back { grid-column: 1 / -1; justify-self: center; font-size: 14px; color: var(--ink-3); }
+  a:is(:hover, :focus-visible) { color: var(--accent); }
+  @media (max-width: 600px) {
+    .note-nav { grid-template-columns: minmax(0, 1fr); gap: 10px; padding-top: 14px; }
+    .newer { grid-column: 1; text-align: left; }
+    .back { justify-self: start; }
   }
 </style>

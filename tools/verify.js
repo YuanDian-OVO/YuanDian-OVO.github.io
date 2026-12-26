@@ -218,17 +218,31 @@ async function main() {
   await goto(BASE + '/');
   results.home = await cdp.eval(`(() => ({
     title: document.title,
-    h1: document.querySelector('.hero h1')?.innerText.replace(/\\s+/g,' ').trim(),
-    cards: document.querySelectorAll('.tool-card').length,
-    principles: document.querySelectorAll('.principle').length,
-    statNums: [...document.querySelectorAll('.stat-num')].map(e => e.textContent),
+    h1: document.querySelector('main h1')?.textContent.trim(),
+    tools: document.querySelectorAll('.shortcuts a').length,
+    notes: document.querySelectorAll('.journal time').length,
+    games: document.querySelectorAll('.scenes a').length,
     navItems: [...document.querySelectorAll('.nav a')].map(a => a.textContent),
     hasFooter: !!document.querySelector('.site-footer'),
   }))()`);
 
-  // 等数字动画
-  await sleep(1400);
-  results.home.statFinal = await cdp.eval(`[...document.querySelectorAll('.stat-num')].map(e => e.textContent)`);
+  check('首页有署名、工具、笔记和游戏', results.home.h1?.includes('原点') && results.home.tools && results.home.notes && results.home.games, JSON.stringify(results.home));
+  results.home.sketch = await cdp.eval(`(() => {
+    const el = document.getElementById('shortest-path');
+    const slider = el.querySelector('[role=slider]');
+    const toggle = el.querySelector('button');
+    const value = () => el.querySelector('.sum b').textContent;
+    const initial = value();
+    slider.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft'}));
+    const moved = value();
+    toggle.click();
+    const solved = !el.querySelector('figcaption').hidden && value() === '√5';
+    toggle.click();
+    return { initial, moved, solved, restored: value() === moved && el.querySelector('figcaption').hidden };
+  })()`);
+  const sketch = results.home.sketch;
+  check('首页几何图可微调、翻折和还原', sketch.initial !== sketch.moved && sketch.solved && sketch.restored, JSON.stringify(sketch));
+  if (WANT_SHOTS) await goto(BASE + '/');
 
   await shot('home-1440', { full: true });
 
@@ -298,8 +312,8 @@ async function main() {
   await sleep(300);
 
   check('工具卡默认全部可见', results.tools.cards === results.tools.cardCount, results.tools.cards + '/' + results.tools.cardCount);
-  check('工具卡共 20 张（全部已上线）', results.tools.cardCount === 20, String(results.tools.cardCount));
-  check('可用工具链接 20 个', results.tools.links.length === 20, String(results.tools.links.length));
+  check('工具卡共 25 张（全部已上线）', results.tools.cardCount === 25, String(results.tools.cardCount));
+  check('可用工具链接 25 个', results.tools.links.length === 25, String(results.tools.links.length));
 
   check('搜 json 后只显示 1 张卡', results.tools.searchJson.visible === 1, JSON.stringify(results.tools.searchJson));
   check('分类筛选只剩编码类 5 张', results.tools.filterCode.visible === 5, JSON.stringify(results.tools.filterCode));
@@ -653,7 +667,7 @@ async function main() {
     toc: document.querySelectorAll('.rule-toc a').length,
     tables: document.querySelectorAll('.rule-html table').length,
     back: document.querySelector('.rule-foot a')?.getAttribute('href'),
-    here: document.querySelector('.crumb-here')?.textContent,
+    here: document.querySelector('.crumb [aria-current="page"]')?.textContent,
   }))()`);
   check('几何用法页 6 个小节', results.geoGuide.secs === 6, String(results.geoGuide.secs));
   check('几何用法页目录 7 条', results.geoGuide.toc === 7, String(results.geoGuide.toc));
@@ -1213,9 +1227,9 @@ async function main() {
     return { before, compact, restored: document.documentElement.dataset.density || '(none)' };
   })()`);
   check('工具页有密度切换按钮', results.density.before.btn === 2, JSON.stringify(results.density.before));
-  check('默认经典 3 列', results.density.before.cols === 3, String(results.density.before.cols));
-  check('紧凑模式保留可读的 3 列', results.density.compact.cols === 3, JSON.stringify(results.density.compact));
-  check('紧凑后卡片内边距变小', results.density.compact.pad === '16px', results.density.compact.pad);
+  check('默认经典 2 列', results.density.before.cols === 2, String(results.density.before.cols));
+  check('紧凑模式保留可读的 2 列', results.density.compact.cols === 2, JSON.stringify(results.density.compact));
+  check('紧凑后卡片内边距变小', parseFloat(results.density.compact.pad) < parseFloat(results.density.before.pad), results.density.before.pad + ' → ' + results.density.compact.pad);
   check('密度存在 localStorage', results.density.compact.ls === 'compact', String(results.density.compact.ls));
   check('紧凑下筛选仍正确', results.density.compact.filtered === 5, String(results.density.compact.filtered));
   check('切回经典后属性清空', results.density.restored === '(none)', results.density.restored);
@@ -1274,34 +1288,34 @@ async function main() {
   check('robots.txt 指向 sitemap', results.infra.robotsHasSitemap, String(results.infra.robotsHasSitemap));
   check('og:image 是绝对地址', String(results.infra.ogImage || '').startsWith('https://'), results.infra.ogImage);
 
-  /* ---------- 深色 ---------- */
+  /* ---------- 浅色默认，切到深色再切回来 ---------- */
   await goto(BASE + '/');
-  // 深色现在是默认，先确认首屏就是深色，再点一次切到浅色，再点回来
-  results.darkDefault = await cdp.eval(`(() => ({
+  // 现在默认是浅色（纸面），先确认首屏就是浅色，再点一次切到深色，再点回来
+  results.lightDefault = await cdp.eval(`(() => ({
     theme: document.documentElement.dataset.theme,
     stored: localStorage.getItem('yd-theme'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
-  check('默认是深色', results.darkDefault.theme === 'dark', JSON.stringify(results.darkDefault));
-  check('默认深色 theme-color 同步', results.darkDefault.themeColor === '#070a11', String(results.darkDefault.themeColor));
+  check('默认是浅色', results.lightDefault.theme === 'light', JSON.stringify(results.lightDefault));
+  check('默认浅色 theme-color 同步', results.lightDefault.themeColor === '#f4f2ee', String(results.lightDefault.themeColor));
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
   await sleep(400);
-  results.light = await cdp.eval(`(() => ({
+  results.dark = await cdp.eval(`(() => ({
     theme: document.documentElement.dataset.theme,
     stored: localStorage.getItem('yd-theme'),
     paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
     favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
-  check('能切到浅色', results.light.theme === 'light' && results.light.stored === 'light', JSON.stringify(results.light));
-  check('浅色换回普通图标', results.light.favicon === '/favicon.svg', String(results.light.favicon));
-  check('浅色 theme-color 同步', results.light.themeColor === '#f7f8fc', String(results.light.themeColor));
-  await shot('home-light-1440', { full: true });
+  check('能切到深色', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
+  check('深色换深色图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
+  check('深色 theme-color 同步', results.dark.themeColor === '#0d0b12', String(results.dark.themeColor));
+  await shot('home-dark-1440', { full: true });
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
   await sleep(400);
-  results.dark = await cdp.eval(`(() => ({
+  results.light = await cdp.eval(`(() => ({
     theme: document.documentElement.dataset.theme,
     stored: localStorage.getItem('yd-theme'),
     bg: getComputedStyle(document.body).backgroundColor,
@@ -1309,10 +1323,10 @@ async function main() {
     favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
   }))()`);
-  check('切回深色', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
-  check('深色换深色图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
-  check('深色 theme-color 同步', results.dark.themeColor === '#070a11', String(results.dark.themeColor));
-  await shot('home-dark-1440', { full: true });
+  check('切回浅色', results.light.theme === 'light' && results.light.stored === 'light', JSON.stringify(results.light));
+  check('浅色换回普通图标', results.light.favicon === '/favicon.svg', String(results.light.favicon));
+  check('浅色 theme-color 同步', results.light.themeColor === '#f4f2ee', String(results.light.themeColor));
+  await shot('home-light-1440', { full: true });
 
   /* ---------- 移动端 ---------- */
   await goto(BASE + '/');

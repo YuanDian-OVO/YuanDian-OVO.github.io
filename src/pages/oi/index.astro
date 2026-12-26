@@ -44,7 +44,7 @@ const total = OI_SECTIONS.length;
               </div>
             </a>
           ) : (
-            <div class="oi-card is-soon reveal">
+            <div class="oi-card is-soon">
               <div class="oi-top">
                 <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
                 <span class="oi-status">准备中</span>
@@ -64,18 +64,17 @@ const total = OI_SECTIONS.length;
   .oi-start {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 6px;
     margin-top: 22px;
-    padding: 12px 18px;
-    min-height: 44px;
-    box-sizing: border-box;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    color: #fff;
-    font-size: 16px;
-    font-weight: 650;
+    padding: 4px 0;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
   }
-  .oi-start:hover { filter: brightness(1.1); }
+  .oi-start:hover { color: var(--accent-2); }
   .crumb,
   .oi-status,
   .oi-meta .tag,
@@ -103,37 +102,23 @@ const total = OI_SECTIONS.length;
   .oi-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 18px;
+    column-gap: clamp(28px, 4vw, 56px);
+    row-gap: 0;
+    border-top: 1px solid var(--line-2);
   }
 
   .oi-card {
     display: flex;
     flex-direction: column;
-    gap: 14px;
-    padding: 24px 24px 20px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--glass);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
-    box-shadow: var(--shadow);
-    transition: transform .35s var(--ease-out), box-shadow .35s var(--ease),
-                border-color .3s var(--ease);
+    padding: 18px 12px 18px 0;
+    border-bottom: 1px solid var(--line);
+    background: transparent;
+    color: var(--ink);
+    transition: border-color .16s var(--ease);
   }
-  .oi-card:hover {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    box-shadow: var(--shadow-lg), 0 20px 44px -26px rgba(79,123,255,.55);
-  }
+  .oi-card:hover { border-bottom-color: var(--line-2); }
   .oi-card.is-soon {
-    border-style: dashed;
-    background: var(--glass-2);
-    box-shadow: none;
-  }
-  .oi-card.is-soon:hover {
-    transform: none;
-    box-shadow: none;
-    border-color: var(--line);
+    color: var(--ink-3);
   }
 
   .oi-top {
@@ -142,15 +127,21 @@ const total = OI_SECTIONS.length;
     justify-content: space-between;
   }
   .oi-title {
-    font-family: var(--font-display);
-    font-size: 19px;
-    font-weight: 750;
-    letter-spacing: -.015em;
+    font-family: var(--font-serif);
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    line-height: 1.4;
+    margin-top: 6px;
+    transition: color .16s var(--ease);
   }
+  .oi-card:not(.is-soon):hover .oi-title { color: var(--accent); }
   .oi-desc {
+    margin-top: 6px;
     font-size: 15px;
     line-height: 1.72;
     color: var(--ink-2);
+    flex: 1;
   }
   .oi-meta {
     display: flex;
@@ -158,14 +149,13 @@ const total = OI_SECTIONS.length;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: auto;
-    padding-top: 14px;
+    margin-top: 14px;
+    padding-top: 10px;
     border-top: 1px solid var(--line);
   }
   .oi-card.is-soon .oi-title,
   .oi-card.is-soon .oi-desc { color: var(--ink-3); }
   .oi-card.is-soon .tool-glyph {
-    background: color-mix(in srgb, var(--ink) 5%, transparent);
     border-color: transparent;
     color: var(--ink-3);
   }

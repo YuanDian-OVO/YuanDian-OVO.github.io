@@ -148,9 +148,7 @@ const tool = getTool('image');
     padding: 16px 20px;
     border: 1px solid var(--line);
     border-radius: var(--radius);
-    background: var(--glass-2);
-    backdrop-filter: var(--glass-blur);
-    -webkit-backdrop-filter: var(--glass-blur);
+    background: var(--paper-2);
   }
   .img-file-icon {
     display: grid;
@@ -258,7 +256,6 @@ const tool = getTool('image');
   :global(.img-fmt input:checked + .img-fmt-body) {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
     background: var(--accent-soft);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
   }
   :global(.img-fmt input:checked + .img-fmt-body b) {
     color: var(--accent);

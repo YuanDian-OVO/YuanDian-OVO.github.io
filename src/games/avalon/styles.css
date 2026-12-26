@@ -2,13 +2,13 @@
    主站自己的玻璃卡片、渐变按钮和胶囊标签，深色 / 浅色共用一套变量。 */
 
 .av {
-  --av-gold: #f0b957;
-  --av-gold-soft: color-mix(in srgb, #f0b957 16%, transparent);
-  --av-good: #23b896;
-  --av-bad: #ef5c67;
-  --av-card: color-mix(in srgb, var(--paper) 56%, transparent);
-  --av-strong: color-mix(in srgb, var(--paper) 78%, transparent);
-  --av-line: color-mix(in srgb, var(--ink) 11%, transparent);
+  --av-gold: var(--accent);
+  --av-gold-soft: var(--accent-soft);
+  --av-good: var(--ok);
+  --av-bad: var(--err);
+  --av-card: var(--paper-2);
+  --av-strong: var(--paper);
+  --av-line: var(--line);
   position: relative;
   width: 100%;
   max-width: 1240px;
@@ -376,16 +376,16 @@
 
 .av-btn-primary {
   border-color: transparent;
-  background: var(--grad);
-  color: #fff;
-  box-shadow: 0 10px 24px -12px color-mix(in srgb, var(--accent) 92%, transparent);
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
 }
 
 .av-btn-primary:hover:not(:disabled) {
   border-color: transparent;
-  background: var(--grad);
-  color: #fff;
-  filter: brightness(1.06);
+  background: var(--accent-2);
+  color: var(--on-accent);
+  filter: none;
 }
 
 .av-btn-soft {
@@ -568,8 +568,8 @@
   width: 32px;
   height: 32px;
   border-radius: 9px;
-  background: var(--grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-family: var(--font-mono);
   font-size: 15px;
   font-weight: 700;
@@ -749,19 +749,21 @@
   width: 54px;
   height: 54px;
   border-radius: 17px;
-  background: var(--grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 24px;
   font-weight: 800;
   box-shadow: 0 12px 22px -14px color-mix(in srgb, var(--accent) 92%, transparent);
 }
 
 .av-role-card[data-camp="good"] .av-role-glyph {
-  background: linear-gradient(140deg, #13a889, #38d0b0);
+  background: var(--ok);
+  color: var(--paper);
 }
 
 .av-role-card[data-camp="bad"] .av-role-glyph {
-  background: linear-gradient(140deg, #d84356, #ff7b7b);
+  background: var(--err);
+  color: var(--paper);
 }
 
 .av-role-card[data-camp="wait"] .av-role-glyph,
@@ -857,7 +859,7 @@
   color: var(--ink-2);
 }
 
-.av-seat.is-current .av-seat-no { background: var(--grad); color: #fff; }
+.av-seat.is-current .av-seat-no { background: var(--accent); color: var(--on-accent); }
 .av-seat.is-leader .av-seat-no { color: #a86a00; background: var(--av-gold-soft); }
 [data-theme="dark"] .av-seat.is-leader .av-seat-no { color: var(--av-gold); }
 
@@ -1132,7 +1134,7 @@
   color: var(--ink-2);
 }
 
-.av-pick.is-picked .av-pick-no { background: var(--grad); color: #fff; }
+.av-pick.is-picked .av-pick-no { background: var(--accent); color: var(--on-accent); }
 
 .av-pick-name {
   overflow: hidden;
@@ -1456,8 +1458,8 @@
   padding: 0 13px;
   border: 0;
   border-radius: 999px;
-  background: var(--grad);
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 600;
 }
@@ -1646,4 +1648,44 @@
   .av-join-fields { grid-template-columns: 1fr; }
   .av-team-grid, .av-assassin-list { grid-template-columns: 1fr; }
   .av-modal-card { padding: 22px 18px 18px; }
+}
+
+/* 入口只保留要填的东西；对局区沿用纸面、墨线和实色。 */
+.av { font-size: 15px; }
+.av-landing { max-width: 900px; margin: 0 auto; padding: 12px 0 28px; }
+.av-landing-grid { display: block; }
+.av-entry { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px; padding-top: 0; }
+.av-entry-card {
+  min-width: 0;
+  padding: 24px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.av-entry-create::before { display: none; }
+.av-form-title { margin: 0 0 22px; font-family: var(--font-display); font-size: 26px; font-weight: 600; letter-spacing: 0; line-height: 1.4; }
+.av-label { margin-bottom: 6px; font-family: var(--font-body); font-size: 14px; letter-spacing: 0; }
+.av-input { height: 42px; border: 1px solid var(--line-2); border-radius: 0; background: var(--paper); font-size: 15px; }
+.av-input:focus { border-color: var(--accent); background: var(--paper); box-shadow: none; outline: 2px solid var(--accent); outline-offset: 1px; }
+.av-input::placeholder { color: var(--ink-3); opacity: 1; }
+.av-btn { border-radius: 0; }
+.av-btn-soft { border-color: var(--accent); background: transparent; color: var(--accent); }
+.av-btn-soft:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-2); }
+.av-field-foot { margin-top: 12px; text-align: left; font-size: 13px; line-height: 1.75; }
+.av-panel, .av-topbar, .av-entry-card, .av-modal-card { border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.av-room .av-panel { background: var(--paper); border-color: var(--line); }
+.av-topbar { border: 1px solid var(--line); background: var(--paper); }
+.av-role-card[data-camp="good"], .av-role-card[data-camp="bad"] { background: var(--paper-2); }
+.av-modal { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.av-modal-card { background: var(--paper); border: 1px solid var(--line-2); }
+.av-tag, .av-chip, .av-kicker, .av-seat, .av-tag-quiet { border-radius: 0; }
+.av-tag { background: transparent; color: var(--accent); }
+.av-kicker { letter-spacing: .1em; }
+@media (max-width: 720px) {
+  .av-entry { grid-template-columns: 1fr; gap: 28px; }
+  .av-entry-card { padding-top: 22px; }
+  .av-form-title { font-size: 24px; }
 }
