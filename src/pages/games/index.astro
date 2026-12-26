@@ -1,13 +1,27 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Icon from '../../components/Icon.astro';
-import GameArt from '../../components/GameArt.astro';
 import { GAMES, READY_GAMES } from '../../games/registry.js';
 import DensityToggle from '../../components/DensityToggle.astro';
 
 const upcoming = GAMES.filter((g) => !g.ready);
 
-// 从注册表汇总标签，按数量从多到少排，作为筛选按钮
+// 每款的说明都单独写，不拿同一套“烧脑解谜”去套十二个游戏。
+const notes = {
+  chuange: '输入一个函数，让曲线穿过绿格、避开红格。十二关，还能和朋友同时切函数对战。',
+  'gate-workshop': '摆逻辑门，把输入接到输出，让灯在你想要的时候亮。前几关是热身，后面开始掉头发。',
+  carry: '从一只继电器开始，慢慢搭出自己的机房。钱该拿去超频，还是多买一台风扇？每次都得犹豫。',
+  tape: '这一遍先自己走一遍，下一遍录下走位，让刚才的自己替你踩机关。',
+  twentyfour: '四张牌，加减乘除凑 24。等车的时候也能来两题。',
+  'connect-four': '棋子一松手就往下掉。三档 AI，输给最低那档也不丢人。',
+  quoridor: '走一步，还是砌一面墙？每放下一块木板，路就少一条。可人机，也能约朋友。',
+  gomoku: '十五乘十五，横竖斜先连成五子。三档 AI，也能开房跟朋友下一盘。',
+  kenken: '行列不能重复，每个粗线小格子还得算出指定结果。比普通数独多一步心算。',
+  'dark-market': '把值钱的目标藏进自己的箱子，再用真假货物和几句好话，跟朋友谈成交易。几句真话？几句骗人的？自己定。',
+  generals: '抢地盘、佯攻、围攻主城。开房以后，时间按 200ms 一拍往前走，手慢就没了。',
+  avalon: '抽身份，组队出任务，再投票决定谁可信。梅林别暴露，刺客在盯着你。',
+};
+
+// 从注册表汇总标签，按数量从多到少排，作为筛选按钮。
 const tagCount = {};
 for (const g of READY_GAMES) for (const t of g.tags) tagCount[t] = (tagCount[t] || 0) + 1;
 const tags = Object.entries(tagCount).sort(
@@ -17,263 +31,214 @@ const tags = Object.entries(tagCount).sort(
 
 <Base
   title="游戏"
-  description="无需注册的小游戏：独自解谜、挑战 AI，或发链接邀请朋友在线交易博弈。单机进度保存在本机，联机房间由服务器同步。"
+  description="自己写的小游戏：解谜、数独、棋，还有要拉朋友开房的联机局。单机进度保存在本机，联机房间由服务器同步。"
   path="/games/"
 >
-  <section class="page-head">
-    <div class="wrap">
-      <div class="crumb"><a href="/">首页</a><span>/</span>游戏</div>
-      <h1>游戏厅</h1>
-      <p class="lede">单机游戏直接在浏览器里运行，进度保存在本机。选择一款，马上开始。</p>
+  <header class="wrap game-mast">
+    <a class="game-back" href="/">← 回到原点</a>
+    <h1>闲下来玩的游戏</h1>
+    <p class="game-intro">
+      做题做累了，就写了几盘自己也想玩的。解谜大多一局三五分钟；后面几款要拉朋友开房，别一个人点进去。
+    </p>
+  </header>
+
+  <section class="wrap game-body games-catalog" aria-label="游戏目录">
+    <div class="hall-toolbar">
+      <div class="search-box">
+        <input
+          type="search"
+          id="game-search"
+          placeholder="想玩哪种？搜名字或类型…"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="搜索游戏"
+        />
+      </div>
+      <DensityToggle />
     </div>
-  </section>
 
-  <section class="section games-catalog" style="padding-top: 32px;">
-    <div class="wrap">
-      <div class="hall-toolbar">
-        <div class="search-box">
-          <Icon name="search" size={16} />
-          <input
-            type="search"
-            id="game-search"
-            placeholder="搜索游戏…"
-            autocomplete="off"
-            spellcheck="false"
-            aria-label="搜索游戏"
-          />
-        </div>
-        <DensityToggle />
-      </div>
+    <div class="chips" id="game-chips">
+      <button class="chip" data-tag="all" aria-pressed="true">全部 <b>{READY_GAMES.length}</b></button>
+      {tags.map(([t, c]) => (
+        <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
+      ))}
+    </div>
+    <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
 
-      <div class="chips" id="game-chips">
-        <button class="chip" data-tag="all" aria-pressed="true">全部 <b>{READY_GAMES.length}</b></button>
-        {tags.map(([t, c]) => (
-          <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
-        ))}
-      </div>
-      <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
-
-      <div class="hall" id="hall">
-        {READY_GAMES.map((g) => (
-          <div
-            class="hall-card"
-            data-game={g.slug}
-            data-tags={g.tags.join(' ')}
-            data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
-          >
-            <a
-              class="hall-cover"
-              href={`/games/${g.slug}/`}
-              aria-label={`打开 ${g.title}`}
-            ></a>
-            <div class="hall-art" aria-hidden="true">
-              <GameArt slug={g.slug} cls="hall" />
-            </div>
-
-            <div class="hall-body">
-              <div class="hall-top">
-                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
-                <span class="hall-tag">{g.mode}</span>
-              </div>
-              <h2 class="hall-title">{g.title}</h2>
-              <p class="hall-desc">{g.desc}</p>
-              <div class="hall-foot">
-                <div class="tool-tags">
-                  {g.tags.map((t) => <span class="tag" data-tag={t}>{t}</span>)}
-                  <span class="tag tag-pace">{g.pace}</span>
-                </div>
-                <div class="hall-links">
-                  {g.rules && (
-                    <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>
-                      <Icon name="info" size={12} /> 规则
-                    </a>
-                  )}
-                  {g.arena && (
-                    <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>
-                      <Icon name="link" size={12} /> 对战
-                    </a>
-                  )}
-                  <span class="hall-play" aria-hidden="true">
-                    <Icon name="play" size={12} /> 开始
-                  </span>
-                </div>
-              </div>
+    <div class="hall" id="hall">
+      {READY_GAMES.map((g, i) => (
+        <article
+          class="hall-card"
+          data-game={g.slug}
+          data-tags={g.tags.join(' ')}
+          data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + (notes[g.slug] ?? '') + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
+        >
+          <span class="hall-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+          <div class="hall-body">
+            <h2 class="hall-title">
+              <a class="hall-cover" href={`/games/${g.slug}/`}>{g.title}</a>
+            </h2>
+            <p class="hall-desc">{notes[g.slug] ?? g.desc}</p>
+            <div class="hall-foot">
+              <span class="hall-meta">{g.mode} · {g.pace} · {g.tags.join('、')}</span>
+              <span class="hall-links">
+                {g.rules && <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>规则</a>}
+                {g.arena && <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>开一局对战</a>}
+              </span>
             </div>
           </div>
-        ))}
+        </article>
+      ))}
 
-        {upcoming.map((g) => (
-          <div class="hall-card is-soon" data-soon="1">
-            <div class="hall-body">
-              <div class="hall-top">
-                <span class="tool-glyph"><Icon name={g.icon} size={19} /></span>
-                <span class="hall-tag">筹备中</span>
-              </div>
-              <h2 class="hall-title">{g.title}</h2>
-              <p class="hall-desc">{g.desc}</p>
-            </div>
+      {upcoming.map((g, i) => (
+        <article class="hall-card is-soon" data-soon="1">
+          <span class="hall-no" aria-hidden="true">{String(READY_GAMES.length + i + 1).padStart(2, '0')}</span>
+          <div class="hall-body">
+            <h2 class="hall-title">{g.title}</h2>
+            <p class="hall-desc">{g.desc}</p>
+            <div class="hall-foot"><span class="hall-meta">还在写</span></div>
           </div>
-        ))}
-      </div>
-
+        </article>
+      ))}
     </div>
   </section>
 </Base>
 
 <style>
+  .game-mast { padding-top: clamp(14px, 2.2vw, 26px); }
+  .game-back {
+    display: inline-block;
+    padding-block: 4px;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .game-back:hover { color: var(--accent); }
+  .game-mast h1 {
+    margin-top: 12px;
+    font-family: var(--font-serif);
+    font-size: clamp(34px, 4.4vw, 46px);
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.28;
+  }
+  .game-intro {
+    max-width: 41em;
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.85;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .game-body { margin-top: clamp(28px, 4vw, 44px); }
   .hall-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 18px;
+    gap: 20px;
+    max-width: 760px;
+    margin-bottom: 4px;
     flex-wrap: wrap;
-  }
-  .hall-count {
-    font-family: var(--font-mono);
-    font-size: 18px;
-    letter-spacing: 0.04em;
-    color: var(--ink-2);
-  }
-
-  .hall {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 34px 32px;
-  }
-
-  .hall-card {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    color: var(--ink);
-  }
-
-  .hall-art {
-    position: relative;
-    height: clamp(150px, 15vw, 186px);
-    flex-shrink: 0;
-    margin-bottom: 14px;
-    background: var(--paper-2);
-    border: 1px solid var(--line);
-    overflow: hidden;
-  }
-  .hall-body {
-    padding: 0 0 2px;
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-  }
-  .hall-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .hall-tag {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    letter-spacing: .02em;
-    color: var(--ink-3);
-  }
-  .hall-title {
-    font-family: var(--font-serif);
-    font-size: 22px;
-    font-weight: 600;
-    letter-spacing: .01em;
-    line-height: 1.4;
-    color: var(--ink);
-    margin-top: 8px;
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-    flex-wrap: wrap;
-    transition: color .16s var(--ease);
-  }
-  .hall-card:not(.is-soon):hover .hall-title { color: var(--accent); }
-  .hall-desc {
-    margin-top: 6px;
-    font-size: 15px;
-    line-height: 1.7;
-    color: var(--ink-2);
-    flex: 1;
-  }
-  .hall-foot {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  /* 整张卡片可点：封面链接铺满整个卡片，规则链接用 z-index 抬到它上面。
-     不能直接在 <a> 里套 <a>，所以用这层透明的 cover 链接。 */
-  .hall-cover {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-  }
-  .hall-cover:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -3px;
-  }
-  .hall-links {
-    display: inline-flex;
-    align-items: center;
-    gap: 14px;
-  }
-  .hall-rules {
-    position: relative;
-    z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 14px;
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-  .hall-rules:hover { color: var(--accent); }
-  .hall-play {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    font-size: 14px;
-    font-weight: 500;
-    color: var(--accent);
-    pointer-events: none;
-    white-space: nowrap;
-    transition: gap .16s var(--ease);
-  }
-  .hall-card:not(.is-soon):hover .hall-play { gap: 8px; }
-
-  .hall-card.is-soon {
-    color: var(--ink-4);
-  }
-  .hall-card.is-soon .hall-title { color: var(--ink-2); }
-
-  @media (max-width: 940px) {
-    .hall {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (max-width: 620px) {
-    .hall {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
   .hall-toolbar .search-box {
     flex: 1 1 260px;
+    min-width: 180px;
     max-width: 360px;
-    min-width: 220px;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    border-radius: 0;
+    background: transparent;
   }
+  .hall-toolbar .search-box:focus-within {
+    outline: 0;
+    border-color: var(--accent);
+    box-shadow: 0 1px 0 var(--accent);
+  }
+  .hall-toolbar .search-box input { padding: 8px 0 10px; }
+
+  /* 一列有编号的目录。能比较的是标题和那句说明，不是十二张一样的封面。 */
+  .hall {
+    display: block;
+    max-width: 820px;
+    margin-top: 14px;
+    border-top: 1px solid var(--line-2);
+  }
+  .hall-card {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    column-gap: 8px;
+    padding: 22px 0 24px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .hall-no {
+    padding-top: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: .04em;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .hall-body { min-width: 0; }
+  .hall-title {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 25px;
+    font-weight: 600;
+    letter-spacing: .005em;
+    line-height: 1.45;
+  }
+  .hall-cover { display: inline-block; color: var(--ink); transition: color .16s var(--ease); }
+  .hall-card:not(.is-soon):hover .hall-cover { color: var(--accent); }
+  .hall-desc {
+    max-width: 47em;
+    margin-top: 3px;
+    font-size: 16px;
+    line-height: 1.8;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .hall-foot {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 24px;
+    margin-top: 8px;
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--ink-3);
+  }
+  .hall-links { display: inline-flex; flex-wrap: wrap; gap: 4px 18px; }
+  .hall-rules {
+    display: inline-block;
+    padding-block: 3px;
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-decoration-color: var(--line-2);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+  .hall-rules:hover { color: var(--accent); text-decoration-color: currentColor; }
+  .hall-card.is-soon { color: var(--ink-3); }
+  .hall-card.is-soon .hall-title { color: var(--ink-2); }
   .hall-empty {
-    padding: 40px 16px;
-    text-align: center;
+    padding: 28px 0;
     color: var(--ink-3);
     font-size: 15px;
+  }
+
+  :global(html[data-density='compact']) .hall-card { padding: 10px 0 12px; }
+  :global(html[data-density='compact']) .hall-no { padding-top: 5px; }
+  :global(html[data-density='compact']) .hall-title { font-size: 22px; }
+  :global(html[data-density='compact']) .hall-desc { font-size: 15px; line-height: 1.65; }
+  :global(html[data-density='compact']) .hall-foot { margin-top: 2px; }
+
+  @media (max-width: 720px) {
+    .game-intro { font-size: 16px; }
+    .hall-card { grid-template-columns: 28px minmax(0, 1fr); padding: 19px 0 21px; }
+    .hall-no { padding-top: 6px; font-size: 11px; }
+    .hall-title { font-size: 23px; }
+    .hall-desc { font-size: 15px; line-height: 1.75; }
   }
 </style>
 

@@ -5,7 +5,7 @@
 export const SITE = {
   name: '原点',
   nameEn: 'YUANDIAN',
-  tagline: 'TOOLS & NOTES',
+  tagline: '写题、做小工具，偶尔记两笔',
   domain: 'yuandian-ovo.ccwu.cc',
   url: 'https://yuandian-ovo.ccwu.cc',
   author: '原点',

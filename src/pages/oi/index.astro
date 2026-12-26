@@ -1,6 +1,5 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Icon from '../../components/Icon.astro';
 import { OI_SECTIONS, READY_SECTIONS } from '../../oi/registry.js';
 
 const total = OI_SECTIONS.length;
@@ -8,159 +7,169 @@ const total = OI_SECTIONS.length;
 
 <Base
   title="OI"
-  description="信息学竞赛训练、算法模板、题解与比赛复盘。"
+  description="做题时写的两个小工具，以及还在慢慢补的训练、模板、题解和比赛记录。"
   path="/oi/"
 >
-  <section class="page-head">
-    <div class="wrap">
-      <div class="crumb"><a href="/">首页</a><span>/</span>OI</div>
-      <h1>OI</h1>
-      <p class="lede">从刷题到复盘，把竞赛里用到的东西留下来。</p>
-      <div class="oi-actions">
-        <a class="oi-start" href="/tools/judge/">打开大样例测试器 <Icon name="arrowRight" size={16} /></a>
-        <a class="oi-start" href="/tools/stress/">打开自动对拍器 <Icon name="arrowRight" size={16} /></a>
-      </div>
+  <header class="wrap oi-mast">
+    <a class="oi-back" href="/">← 回到原点</a>
+    <h1>OI · 原点</h1>
+    <p class="oi-intro">
+      我刷题不算快，所以先把重复的活交给程序。下面两个工具已经能用了：一个帮着跑完所有样例，一个替我随机对拍。剩下的内容，按自己的节奏慢慢补。
+    </p>
+    <div class="oi-actions">
+      <a class="oi-start" href="/tools/judge/">打开大样例测试器 <span aria-hidden="true">→</span></a>
+      <a class="oi-start" href="/tools/stress/">打开自动对拍器 <span aria-hidden="true">→</span></a>
     </div>
-  </section>
+    <p class="oi-hint">两个都要先在自己电脑上开运行器，代码不会上传。安装方法写在各自的页面上。</p>
+  </header>
 
-  <section class="section" style="padding-top: 36px;">
-    <div class="wrap">
-      <div class="oi-bar">
-        <p class="oi-count">已开放 {READY_SECTIONS.length} / {total} 个分区</p>
-      </div>
+  <section class="wrap oi-shelf" aria-label="OI 分区">
+    <div class="oi-bar">
+      <p class="oi-count">已开放 {READY_SECTIONS.length} / {total} 个分区</p>
+      <a class="oi-jump" href="#shelf-title">看看还缺什么 ↓</a>
+    </div>
 
-      <div class="oi-grid">
-        {OI_SECTIONS.map((s) => (
-          s.ready ? (
-            <a class="oi-card" href={s.href || `/oi/${s.slug}/`}>
-              <div class="oi-top">
-                <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
-              </div>
-              <h2 class="oi-title">{s.title}</h2>
-              <p class="oi-desc">{s.desc}</p>
-              <div class="oi-meta">
-                <span class="tag">{s.note}</span>
-                <span class="tool-go">查看 <Icon name="arrowRight" size={13} /></span>
-              </div>
-            </a>
-          ) : (
-            <div class="oi-card is-soon">
-              <div class="oi-top">
-                <span class="tool-glyph"><Icon name={s.icon} size={19} /></span>
-                <span class="oi-status">准备中</span>
-              </div>
-              <h2 class="oi-title">{s.title}</h2>
-              <p class="oi-desc">{s.desc}</p>
-            </div>
-          )
-        ))}
-      </div>
+    <h2 class="oi-shelf-title" id="shelf-title">现在能用的，和还没写的</h2>
+    <div class="oi-grid">
+      {OI_SECTIONS.map((s) => (
+        s.ready ? (
+          <a class="oi-card oi-open" href={s.href || `/oi/${s.slug}/`}>
+            <span class="oi-kind">现在能用 · {s.note}</span>
+            <span class="oi-title">{s.title}</span>
+            <span class="oi-desc">{s.desc}</span>
+            <span class="oi-go">打开 <span aria-hidden="true">→</span></span>
+          </a>
+        ) : (
+          <div class="oi-card is-soon">
+            <span class="oi-kind">还没写 · {s.note}</span>
+            <span class="oi-title">{s.title}</span>
+            <span class="oi-desc">{s.desc}</span>
+          </div>
+        )
+      ))}
     </div>
   </section>
 </Base>
 
 <style>
-  .oi-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .oi-mast { padding-top: clamp(14px, 2.2vw, 26px); }
+  .oi-back {
+    display: inline-block;
+    padding-block: 4px;
+    font-size: 14px;
+    color: var(--ink-3);
+  }
+  .oi-back:hover { color: var(--accent); }
+  .oi-mast h1 {
+    margin-top: 12px;
+    font-family: var(--font-serif);
+    font-size: clamp(34px, 4.4vw, 46px);
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.28;
+  }
+  .oi-intro {
+    max-width: 42em;
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.85;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .oi-actions { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-top: 18px; }
   .oi-start {
     display: inline-flex;
-    align-items: center;
+    align-items: baseline;
     gap: 6px;
-    margin-top: 22px;
-    padding: 4px 0;
+    padding-block: 5px;
     color: var(--accent);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     text-decoration: underline;
+    text-decoration-thickness: 1px;
     text-underline-offset: 5px;
-    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
   }
-  .oi-start:hover { color: var(--accent-2); }
-  .crumb,
-  .oi-status,
-  .oi-meta .tag,
-  .oi-meta .tool-go {
-    font-size: 14px;
-  }
-  .oi-status {
-    color: var(--ink-3);
-  }
+  .oi-start:hover { text-decoration-color: currentColor; }
+  .oi-start span { font-family: var(--font-mono); font-size: 14px; }
+  .oi-hint { max-width: 43em; margin-top: 10px; font-size: 14px; line-height: 1.75; color: var(--ink-3); }
+
+  .oi-shelf { margin-top: clamp(30px, 4vw, 48px); max-width: calc(56rem + 2 * var(--pad)); }
   .oi-bar {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 16px;
     flex-wrap: wrap;
-    margin-bottom: 22px;
+    gap: 8px 24px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--line-2);
   }
-  .oi-count {
-    font-family: var(--font-mono);
-    font-size: 14px;
-    letter-spacing: .02em;
-    color: var(--ink-3);
+  .oi-count { font-family: var(--font-mono); font-size: 13px; letter-spacing: .02em; color: var(--ink-3); }
+  .oi-jump { font-size: 14px; color: var(--ink-3); }
+  .oi-jump:hover { color: var(--accent); }
+  .oi-shelf-title {
+    margin-top: 18px;
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.45;
   }
-
   .oi-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: clamp(28px, 4vw, 56px);
-    row-gap: 0;
-    border-top: 1px solid var(--line-2);
+    border-top: 1px solid var(--line);
+    margin-top: 14px;
   }
-
   .oi-card {
     display: flex;
     flex-direction: column;
-    padding: 18px 12px 18px 0;
+    align-items: flex-start;
+    padding: 20px 10px 22px 0;
     border-bottom: 1px solid var(--line);
-    background: transparent;
     color: var(--ink);
-    transition: border-color .16s var(--ease);
   }
-  .oi-card:hover { border-bottom-color: var(--line-2); }
-  .oi-card.is-soon {
+  .oi-kind {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--ink-3);
   }
-
-  .oi-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
+  .oi-open .oi-kind { color: var(--accent-2); }
   .oi-title {
+    margin-top: 2px;
     font-family: var(--font-serif);
-    font-size: 21px;
+    font-size: 23px;
     font-weight: 600;
-    letter-spacing: .01em;
-    line-height: 1.4;
-    margin-top: 6px;
+    line-height: 1.45;
     transition: color .16s var(--ease);
   }
-  .oi-card:not(.is-soon):hover .oi-title { color: var(--accent); }
   .oi-desc {
-    margin-top: 6px;
+    margin-top: 4px;
     font-size: 15px;
-    line-height: 1.72;
+    line-height: 1.78;
     color: var(--ink-2);
-    flex: 1;
+    text-wrap: pretty;
   }
-  .oi-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-top: 14px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
+  .oi-go {
+    margin-top: 8px;
+    font-size: 14px;
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: transparent;
   }
-  .oi-card.is-soon .oi-title,
+  .oi-open:hover .oi-title { color: var(--accent); }
+  .oi-open:hover .oi-go { text-decoration-color: currentColor; }
+  .oi-card.is-soon .oi-title { color: var(--ink-2); }
   .oi-card.is-soon .oi-desc { color: var(--ink-3); }
-  .oi-card.is-soon .tool-glyph {
-    border-color: transparent;
-    color: var(--ink-3);
-  }
 
-  @media (max-width: 860px) {
+  :global(html[data-density='compact']) .oi-card { padding: 11px 10px 12px 0; }
+  :global(html[data-density='compact']) .oi-title { font-size: 21px; }
+  :global(html[data-density='compact']) .oi-desc { font-size: 14px; line-height: 1.62; }
+
+  @media (max-width: 760px) {
+    .oi-intro { font-size: 16px; }
     .oi-grid { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

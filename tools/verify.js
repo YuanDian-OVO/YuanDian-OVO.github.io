@@ -219,14 +219,15 @@ async function main() {
   results.home = await cdp.eval(`(() => ({
     title: document.title,
     h1: document.querySelector('main h1')?.textContent.trim(),
+    hello: document.querySelector('.hello')?.textContent.trim(),
     tools: document.querySelectorAll('.shortcuts a').length,
     notes: document.querySelectorAll('.journal time').length,
-    games: document.querySelectorAll('.scenes a').length,
+    games: document.querySelectorAll('.games-list a').length,
     navItems: [...document.querySelectorAll('.nav a')].map(a => a.textContent),
     hasFooter: !!document.querySelector('.site-footer'),
   }))()`);
 
-  check('首页有署名、工具、笔记和游戏', results.home.h1?.includes('原点') && results.home.tools && results.home.notes && results.home.games, JSON.stringify(results.home));
+  check('首页有署名、工具、笔记和游戏', results.home.h1?.includes('弯路') && results.home.hello?.includes('原点') && results.home.tools && results.home.notes && results.home.games, JSON.stringify(results.home));
   results.home.sketch = await cdp.eval(`(() => {
     const el = document.getElementById('shortest-path');
     const slider = el.querySelector('[role=slider]');

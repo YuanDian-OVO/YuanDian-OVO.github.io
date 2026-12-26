@@ -1,111 +1,207 @@
 ---
 import Base from '../../layouts/Base.astro';
-import Icon from '../../components/Icon.astro';
-import { TOOLS, READY, groupByCategory } from '../../tools/registry.js';
+import { TOOLS, READY } from '../../tools/registry.js';
 import { CATEGORIES } from '../../config.js';
 import DensityToggle from '../../components/DensityToggle.astro';
 
-const grouped = groupByCategory();
-const cats = CATEGORIES.filter((c) => grouped.has(c.key));
-const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).length]));
+// 列表里说人话。功能细节留给各自的页面，这里只写我当时为什么做它。
+const notes = {
+  geometry: '首页那道题的完整版。拖点看轨迹，也能拍下题目再识别。',
+  audio: '把视频里的声音单独取出来，转成 Opus、M4A 或 WAV。',
+  json: '缩进是几格、错在第几行，这种小事交给它。',
+  cpp: '临时想跑一段 C++，又不想开本地环境的时候用。代码会发到 wandbox.org。',
+  judge: '把大样例全部跑一遍，对错和用时一起列出来。要先开本机运行器。',
+  stress: '生成随机数据，拿标程和你的程序对拍。发现反例就停下来保存。',
+  base64: '看看一串编码后面到底是什么，改完再原样编回去。',
+  url: '链接里的中文和参数看着头大时，把它拆开。',
+  timestamp: '日志里只有一串数字的时候，换算成这里或 UTC 的时间。',
+  hash: '算一段文本的 SHA 摘要，不用为此打开命令行。',
+  color: '写页面时在 HEX、RGB、HSL 之间来回换，顺手看对比度够不够。',
+  password: '需要临时起一个密码时用。随机数由浏览器生成。',
+  uuid: '做实验要一批 ID，就让它一次生成够。',
+  text: '数数这段有多少字、几段，大概要读多久。',
+  image: 'PNG、JPEG、WebP、AVIF 互转，压图也可以直接定体积上限。',
+  collage: '把几张截图拼成一张长图，顺序和间距都能自己排。',
+  pdf: '合并、拆页、旋转、加页码或水印。不想把试卷传到别处时用它。',
+  'pdf-docx': '扫过的 PDF 想改字，或者把 Word 固成 PDF，就在本地转。',
+  'image-privacy': '发出去之前看看照片里带了什么位置和设备信息，再抹掉。',
+  markdown: '左边写，右边看。支持常用 Markdown，内容不出浏览器。',
+  'chart-maker': '贴一列数进去，挑个图型导出，省得为一张图开表格软件。',
+  'gpa-calculator': '把成绩按学分加权算一算，也可以反过来推还要多少分。',
+  'video-clip': '截一小段视频，或者把几秒钟转成 GIF。都在本地做。',
+  'latex-screenshot': '敲公式时实时预览，导出透明背景 PNG，或者贴进 Word 的 SVG。',
+  'english-classroom': '给英语课堂做的小工具箱：单词卡、抽签、填字和词汇闯关。',
+};
+
+const catLabel = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
+const readyCount = READY.length;
 ---
 
 <Base
   title="工具"
-  description={`${READY.length} 个能上手的小工具，多数在浏览器本地运行（大样例测试器与自动对拍器需启动各自的本机运行器），C++ 在线编译与几何识别需联网。`}
+  description={`${READY.length} 个平时自己用的小工具。多数在浏览器本地运行；C++ 编译、几何识题与两个 OI 测试器有各自的使用条件。`}
   path="/tools/"
 >
-  <section class="page-head">
-    <div class="wrap">
-      <div class="crumb"><a href="/">首页</a><span>/</span>工具</div>
-      <h1>全部工具</h1>
-      <p class="lede">
-        {READY.length} 个工具，按需取用，无需注册；部分工具需联网。
-      </p>
-    </div>
-  </section>
+  <header class="wrap shelf-head">
+    <a class="shelf-back" href="/">← 回到原点</a>
+    <h1>平时自己用的工具</h1>
+    <p class="shelf-intro">
+      做题、写东西和改图时攒下来的。多数在浏览器里跑完，文件不出这台设备；C++ 编译和几何识题会联网，两个 OI 测试器要配合电脑上的运行器。
+    </p>
+  </header>
 
-  <section class="section" style="padding-top: 32px;">
-    <div class="wrap">
-      <div class="toolbar">
-        <div class="toolbar-row">
-          <div class="search-box">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              id="tool-search"
-              placeholder="搜索工具…"
-              autocomplete="off"
-              spellcheck="false"
-              aria-label="搜索工具"
-            />
-            <kbd class="kbd" id="search-kbd">/</kbd>
-          </div>
-          <DensityToggle />
+  <section class="wrap shelf-body" aria-label="工具目录">
+    <div class="shelf-tools">
+      <div class="toolbar-row">
+        <div class="search-box">
+          <input
+            type="search"
+            id="tool-search"
+            placeholder="搜名字，或者搜要做的事…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索工具"
+          />
         </div>
-        <div class="chips" id="chips">
-          <button class="chip" data-cat="all" aria-pressed="true">全部 <b>{TOOLS.length}</b></button>
-          {cats.map((c) => (
-            <button class="chip" data-cat={c.key} aria-pressed="false">
-              {c.label} <b>{counts[c.key]}</b>
-            </button>
-          ))}
-        </div>
-        <p class="count-line" id="count-line" role="status" aria-live="polite">{READY.length} 个可用工具</p>
+        <DensityToggle />
       </div>
-
-      <div class="tool-grid" id="tool-grid">
-        {TOOLS.map((t) => (
-          <a
-            class:list={['tool-card', !t.ready && 'is-soon']}
-            href={t.ready ? `/tools/${t.slug}/` : undefined}
-            data-cat={t.category}
-            data-ready={t.ready ? '1' : '0'}
-            data-search={(t.title + ' ' + t.en + ' ' + t.desc + ' ' + t.tags.join(' ')).toLowerCase()}
-          >
-            <div class="tool-top">
-              <span class="tool-glyph"><Icon name={t.icon} size={19} /></span>
-            </div>
-            <h3 class="tool-title">{t.title}</h3>
-            <p class="tool-desc">{t.desc}</p>
-            <div class="tool-meta">
-              <span class="tool-go">
-                {t.ready ? '打开' : '筹备中'} <Icon name="arrowRight" size={13} />
-              </span>
-            </div>
-          </a>
+      <div class="chips" id="chips">
+        <button class="chip" data-cat="all" aria-pressed="true">全部 <b>{readyCount}</b></button>
+        {CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c.key)).map((c) => (
+          <button class="chip" data-cat={c.key} aria-pressed="false">
+            {c.label} <b>{TOOLS.filter((t) => t.category === c.key).length}</b>
+          </button>
         ))}
       </div>
+      <p class="count-line" id="count-line" role="status" aria-live="polite">{readyCount} 个工具</p>
+    </div>
 
-      <div class="state state-empty" id="empty" role="status" aria-live="polite" hidden>
-        <span class="state-mark" aria-hidden="true">—</span>
-        <div class="state-body">
-          <b class="state-title">没找到符合条件的工具</b>
-          <p class="state-hint">换个关键词，或者点「全部」看看。</p>
-        </div>
+    <div class="tool-grid" id="tool-grid">
+      {TOOLS.map((t, i) => (
+        <a
+          class:list={['tool-card', !t.ready && 'is-soon']}
+          href={t.ready ? `/tools/${t.slug}/` : undefined}
+          data-cat={t.category}
+          data-ready={t.ready ? '1' : '0'}
+          data-search={(t.title + ' ' + t.en + ' ' + t.desc + ' ' + (notes[t.slug] ?? '') + ' ' + t.tags.join(' ')).toLowerCase()}
+        >
+          <span class="tool-kind">{catLabel[t.category]} · {String(i + 1).padStart(2, '0')}</span>
+          <h2 class="tool-title">{t.title}</h2>
+          <p class="tool-desc">{notes[t.slug] ?? t.desc}</p>
+        </a>
+      ))}
+    </div>
+
+    <div class="state state-empty" id="empty" role="status" aria-live="polite" hidden>
+      <span class="state-mark" aria-hidden="true">—</span>
+      <div class="state-body">
+        <b class="state-title">没找到符合条件的工具</b>
+        <p class="state-hint">换个关键词，或者点「全部」看看。</p>
       </div>
     </div>
   </section>
 </Base>
 
 <style>
-  /* 还没做的工具：只做减法，不抢可用条目的注意力 */
-  .tool-card.is-soon {
+  .shelf-head { padding-top: clamp(14px, 2.2vw, 26px); }
+  .shelf-back {
+    display: inline-block;
+    padding-block: 4px;
+    font-size: 14px;
     color: var(--ink-3);
-    cursor: default;
   }
+  .shelf-back:hover { color: var(--accent); }
+  .shelf-head h1 {
+    margin-top: 12px;
+    font-family: var(--font-serif);
+    font-size: clamp(34px, 4.4vw, 46px);
+    font-weight: 600;
+    letter-spacing: -.02em;
+    line-height: 1.28;
+  }
+  .shelf-intro {
+    max-width: 42em;
+    margin-top: 14px;
+    font-size: 17px;
+    line-height: 1.85;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .shelf-body { margin-top: clamp(28px, 4vw, 44px); }
+  .shelf-tools { max-width: 760px; margin-bottom: 28px; }
+  .toolbar-row { align-items: center; gap: 20px; }
+  .search-box {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    border-bottom: 1px solid var(--line-2);
+    border-radius: 0;
+    background: transparent;
+  }
+  .search-box:focus-within {
+    outline: 0;
+    border-color: var(--accent);
+    box-shadow: 0 1px 0 var(--accent);
+  }
+  .search-box input { padding: 8px 0 10px; }
+  .chips { margin-top: 12px; gap: 0 20px; }
+  .chip { padding-block: 7px; }
+
+  /* 工具目录像一页索引：只有标题、一句说明和它所在的位置。 */
+  .tool-grid {
+    border-top: 1px solid var(--line-2);
+    column-gap: clamp(28px, 4vw, 56px);
+  }
+  .tool-card {
+    display: block;
+    padding: 20px 14px 22px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .tool-kind {
+    display: block;
+    margin-bottom: 5px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    letter-spacing: .04em;
+    color: var(--ink-3);
+  }
+  .tool-title {
+    display: block;
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+  .tool-desc {
+    max-width: 44ch;
+    margin-top: 4px;
+    font-size: 15px;
+    line-height: 1.75;
+    color: var(--ink-2);
+    text-wrap: pretty;
+  }
+  .tool-card:is(:hover, :focus-visible) .tool-title { color: var(--accent); }
+  .tool-card.is-soon { color: var(--ink-3); cursor: default; }
   .tool-card.is-soon .tool-title,
-  .tool-card.is-soon .tool-desc {
-    color: var(--ink-3);
+  .tool-card.is-soon .tool-desc { color: var(--ink-3); }
+  .tool-card.is-soon:hover .tool-title { color: var(--ink-3); }
+
+  /* 紧凑只收紧行距，不改变两栏的目录结构。 */
+  :global(html[data-density='compact']) .tool-card { padding: 12px 10px 12px 0; }
+  :global(html[data-density='compact']) .tool-kind { margin-bottom: 2px; }
+  :global(html[data-density='compact']) .tool-title { font-size: 19px; }
+  :global(html[data-density='compact']) .tool-desc {
+    font-size: 14px;
+    line-height: 1.62;
   }
-  .tool-card.is-soon .tool-glyph {
-    color: var(--ink-4);
-  }
-  .tool-card.is-soon .tool-go { color: var(--ink-4); gap: 5px; }
-  .tool-card.is-soon:hover .tool-title,
-  .tool-card.is-soon:hover .tool-glyph,
-  .tool-card.is-soon:hover .tool-go {
-    color: var(--ink-3);
+
+  @media (max-width: 720px) {
+    .toolbar-row { gap: 12px; }
+    .shelf-intro { font-size: 16px; }
   }
 </style>
 
@@ -117,6 +213,9 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
   const countLine = document.getElementById('count-line');
   const cards = [...grid.querySelectorAll('.tool-card')];
   const readyTotal = cards.filter((c) => c.dataset.ready === '1').length;
+  const catNames = Object.fromEntries(
+    [...chips.querySelectorAll('.chip')].map((c) => [c.dataset.cat, c.textContent.trim().replace(/\s*\d+$/, '')])
+  );
 
   let cat = 'all';
   let q = '';
@@ -132,12 +231,11 @@ const counts = Object.fromEntries(cats.map((c) => [c.key, grouped.get(c.key).len
     }
     empty.hidden = shown > 0;
 
-
     countLine.textContent = q
       ? `找到 ${shown} 个工具`
       : cat === 'all'
-        ? `${readyTotal} 个可用工具`
-        : `${shown} 个工具`;
+        ? `${readyTotal} 个工具`
+        : `${shown} 个 · ${catNames[cat] ?? ''}`;
   }
 
   chips.addEventListener('click', (e) => {
