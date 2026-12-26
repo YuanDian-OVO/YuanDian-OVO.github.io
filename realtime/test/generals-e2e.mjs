@@ -180,8 +180,8 @@ const SNAPSHOT = `(() => {
     unread: a.unread || 0,
     wsOpen: a.host?.wsOpen || false, wsState: a.host?.wsState || '',
     hostTicker: !!(a.host?.tickWorker), hostFallbackTimer: !!a.host?.tickTimer,
-    hostPeers: hostPeers.map((p) => ({ id: p.id || '', joined: !!p.joined, dc: p.dc?.readyState || '', transport: p.transport || 'rtc' })),
-    guestDc: a.guest?.dc?.readyState || '', guestJoined: !!a.guest?.joined, guestTransport: a.guest?.transport || 'rtc',
+    hostPeers: hostPeers.map((p) => ({ id: p.id || '', joined: !!p.joined, dc: p.dc?.readyState || '', stateDc: p.stateDc?.readyState || '', transport: p.transport || 'rtc' })),
+    guestDc: a.guest?.dc?.readyState || '', guestStateDc: a.guest?.stateDc?.readyState || '', guestJoined: !!a.guest?.joined, guestTransport: a.guest?.transport || 'rtc',
     enginePhase: a.engine?.phase || '', engineConnected: typeof a.engine?.connectedPlayers === 'function' ? a.engine.connectedPlayers().length : 0,
     endOverlay: document.getElementById('endOverlay') ? !document.getElementById('endOverlay').hidden : null,
     endTitle: document.getElementById('endTitle')?.textContent || '',
@@ -640,20 +640,19 @@ try {
   const landingLayout = await host.cdp.eval(`(() => {
     const card = document.querySelector('#landingView .start-card');
     const rect = card?.getBoundingClientRect();
+    const note = document.querySelector('#landingView .join-note');
     return {
       visible: !!card && !card.closest('[hidden]'),
-      centered: !!rect && Math.abs((rect.left + rect.right) / 2 - innerWidth / 2) < 48,
+      inViewport: !!rect && rect.left >= 0 && rect.right <= innerWidth && rect.top < innerHeight,
       viewportWidth: innerWidth,
       left: rect?.left || 0,
-      center: rect ? (rect.left + rect.right) / 2 : 0,
       width: rect?.width || 0,
-      topbarHidden: getComputedStyle(document.querySelector('.topbar')).display === 'none',
-      details: document.querySelectorAll('#landingView .start-details > div').length,
+      joinNoteVisible: !!note && getComputedStyle(note).display !== 'none' && note.getBoundingClientRect().width > 180,
       createButton: document.getElementById('createBtn')?.textContent.includes('创建房间') || false,
     };
   })()`);
   report.landingLayout = landingLayout;
-  check('landing uses the centered classic start card', landingLayout.visible && landingLayout.centered && landingLayout.width >= 520 && landingLayout.width <= 700 && landingLayout.topbarHidden && landingLayout.details === 3 && landingLayout.createButton);
+  check('landing uses the paper entry with a create card and invitation note', landingLayout.visible && landingLayout.inViewport && landingLayout.width >= 220 && landingLayout.width <= 600 && landingLayout.joinNoteVisible && landingLayout.createButton);
   await setField(host, 'hostName', '老周');
   await clickId(host, 'createBtn');
   const lobby = await waitFor(async () => {
@@ -743,11 +742,56 @@ try {
   check('host UI shows round and players', /1/.test(playing.h.phaseLabel + playing.h.boardTitle) || playing.h.round === 1);
   await sleep(1000);
   const ticking = await snap(host);
+  const tickingGuest = await snap(guest);
+  const stateChannel = { peers: ticking.hostPeers, guestStateDc: tickingGuest.guestStateDc, guestDc: tickingGuest.guestDc };
+  report.stateChannel = stateChannel;
+  check('game actions and state snapshots use separate data channels',
+    stateChannel.peers.some((peer) => peer.joined && peer.dc === 'open' && peer.stateDc === 'open')
+      && stateChannel.guestDc === 'open' && stateChannel.guestStateDc === 'open');
   check('tick advances on host', ticking.tick > playing.h.tick);
   report.snapshots.push({ name: 'two-player-start', at: new Date().toISOString(), host: ticking, guest: await snap(guest) });
   report.screenshots.hostArena = await screenshot(host, path.join(SHOTS, 'generals-host-arena.png'));
   report.screenshots.guestArena = await screenshot(guest, path.join(SHOTS, 'generals-guest-arena.png'));
   report.layouts.push({ name: 'host-arena', ...(await host.cdp.eval(LAYOUT_AUDIT)) }, { name: 'guest-arena', ...(await guest.cdp.eval(LAYOUT_AUDIT)) });
+  const fullscreenMetrics = () => host.cdp.eval(`(() => {
+    const card = document.getElementById('boardCard'), viewport = document.getElementById('boardViewport');
+    const canvas = document.getElementById('boardCanvas'), button = document.getElementById('fullscreenBtn');
+    const r = card.getBoundingClientRect(), v = viewport.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+    return {
+      active: document.fullscreenElement === card || card.classList.contains('is-board-fullscreen'),
+      native: document.fullscreenElement === card,
+      pressed: button.getAttribute('aria-pressed') || '', label: button.textContent.trim(),
+      cardWidth: Math.round(r.width), cardHeight: Math.round(r.height),
+      viewportWidth: Math.round(v.width), viewportHeight: Math.round(v.height),
+      canvasWidth: Math.round(c.width), canvasHeight: Math.round(c.height),
+      canvasTop: Math.round(c.top), canvasBottom: Math.round(c.bottom),
+      viewportTop: Math.round(v.top), viewportBottom: Math.round(v.bottom),
+      innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+    };
+  })()`);
+  const fullscreenBefore = await fullscreenMetrics();
+  check('arena map is widened on desktop', fullscreenBefore.canvasWidth >= 1000 && fullscreenBefore.cardWidth >= 1100);
+  await clickId(host, 'fullscreenBtn');
+  const fullscreenOn = await waitFor(async () => {
+    const m = await fullscreenMetrics();
+    return m.active && m.pressed === 'true'
+      && m.canvasWidth > fullscreenBefore.canvasWidth + 100 && m.canvasHeight > fullscreenBefore.canvasHeight + 50 ? m : null;
+  }, { timeout: 5000, interval: 80, label: '棋盘进入全屏' });
+  report.fullscreen = { before: fullscreenBefore, on: fullscreenOn };
+  check('fullscreen mode expands the board card and grows the map',
+    fullscreenOn.cardWidth >= fullscreenOn.innerWidth - 2 && fullscreenOn.cardHeight >= fullscreenOn.innerHeight - 2
+      && fullscreenOn.canvasWidth > fullscreenBefore.canvasWidth + 100 && fullscreenOn.canvasHeight > fullscreenBefore.canvasHeight + 50
+      && fullscreenOn.canvasTop >= fullscreenOn.viewportTop - 2 && fullscreenOn.canvasBottom <= fullscreenOn.viewportBottom + 2);
+  await clickId(host, 'fullscreenBtn');
+  const fullscreenOff = await waitFor(async () => {
+    const m = await fullscreenMetrics();
+    return !m.active && m.pressed === 'false'
+      && m.canvasWidth <= fullscreenBefore.canvasWidth + 2 && m.canvasHeight <= fullscreenBefore.canvasHeight + 2 ? m : null;
+  }, { timeout: 5000, interval: 80, label: '退出棋盘全屏' });
+  report.fullscreen.off = fullscreenOff;
+  check('leaving fullscreen restores the arena layout',
+    fullscreenOff.canvasWidth <= fullscreenBefore.canvasWidth + 2 && fullscreenOff.canvasHeight <= fullscreenBefore.canvasHeight + 2
+      && fullscreenOff.label === '全屏');
 
   // 聊天：来客发、两端都看到；房主发、来客不等刷新直接收到。
   await sendChat(guest, '中路先探一格，别急着冲城。');
@@ -1137,6 +1181,48 @@ try {
   report.mark = { cell: markCell, hostMarks: marked.h.marks, guestMarks: marked.g.marks };
   report.snapshots.push({ name: 'right-click-private-mark', at: new Date().toISOString(), host: marked.h, guest: marked.g });
 
+  // 对局进行中采样一次真实浏览器的帧间隔、长任务和来客渲染耗时。
+  // 这段数据只读，不改变棋局；后续性能/全屏改动都用同一套采样对比。
+  report.perf = {};
+  for (const browser of browsers.filter((item) => item.name !== 'spectator')) {
+    report.perf[browser.name] = await browser.cdp.eval(`(async () => {
+      const lab = window.__generalsLab;
+      const g = lab.app.guest;
+      const before = lab.perf();
+      const totalsBefore = g ? { rendered: g.stateApplied, time: g.renderMsTotal, dropped: g.stateDropped } : null;
+      const probe = window.__generalsPerfProbe = { active: true, last: performance.now(), gaps: [], long: [] };
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) probe.long.push(Math.round(entry.duration * 10) / 10);
+      });
+      try { observer.observe({ entryTypes: ['longtask'] }); } catch {}
+      const tick = (now) => {
+        if (!probe.active) return;
+        probe.gaps.push(Math.round((now - probe.last) * 10) / 10);
+        probe.last = now;
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      probe.active = false;
+      observer.disconnect();
+      const after = lab.perf();
+      const sorted = [...probe.gaps].sort((a, b) => a - b);
+      return {
+        before, after, totalsBefore,
+        totalsAfter: g ? { rendered: g.stateApplied, time: g.renderMsTotal, dropped: g.stateDropped } : null,
+        rafFrames: probe.gaps.length,
+        rafMean: probe.gaps.length ? +(probe.gaps.reduce((a, b) => a + b, 0) / probe.gaps.length).toFixed(1) : null,
+        rafP95: sorted.length ? sorted[Math.floor(sorted.length * 0.95)] : null,
+        rafMax: sorted.length ? sorted[sorted.length - 1] : null,
+        longTasks: probe.long.length,
+        longMax: probe.long.length ? Math.max(...probe.long) : 0,
+        longTotal: probe.long.reduce((a, b) => a + b, 0),
+        viewBytes: (() => { try { return new Blob([JSON.stringify(lab.app.view)]).size; } catch { return null; } })(),
+      };
+    })()`);
+  }
+  console.log('PERF_BASELINE', JSON.stringify(report.perf));
+
   const zoomInitial = await snap(host);
   await clickId(host, 'zoomInBtn');
   await sleep(40);
@@ -1162,9 +1248,23 @@ try {
   check('Ctrl + wheel zooms the board and keeps the page from zooming', wheelBefore.prevented && wheelAfter.zoom > wheelBefore.before);
 
   // 把棋盘滚进可见窗口，再用真实鼠标拖动平移（拖动超过 5px 不应误触发落子点击）。
-  await host.cdp.eval(`document.getElementById('boardViewport').scrollIntoView({ block: 'center' })`);
+  await host.cdp.eval(`(() => {
+    const v = document.getElementById('boardViewport');
+    v.scrollIntoView({ block: 'center' });
+    const r = v.getBoundingClientRect();
+    // 拉到贴顶时先给站点头部与浏览器留出安全距离，否则鼠标点会落在页头上。
+    if (r.top < 120) window.scrollBy(0, r.top - 120);
+  })()`);
   await sleep(80);
-  const panRect = await host.cdp.eval(`(() => { const r = document.getElementById('boardViewport').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  const panRect = await host.cdp.eval(`(() => {
+    const r = document.getElementById('boardViewport').getBoundingClientRect();
+    const c = document.getElementById('boardCanvas').getBoundingClientRect();
+    const left = Math.max(r.left, c.left), right = Math.min(r.right, c.right);
+    const top = Math.max(r.top, c.top, 120), bottom = Math.min(r.bottom, c.bottom, window.innerHeight - 16);
+    const x = (left + right) / 2, y = (top + bottom) / 2;
+    return { x, y, visibleWidth: right - left, visibleHeight: bottom - top, hit: document.elementFromPoint(x, y)?.id || '' };
+  })()`);
+  report.zoom.panPoint = panRect;
   const panBefore = await snap(host);
   const panMoveX = panRect.x + (panBefore.viewport.scrollLeft > 20 ? 90 : -90);
   const panMoveY = panRect.y + (panBefore.viewport.scrollTop > 20 ? 50 : -50);

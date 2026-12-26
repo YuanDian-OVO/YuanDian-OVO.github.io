@@ -87,6 +87,7 @@ function blankGuest() {
     wsOpen: false,
     pc: null,
     dc: null,
+    stateDc: null,
     dcOpen: false,
     transport: 'rtc',
     relayTimer: 0,
@@ -99,6 +100,7 @@ function blankGuest() {
     actionId: 0,
     lastRound: null,
     pendingState: null,
+    lastStateSeq: 0,
     stateRaf: 0,
     stateRafUsesAnimationFrame: false,
     uiRaf: 0,
@@ -370,6 +372,7 @@ function showScreen(name) {
     arena: 'arenaView',
   };
   if (!map[name]) return;
+  if (name !== 'arena' && isBoardFullscreen()) exitBoardFullscreen();
   for (const [key, id] of Object.entries(map)) $(id).hidden = key !== name;
   const changed = app.screen !== name;
   app.screen = name;
@@ -581,7 +584,7 @@ function createHostPeer(id) {
   const host = app.host;
   const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, bundlePolicy: 'max-bundle' });
   const peer = {
-    id, pc, dc: null, joined: false, name: '',
+    id, pc, dc: null, stateDc: null, joined: false, name: '',
     pendingIce: [], closed: false, transport: 'rtc', relayTimer: 0,
   };
   host.peers.set(id, peer);
@@ -599,6 +602,15 @@ function createHostPeer(id) {
   pc.ondatachannel = () => {};
   const dc = pc.createDataChannel('generals-game', { ordered: true });
   peer.dc = dc;
+  // 状态快照允许丢包和乱序：只保留最新一张，不与操作、聊天争抢可靠队列。
+  const stateDc = pc.createDataChannel('generals-state', { ordered: false, maxRetransmits: 0 });
+  peer.stateDc = stateDc;
+  stateDc.onopen = () => { if (!peer.closed) updateChrome(); };
+  stateDc.onclose = () => {
+    if (peer.stateDc === stateDc) peer.stateDc = null;
+    if (!peer.closed) updateChrome();
+  };
+  stateDc.onerror = () => {};
   dc.onopen = () => {
     if (peer.closed) return;
     clearRelayTimer(peer);
@@ -662,6 +674,15 @@ async function onHostSignal(from, payload) {
 }
 
 function closeRtcPeer(peer) {
+  const stateDc = peer?.stateDc;
+  if (stateDc) {
+    stateDc.onopen = null;
+    stateDc.onmessage = null;
+    stateDc.onclose = null;
+    stateDc.onerror = null;
+    try { stateDc.close(); } catch { /* already closed */ }
+  }
+  if (peer) peer.stateDc = null;
   const dc = peer?.dc;
   if (dc && dc.label !== 'worker-relay') {
     dc.onopen = null;
@@ -690,6 +711,7 @@ function activateHostRelay(peer, reason = '直连失败') {
   clearRelayTimer(peer);
   peer.transport = 'relay';
   closeRtcPeer(peer);
+  peer.stateDc = null;
   const channel = makeRelayChannel((payload) => wsSend(host.ws, {
     t: 'relay-data', to: peer.id, payload,
   }));
@@ -706,7 +728,10 @@ function activateHostRelay(peer, reason = '直连失败') {
   openRelayChannel(channel);
   if (peer.joined && app.engine?.players.has(peer.id)) {
     const s = app.engine.view(peer.id);
-    if (s) dcSend(channel, { t: 'state', s, elapsedMs: hostElapsed() });
+    if (s) {
+      peer.stateSeq = (peer.stateSeq || 0) + 1;
+      dcSend(channel, { t: 'state', s, elapsedMs: hostElapsed(), seq: peer.stateSeq });
+    }
   }
   updateChrome();
 }
@@ -714,6 +739,12 @@ function activateHostRelay(peer, reason = '直连失败') {
 function closeHostPeerTransport(peer) {
   clearRelayTimer(peer);
   peer.closed = true;
+  if (peer.stateDc) {
+    peer.stateDc.onopen = null;
+    peer.stateDc.onclose = null;
+    try { peer.stateDc.close(); } catch { /* already closed */ }
+    peer.stateDc = null;
+  }
   if (peer.dc) {
     peer.dc.onopen = null;
     peer.dc.onmessage = null;
@@ -822,8 +853,14 @@ function broadcastStates() {
   for (const peer of app.host.peers.values()) {
     if (!peer.joined || peer.closed || !peer.dc || peer.dc.readyState !== 'open') continue;
     if (!engine.players.has(peer.id)) continue;
+    const channel = peer.stateDc?.readyState === 'open' ? peer.stateDc : peer.dc;
+    // 页面暂时处理不过来时宁可少发一张旧快照，也不要积压一串过期局面。
+    if (channel.bufferedAmount > 64 * 1024) continue;
     const s = engine.view(peer.id);
-    if (s) dcSend(peer.dc, { t: 'state', s, elapsedMs });
+    if (s) {
+      peer.stateSeq = (peer.stateSeq || 0) + 1;
+      dcSend(channel, { t: 'state', s, elapsedMs, seq: peer.stateSeq });
+    }
   }
 }
 
@@ -979,6 +1016,14 @@ function disposeGuestTransport(g) {
   }
   g.ws = null;
   g.wsOpen = false;
+  if (g.stateDc) {
+    g.stateDc.onopen = null;
+    g.stateDc.onmessage = null;
+    g.stateDc.onclose = null;
+    g.stateDc.onerror = null;
+    try { g.stateDc.close(); } catch { /* already closed */ }
+  }
+  g.stateDc = null;
   if (g.dc) {
     g.dc.onopen = null;
     g.dc.onmessage = null;
@@ -1110,6 +1155,8 @@ async function onGuestSignal(from, payload, g) {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS, bundlePolicy: 'max-bundle' });
       g.pc = pc;
       g.dcOpen = false;
+      g.stateDc = null;
+      g.lastStateSeq = 0;
       g.joined = false;
       g.transport = 'rtc';
       g.relayRequested = false;
@@ -1131,6 +1178,19 @@ async function onGuestSignal(from, payload, g) {
       pc.ondatachannel = (event) => {
         if (g !== app.guest || g.pc !== pc) return;
         const dc = event.channel;
+        if (dc.label === 'generals-state') {
+          g.stateDc = dc;
+          dc.onopen = () => {};
+          dc.onmessage = (messageEvent) => {
+            if (g === app.guest && g.pc === pc) onGuestData(messageEvent, g);
+          };
+          dc.onclose = () => {
+            if (g === app.guest && g.stateDc === dc) g.stateDc = null;
+          };
+          dc.onerror = () => {};
+          return;
+        }
+        if (dc.label !== 'generals-game') return;
         g.dc = dc;
         dc.onopen = () => {
           if (g !== app.guest || g.dc !== dc) return;
@@ -1205,6 +1265,14 @@ function activateGuestRelay(g) {
     return;
   }
   clearRelayTimer(g);
+  if (g.stateDc) {
+    g.stateDc.onopen = null;
+    g.stateDc.onmessage = null;
+    g.stateDc.onclose = null;
+    g.stateDc.onerror = null;
+    try { g.stateDc.close(); } catch { /* already closed */ }
+  }
+  g.stateDc = null;
   if (g.dc) {
     g.dc.onopen = null;
     g.dc.onmessage = null;
@@ -1225,6 +1293,7 @@ function activateGuestRelay(g) {
     t: 'relay-data', to: 'host', payload,
   }));
   g.dc = channel;
+  g.stateDc = null;
   g.dc.onopen = () => {
     if (g !== app.guest || !g.active || g.dc !== channel) return;
     g.dcOpen = true;
@@ -1419,6 +1488,11 @@ function onGuestData(event, g) {
   if (msg.t === 'state') {
     const s = msg.s;
     if (!s || typeof s !== 'object' || !Array.isArray(s.grid) || !s.me) return;
+    // 状态通道允许乱序；旧快照不能把已经看到的新局面倒回去。
+    if (Number.isFinite(msg.seq)) {
+      if (msg.seq <= g.lastStateSeq) return;
+      g.lastStateSeq = msg.seq;
+    }
     g.joined = true;
     if (g.connectTimer) window.clearTimeout(g.connectTimer);
     g.connectTimer = null;
@@ -1452,6 +1526,8 @@ function onGuestData(event, g) {
 
   if (msg.t === 'queue') {
     if (app.view?.me && Array.isArray(msg.queue)) {
+      // 快照可能先于可靠通道上的回执到达，不能让已执行的旧回执重新盖上去。
+      if (Number.isFinite(msg.tick) && Number.isFinite(app.view.tick) && app.view.tick > msg.tick) return;
       // 只回显访客自己的排队数据，避免为每个按键重新传输和绘制整张棋盘。
       g.optimisticQueue = msg.queue;
       g.queueAckStateReceived = g.stateReceived;
@@ -1759,6 +1835,54 @@ function zoomStep(direction) {
 function zoomReset() {
   app.zoom = 1;
   applyZoom(true);
+}
+
+function isBoardFullscreen() {
+  const card = $('boardCard');
+  return Boolean(card && (document.fullscreenElement === card || card.classList.contains('is-board-fullscreen')));
+}
+
+function syncBoardFullscreen() {
+  const card = $('boardCard');
+  const button = $('fullscreenBtn');
+  const active = isBoardFullscreen();
+  document.body.classList.toggle('board-fullscreen-open', Boolean(active && document.fullscreenElement !== card));
+  if (button) {
+    button.textContent = active ? '退出全屏' : '全屏';
+    button.setAttribute('aria-pressed', String(active));
+  }
+  if (card) {
+    window.requestAnimationFrame(() => {
+      if (board) board.refresh();
+    });
+  }
+}
+
+async function exitBoardFullscreen() {
+  const card = $('boardCard');
+  if (document.fullscreenElement === card && document.exitFullscreen) {
+    try { await document.exitFullscreen(); } catch { /* 浏览器已退出全屏 */ }
+  }
+  if (card) card.classList.remove('is-board-fullscreen');
+  document.body.classList.remove('board-fullscreen-open');
+  syncBoardFullscreen();
+}
+
+async function toggleBoardFullscreen() {
+  const card = $('boardCard');
+  if (!card) return;
+  if (isBoardFullscreen()) {
+    await exitBoardFullscreen();
+    return;
+  }
+  try {
+    if (typeof card.requestFullscreen !== 'function') throw new Error('当前浏览器不支持全屏');
+    await card.requestFullscreen();
+  } catch {
+    // iOS 或不允许 Fullscreen API 的内嵌窗口：同一张棋盘用固定定位铺满视口。
+    card.classList.add('is-board-fullscreen');
+  }
+  syncBoardFullscreen();
 }
 
 function arenaFrame() {
@@ -2463,6 +2587,16 @@ function bindEvents() {
   $('zoomOutBtn').addEventListener('click', () => zoomStep(-1));
   $('zoomInBtn').addEventListener('click', () => zoomStep(1));
   $('zoomResetBtn').addEventListener('click', zoomReset);
+  $('fullscreenBtn').addEventListener('click', toggleBoardFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) $('boardCard')?.classList.remove('is-board-fullscreen');
+    syncBoardFullscreen();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && isBoardFullscreen() && document.fullscreenElement !== $('boardCard')) {
+      exitBoardFullscreen();
+    }
+  });
   $('tabLogBtn').addEventListener('click', () => switchTab('log'));
   $('tabChatBtn').addEventListener('click', () => switchTab('chat'));
   $('chatForm').addEventListener('submit', (event) => {

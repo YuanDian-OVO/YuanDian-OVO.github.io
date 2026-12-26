@@ -130,3 +130,47 @@
   .ga .simple-screen.landing { grid-template-columns: 1fr; gap: 28px; padding: 16px 0; }
   .ga .join-note { padding-top: 18px; }
 }
+
+/* 对局时少留两侧空白，把宽度让给地图；其余页面仍沿正文宽度。 */
+.game-page-shell[data-game="generals"][data-ga-screen="arena"] .workbench {
+  max-width: min(1760px, calc(100vw - 16px));
+  padding-inline: clamp(8px, 1vw, 16px);
+}
+
+/* 全屏：只留地图与缩放条。原生 Fullscreen API 不可用时用固定层兜底。 */
+.ga .board-card:fullscreen,
+.ga .board-card.is-board-fullscreen {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+.ga .board-card.is-board-fullscreen { position: fixed; inset: 0; z-index: 1000; }
+.ga .board-card:fullscreen .board-legend,
+.ga .board-card:fullscreen .board-tip,
+.ga .board-card:fullscreen .key-hints,
+.ga .board-card:fullscreen .tick-meter,
+.ga .board-card.is-board-fullscreen .board-legend,
+.ga .board-card.is-board-fullscreen .board-tip,
+.ga .board-card.is-board-fullscreen .key-hints,
+.ga .board-card.is-board-fullscreen .tick-meter { display: none; }
+.ga .board-card:fullscreen .board-viewport,
+.ga .board-card.is-board-fullscreen .board-viewport {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+.ga .board-card:fullscreen .board-zoom,
+.ga .board-card.is-board-fullscreen .board-zoom { flex: 0 0 auto; padding-top: 6px; }
+body.board-fullscreen-open { overflow: hidden; }
