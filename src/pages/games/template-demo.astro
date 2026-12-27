@@ -1,0 +1,404 @@
+---
+/**
+ * T03 的在线运行样例。
+ *
+ * 这是游戏舞台模板的预览页，不是正式游戏：
+ * 只注册到这个文件自己的局部数据，不进入游戏目录，也不占用 registry 的 slug。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import Icon from '../../components/Icon.astro';
+
+const game = {
+  slug: 'template-demo',
+  title: '模板示例 · 井字棋',
+  desc: '在 3×3 棋盘上轮流落子，横、竖或斜先连成三子获胜。',
+  mode: '本地双人',
+  pace: '一局一分钟',
+};
+
+const cells = Array.from({ length: 9 }, (_, index) => ({
+  index,
+  row: Math.floor(index / 3) + 1,
+  col: (index % 3) + 1,
+}));
+---
+
+<GamePage game={game} howto="<p><strong>目标</strong>：在 3×3 棋盘上轮流落子，横、竖或斜先连成三个相同棋子的人获胜。</p><ol><li>点任意空格落下当前棋子，X 先手，然后双方轮流。</li><li>已经落子的格子和结束后的棋盘不能再点。</li><li>赢棋的三个格子会亮起，比分也会记在棋盘上方。</li><li>点「重开一局」清空棋盘；本次打开的页面里，比分和局数会保留。</li></ol><p>这是游戏页模板的在线样例，不进入正式游戏目录。</p>">
+  <div class="td-stage" id="td-stage">
+    <div class="td-hud" aria-label="对局双方">
+      <div class="td-player" id="td-player-x">
+        <span class="td-mark td-mark-x" aria-hidden="true">×</span>
+        <span class="td-who">
+          <strong>玩家 X</strong>
+          <small><span id="td-score-x">0</span> 胜</small>
+        </span>
+      </div>
+      <span class="td-vs" aria-hidden="true">VS</span>
+      <div class="td-player td-player-o" id="td-player-o">
+        <span class="td-mark td-mark-o" aria-hidden="true">○</span>
+        <span class="td-who">
+          <strong>玩家 O</strong>
+          <small><span id="td-score-o">0</span> 胜</small>
+        </span>
+      </div>
+    </div>
+
+    <div class="td-board-bar">
+      <p class="td-status" id="td-status" role="status" aria-live="polite">
+        <span class="td-dot" aria-hidden="true"></span>
+        <span id="td-status-text">轮到 X 落子</span>
+      </p>
+      <button class="td-btn" id="td-restart" type="button">
+        <Icon name="refresh" size={13} /> 重开一局
+      </button>
+    </div>
+
+    <div class="td-board" id="td-board" role="group" aria-label="井字棋棋盘">
+      {cells.map((cell) => (
+        <button
+          class="td-cell"
+          type="button"
+          data-index={cell.index}
+          aria-label={`第 ${cell.row} 行第 ${cell.col} 列，空格`}
+        ></button>
+      ))}
+    </div>
+
+    <p class="td-foot">
+      <span>三子连线就赢，X 先手。</span>
+      <span><span id="td-round">第 1 局</span> · 平局 <span id="td-score-draw">0</span></span>
+    </p>
+  </div>
+</GamePage>
+
+<style>
+  .td-stage {
+    --td-cell: clamp(82px, 27vw, 112px);
+    width: min(100%, 700px);
+    margin: 0 auto;
+    display: grid;
+    gap: 14px;
+  }
+
+  .td-hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+
+  .td-player {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 68px;
+    padding: 10px 14px;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--ink-2);
+  }
+
+  .td-player.is-turn {
+    background: var(--paper);
+    border-color: var(--accent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  .td-player-o {
+    justify-content: flex-end;
+    text-align: right;
+  }
+
+  .td-mark {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius-sm);
+    font: 700 26px/1 var(--font-display);
+  }
+
+  .td-mark-o {
+    border-radius: 50%;
+  }
+
+  .td-mark-x {
+    color: var(--accent);
+  }
+
+  .td-who {
+    display: grid;
+    gap: 1px;
+  }
+
+  .td-who strong {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+
+  .td-who small {
+    color: var(--ink-3);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .td-vs {
+    color: var(--ink-3);
+    font: 11px/1 var(--font-mono);
+    letter-spacing: .12em;
+  }
+
+  .td-board-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .td-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    color: var(--ink-2);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .td-dot {
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .td-status.ok {
+    color: var(--ok);
+  }
+
+  .td-status.ok .td-dot {
+    background: var(--ok);
+  }
+
+  .td-btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 11px;
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--paper);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-sm);
+    transition: border-color .15s var(--ease), color .15s var(--ease);
+  }
+
+  .td-btn:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .td-board {
+    justify-self: center;
+    display: grid;
+    grid-template-columns: repeat(3, var(--td-cell));
+    gap: 8px;
+    padding: 10px;
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+
+  .td-cell {
+    display: grid;
+    place-items: center;
+    width: var(--td-cell);
+    aspect-ratio: 1;
+    color: var(--ink);
+    font: 700 clamp(38px, 12vw, 58px)/1 var(--font-display);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
+  }
+
+  .td-cell:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .td-cell:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  .td-cell[data-mark='x'] {
+    color: var(--accent);
+  }
+
+  .td-cell[data-mark='o'] {
+    color: var(--ink);
+  }
+
+  .td-cell.is-win {
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .td-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--ink-3);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  @media (max-width: 560px) {
+    .td-stage {
+      --td-cell: clamp(78px, 26vw, 104px);
+    }
+
+    .td-hud {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .td-vs {
+      display: none;
+    }
+
+    .td-player {
+      min-height: 62px;
+      padding: 8px 10px;
+      gap: 8px;
+    }
+
+    .td-mark {
+      width: 30px;
+      height: 30px;
+      font-size: 23px;
+    }
+
+    .td-who strong {
+      font-size: 13px;
+    }
+
+    .td-foot {
+      flex-direction: column;
+      gap: 2px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .td-btn,
+    .td-cell {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const board = document.getElementById('td-board');
+  const cells = [...board.querySelectorAll('.td-cell')];
+  const status = document.getElementById('td-status');
+  const statusText = document.getElementById('td-status-text');
+  const playerX = document.getElementById('td-player-x');
+  const playerO = document.getElementById('td-player-o');
+  const scoreX = document.getElementById('td-score-x');
+  const scoreO = document.getElementById('td-score-o');
+  const scoreDraw = document.getElementById('td-score-draw');
+  const roundLabel = document.getElementById('td-round');
+
+  const SYMBOL = { x: '×', o: '○' };
+  const LINES = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6],
+  ];
+
+  let marks = Array(9).fill('');
+  let current = 'x';
+  let over = false;
+  let winningLine = [];
+  let scores = { x: 0, o: 0, draw: 0 };
+  let round = 1;
+
+  function setStatus(text, kind = '') {
+    status.className = 'td-status' + (kind ? ' ' + kind : '');
+    statusText.textContent = text;
+  }
+
+  function render() {
+    cells.forEach((cell, index) => {
+      const mark = marks[index];
+      cell.textContent = mark ? SYMBOL[mark] : '';
+      if (mark) cell.dataset.mark = mark;
+      else delete cell.dataset.mark;
+      cell.classList.toggle('is-win', winningLine.includes(index));
+      cell.disabled = Boolean(mark) || over;
+      const row = Math.floor(index / 3) + 1;
+      const col = (index % 3) + 1;
+      cell.setAttribute('aria-label', `第 ${row} 行第 ${col} 列，${mark ? '已放 ' + SYMBOL[mark] : '空格'}`);
+    });
+
+    playerX.classList.toggle('is-turn', !over && current === 'x');
+    playerO.classList.toggle('is-turn', !over && current === 'o');
+    scoreX.textContent = String(scores.x);
+    scoreO.textContent = String(scores.o);
+    scoreDraw.textContent = String(scores.draw);
+    roundLabel.textContent = `第 ${round} 局`;
+  }
+
+  function startRound() {
+    marks = Array(9).fill('');
+    current = 'x';
+    over = false;
+    winningLine = [];
+    setStatus('轮到 X 落子');
+    render();
+  }
+
+  board.addEventListener('click', (event) => {
+    const cell = event.target.closest('.td-cell');
+    if (!cell || over) return;
+    const index = Number(cell.dataset.index);
+    if (marks[index]) return;
+
+    marks[index] = current;
+    const line = LINES.find((candidate) => candidate.every((at) => marks[at] === current));
+
+    if (line) {
+      over = true;
+      winningLine = line;
+      scores[current] += 1;
+      setStatus(`${SYMBOL[current]} 连成一线，赢下这一局`, 'ok');
+    } else if (marks.every(Boolean)) {
+      over = true;
+      scores.draw += 1;
+      setStatus('九格都满了，这局平局', 'ok');
+    } else {
+      current = current === 'x' ? 'o' : 'x';
+      setStatus(`轮到 ${SYMBOL[current]} 落子`);
+    }
+
+    render();
+  });
+
+  document.getElementById('td-restart').addEventListener('click', () => {
+    round += 1;
+    startRound();
+    cells[0].focus();
+  });
+
+  startRound();
+</script>

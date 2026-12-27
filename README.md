@@ -35,6 +35,7 @@ yuandian-blog/
 │  ├─ manifest.webmanifest  # 可「添加到主屏幕」，不注册 SW
 │  ├─ robots.txt            # 指向 sitemap
 │  └─ js/geometry.js        # 几何引擎（83KB 纯 JS，无依赖，window.Geo）
+├─ templates/site/          # 站内组件模板：骨架、参数、样例与适用边界
 ├─ src/
 │  ├─ components/
 │  │  ├─ Icon.astro         # 线性图标集，24×24，走 currentColor
@@ -68,7 +69,7 @@ yuandian-blog/
 │  │     ├─ index.astro     # 工具总览（搜索 + 分类筛选）
 │  │     ├─ <slug>.astro    # 每个工具一个文件
 │  │     └─ <slug>/guide.astro  # 该工具的用法页（可选，外壳同 RulePage）
-│  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、入场动画、卡片密度
+│  ├─ scripts/site.js       # 主题切换、移动端菜单、滚动吸顶、卡片密度
 │  ├─ lib/mp4-audio.js      # MP4 音轨原样提取（AAC → ADTS 裸流），零依赖
 │  ├─ styles/global.css     # 全站样式（CSS 变量 + 深色覆盖）
 │  ├─ content.config.ts     # 笔记 collection 的 schema
@@ -189,13 +190,15 @@ import State from '../components/State.astro';
 <State kind="error" title="这份 JSON 读不了" hint="第 3 行少了一个逗号。" />
 ```
 
-- `kind`：`empty`（虚线框，什么都没找到）/ `error`（实线警示色边框 + 感叹号，`role="alert"`）/ `loading`（呼吸动画）
+- `kind`：`empty`（什么都没找到）/ `error`（警示色边框 + 感叹号，`role="alert"`）/ `loading`（静态细线框）
 - `title` 和 `hint` 都是可选的，`<slot>` 里可以再塞一个「下一步」链接
 - `compact` 用于工具面板内部，留白更小
 
 表单里的即时状态（「等待输入」「已复制」）继续用 `.tt-status` 那一行小字，别用 `State`——那个是整块占位，不是行内反馈。
 
 ## 怎么加东西
+
+先看 [`templates/site/README.md`](templates/site/README.md)：里面有现成页面的稳定骨架、参数、可对照的线上样例和不该套用的场景。不要从空白页面开始，也不要复制另一页的局部 CSS。组件的源码和全站样式仍是唯一事实源，模板只负责指明入口。
 
 ### 加一个工具
 
@@ -204,8 +207,9 @@ import State from '../components/State.astro';
    ```js
    {
      slug: 'slug-name',          // 也用作路由 /tools/slug-name/
-     name: '中文名',
-     nameEn: 'ENGLISH NAME',
+     title: '中文名',
+     en: 'ENGLISH NAME',
+     icon: 'hash',               // 见 Icon.astro；图标不是卡片插图，只是轻量识别
      category: 'text',            // 见 CATEGORIES
      desc: '一句话说清它干什么。',
      tags: ['标签', '标签'],
@@ -214,40 +218,7 @@ import State from '../components/State.astro';
    }
    ```
 
-2. 新建 `src/pages/tools/slug-name.astro`：
-
-   ```astro
-   ---
-   import ToolPage from '../../layouts/ToolPage.astro';
-   import { getTool } from '../../tools/registry.js';
-
-   const tool = getTool('slug-name');
-   ---
-
-   <ToolPage tool={tool} howto="用一句话说明怎么用。">
-     <div class="tt-cols">
-       <div class="tt-panel">
-         <div class="tt-head">
-           <strong class="tt-label">输入</strong>
-         </div>
-         <textarea class="tt-ta" id="in" spellcheck="false" placeholder="…"></textarea>
-       </div>
-       <div class="tt-panel">
-         <div class="tt-head">
-           <strong class="tt-label">结果</strong>
-           <div class="tt-head-actions">
-             <button class="tt-btn" id="run" type="button">处理</button>
-           </div>
-         </div>
-         <div class="tt-out mono-lg" id="out"></div>
-       </div>
-     </div>
-   </ToolPage>
-
-   <script>
-     // 页面逻辑，同步执行即可（会在 DOMContentLoaded 前注入 body 末尾）
-   </script>
-   ```
+2. 把 [`templates/site/tool-workspace.astro`](templates/site/tool-workspace.astro) 复制为 `src/pages/tools/slug-name.astro`，替换 `slug-name`、说明文字和末尾那段演示转换。它已经用了 `ToolPage`、`WorkHeading` 生成的面包屑/页头和 `.tt-*` 工作区，不需要再写一份页头或样式。
 
 3. 需要特殊排版时，只用 `global.css` 里已有的类名（`.tt`、`.tt-cols`、`.tt-panel`、`.tt-ta`、`.tt-out`、`.tt-row`、`.tt-note`、`.tt-status`…）。样式全站统一，别在页面里另外造一套。
 
@@ -493,7 +464,7 @@ npm run deploy       # 默认印出 https://yuandian-arena.<子域>.workers.dev
   （唯一例外是几何助手的识别：只有你主动点「识别这张图」时才发一次图片，而且要先自己配地址和 Key。）
 - **不留痕迹**：不写 cookie，不接统计，不引第三方脚本。
 - **主题**：跟随系统，手动切换后存 `localStorage` 的 `yd-theme`，刷新前就会应用，不闪白。
-- **动效**：`prefers-reduced-motion: reduce` 时全部关掉；入场动画在 JS 不可用时有天然降级（`.reveal` 只在 `html.js` 下才隐藏）。
+- **动效**：`prefers-reduced-motion: reduce` 时关掉过渡和动画；全站不靠入场动画展示内容，页面加载后信息就应可读。新增动效也要有静态的起止状态。
 - **隐藏元素只用 `hidden` 属性**：`global.css` 里有一条 `[hidden]{display:none!important}` 兜底，因为组件类名普遍写了 `display:flex`，会顶掉浏览器默认的 `[hidden]`。判断有没有生效要用 `getBoundingClientRect().height > 0`，看属性值是看不出来的。
 - **自检断言要量几何，不要量属性**：`tools/verify.js` 里的可见性检查一律量矩形高度。上一版就是查 `!el.hidden`，属性对、页面错，测试照样全绿，放过了整站筛选失效的 bug。
 

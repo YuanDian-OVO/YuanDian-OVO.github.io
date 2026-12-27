@@ -1329,6 +1329,41 @@ async function main() {
   check('浅色 theme-color 同步', results.light.themeColor === '#f4f2ee', String(results.light.themeColor));
   await shot('home-light-1440', { full: true });
 
+  /* ---------- 门路工坊：输入口多于棋盘行数时，左栏不能挤出边界 ---------- */
+  await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1040, deviceScaleFactor: 1, mobile: false });
+  results.gateRail = {};
+  for (const lv of [3, 8, 9, 10]) {
+    await goto(BASE + '/games/gate-workshop/');
+    await cdp.eval(`localStorage.setItem('yd-gate-workshop', JSON.stringify({ unlocked: ${lv}, completed: {}, best: {} }))`);
+    await goto(BASE + '/games/gate-workshop/');
+    const rail = await cdp.eval(`(() => {
+      const el = document.querySelector('.gw-rail-in');
+      const box = el.getBoundingClientRect();
+      const inputs = [...el.querySelectorAll('.gw-input')].map((row) => row.getBoundingClientRect());
+      return {
+        level: document.querySelector('.gw-level-name')?.textContent.trim() || document.querySelector('.gw-level')?.textContent.trim(),
+        count: inputs.length,
+        overflow: inputs.some((r) => r.top < box.top - 1 || r.bottom > box.bottom + 1) || el.scrollHeight > el.clientHeight + 1,
+        heights: inputs.map((r) => Math.round(r.height * 10) / 10),
+      };
+    })()`);
+    results.gateRail[lv] = rail;
+    check(`门路工坊第 ${lv} 关输入栏不溢出`, rail.count > 0 && !rail.overflow, JSON.stringify(rail));
+  }
+  const gateHit = await cdp.eval(`(() => {
+    const sw = document.querySelector('.gw-input .gw-sw');
+    const src = document.querySelector('.gw-input .gw-src');
+    const hit = (el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); };
+    const before = sw.getAttribute('aria-pressed');
+    sw.click();
+    const after = document.querySelector('.gw-input .gw-sw').getAttribute('aria-pressed');
+    document.querySelector('.gw-input .gw-src').click();
+    const picked = document.querySelector('.gw-input .gw-src').classList.contains('is-src');
+    return { before, after, picked, hitSwitch: hit(document.querySelector('.gw-input .gw-sw')), hitSource: hit(document.querySelector('.gw-input .gw-src')) };
+  })()`);
+  results.gateRail.interaction = gateHit;
+  check('门路工坊密集输入仍可点开关与取线点', gateHit.before !== gateHit.after && gateHit.picked && gateHit.hitSwitch && gateHit.hitSource, JSON.stringify(gateHit));
+
   /* ---------- 移动端 ---------- */
   await goto(BASE + '/');
   await cdp.eval(`localStorage.setItem('yd-theme','light')`);

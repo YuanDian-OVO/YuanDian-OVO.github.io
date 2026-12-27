@@ -221,7 +221,7 @@ const tags = Object.entries(tagCount).sort(
   .hall-rules:hover { color: var(--accent); text-decoration-color: currentColor; }
   .hall-card.is-soon { color: var(--ink-3); }
   .hall-card.is-soon .hall-title { color: var(--ink-2); }
-  .hall-empty {
+  :global(.hall-empty) {
     padding: 28px 0;
     color: var(--ink-3);
     font-size: 15px;

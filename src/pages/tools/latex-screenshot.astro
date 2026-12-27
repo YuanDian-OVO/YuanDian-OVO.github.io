@@ -485,27 +485,28 @@ const howto = `
   .symbol-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
   .symbol-heading > span:last-child { font-size: 12px; color: var(--ink-4); }
   .symbol-scroll { display: grid; gap: 15px; max-height: 340px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
-  .symbol-group h3 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
-  .symbol-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-  .sym-btn { min-width: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink-2); font-size: 14px; line-height: 1.45; transition: border-color .15s, color .15s, background .15s; }
-  .sym-btn:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+  /* 符号面板由脚本生成，没有 Astro 的作用域标记，样式必须从静态容器往里放行。 */
+  .symbol-scroll :global(.symbol-group h3) { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--ink-3); }
+  .symbol-scroll :global(.symbol-grid) { display: flex; flex-wrap: wrap; gap: 6px; }
+  .symbol-scroll :global(.sym-btn) { min-width: 34px; min-height: 34px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--ink-2); font-size: 14px; line-height: 1.45; transition: border-color .15s, color .15s, background .15s; }
+  .symbol-scroll :global(.sym-btn:hover) { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .transparent-tag { font-family: var(--font-mono); font-size: 12px; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-radius: 99px; padding: 3px 9px; background: color-mix(in srgb, var(--accent) 7%, transparent); }
   .preview-body { display: grid; gap: 15px; padding: 20px; min-width: 0; }
   .formula-frame { border: 1px solid var(--line); border-radius: 14px; background: #f1f5f9; padding: 10px; overflow: hidden; }
   .formula-preview { display: flex; align-items: center; justify-content: center; min-height: 260px; padding: 28px 18px; border-radius: 9px; background: #ffffff; overflow: auto; color: #111827; }
   .formula-preview :global(mjx-container) { display: inline-block !important; max-width: 100%; margin: 0 !important; color: #111827; text-align: center; }
   .formula-preview :global(mjx-container svg) { display: block; max-width: 100%; height: auto; }
-  .formula-message { max-width: 430px; margin: auto; text-align: center; color: #64748b; font-size: 14px; line-height: 1.8; }
-  .formula-error strong { display: block; color: #b91c1c; font-size: 17px; margin-bottom: 6px; }
-  .formula-error p { margin: 0 0 7px; color: #991b1b; overflow-wrap: anywhere; }
-  .formula-error small { color: #64748b; font-size: 12px; }
+  .formula-preview :global(.formula-message) { max-width: 430px; margin: auto; text-align: center; color: #64748b; font-size: 14px; line-height: 1.8; }
+  .formula-preview :global(.formula-error strong) { display: block; color: #b91c1c; font-size: 17px; margin-bottom: 6px; }
+  .formula-preview :global(.formula-error p) { margin: 0 0 7px; color: #991b1b; overflow-wrap: anywhere; }
+  .formula-preview :global(.formula-error small) { color: #64748b; font-size: 12px; }
   .preview-caption { margin: 0; font-size: 13px; line-height: 1.75; color: var(--ink-3); }
   .export-options { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: 14px; color: var(--ink-3); }
   .export-options select { width: auto; min-width: 170px; flex: 1; max-width: 260px; padding: 8px 11px; font-size: 14px; }
   .export-row { display: flex; flex-wrap: wrap; gap: 10px; }
   .export-row .tt-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
   .preview-body > .tt-status { font-family: var(--font-body); font-size: 14px; line-height: 1.7; align-items: flex-start; }
-  .preview-body > .tt-status .dot { margin-top: 7px; }
+  .preview-body > .tt-status :global(.dot) { margin-top: 7px; }
   .preview-body > .tt-status:empty { display: none; }
   .word-note { margin: 0; padding-top: 13px; border-top: 1px dashed var(--line); }
 

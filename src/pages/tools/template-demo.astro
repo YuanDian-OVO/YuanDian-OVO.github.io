@@ -1,0 +1,103 @@
+---
+/**
+ * T02 的在线运行样例。
+ *
+ * 这是由 templates/site/tool-workspace.astro 复制出来的演示页，不是正式工具：
+ * 只注册到这个文件自己的局部数据，不进入工具目录，也不占用 registry 的 slug。
+ */
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+
+const tool = {
+  slug: 'template-demo',
+  title: '模板示例 · 文字转大写',
+  desc: '把输入的文字转成大写，看看标准工具工作区的交互与排版。',
+};
+---
+
+<ToolPage tool={tool} howto="<p>在上方输入任意文字，点「开始转换」，结果会出现在右侧。这是一个模板预览：转换规则只做一件事——把字母变成大写。</p><ul><li>输入、转换和复制都在本机浏览器里完成。</li><li>清空输入、完成和复制失败时，下方会给出即时回执。</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel" aria-labelledby="tpl-input-label">
+      <div class="tt-head">
+        <label class="tt-label" id="tpl-input-label" for="tpl-input">原文</label>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="tpl-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="tpl-input" spellcheck="false" placeholder="把文字贴到这里…"></textarea>
+    </section>
+
+    <section class="tt-panel" aria-labelledby="tpl-output-label">
+      <div class="tt-head">
+        <label class="tt-label" id="tpl-output-label" for="tpl-output">结果</label>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="tpl-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="tpl-output" spellcheck="false" readonly placeholder="结果会出现在这里…"></textarea>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="tpl-run" type="button">
+      <Icon name="arrowRight" size={13} /> 开始转换
+    </button>
+    <div class="tt-spacer"></div>
+    <span class="tt-note">只在浏览器内处理</span>
+  </div>
+
+  <p class="tt-status" id="tpl-status" role="status" aria-live="polite"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<script>
+  const input = document.getElementById('tpl-input');
+  const output = document.getElementById('tpl-output');
+  const status = document.getElementById('tpl-status');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'dot' }),
+      document.createTextNode(text),
+    );
+  }
+
+  function reset() {
+    output.value = '';
+    setStatus('', input.value.trim() ? '等待转换' : '等待输入');
+  }
+
+  document.getElementById('tpl-run').addEventListener('click', () => {
+    const text = input.value.trim();
+    if (!text) return reset();
+    try {
+      output.value = text.toUpperCase();
+      setStatus('ok', `完成 · ${output.value.length} 字符`);
+    } catch (error) {
+      output.value = '';
+      setStatus('err', '转换失败：' + (error instanceof Error ? error.message : String(error)));
+    }
+  });
+
+  document.getElementById('tpl-clear').addEventListener('click', () => {
+    input.value = '';
+    reset();
+    input.focus();
+  });
+
+  document.getElementById('tpl-copy').addEventListener('click', async () => {
+    if (!output.value) return setStatus('', '还没有可复制的结果');
+    try {
+      await navigator.clipboard.writeText(output.value);
+      setStatus('ok', '已复制');
+    } catch {
+      setStatus('err', '复制失败，请手动选中结果');
+    }
+  });
+
+  input.addEventListener('input', reset);
+</script>

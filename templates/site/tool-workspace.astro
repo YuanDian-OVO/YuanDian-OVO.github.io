@@ -1,0 +1,106 @@
+---
+/**
+ * T02 · 工具工作区模板
+ *
+ * 这不是一个路由。复制到 src/pages/tools/<你的-slug>.astro 后使用；
+ * 下面的相对路径已经按 src/pages/tools/ 下的位置写好。
+ *
+ * 使用前：
+ *   1. 在 src/tools/registry.js 注册同名的 slug；
+ *   2. 替换这里的 slug-name、说明和示例转换；
+ *   3. 只加这个工具真正需要的控件，不把整页样式另写一套。
+ */
+import ToolPage from '../../layouts/ToolPage.astro';
+import Icon from '../../components/Icon.astro';
+import { getTool } from '../../tools/registry.js';
+
+const tool = getTool('slug-name');
+---
+
+<ToolPage tool={tool} howto="<p>一句话讲清输入是什么、会得到什么。再给一个最小例子。</p><ul><li>处理只在本机浏览器里发生，内容不会上传。</li></ul>">
+  <div class="tt-cols">
+    <section class="tt-panel" aria-labelledby="tpl-input-label">
+      <div class="tt-head">
+        <label class="tt-label" id="tpl-input-label" for="tpl-input">原文</label>
+        <div class="tt-head-actions">
+          <button class="tt-btn danger" id="tpl-clear" type="button">
+            <Icon name="trash" size={13} /> 清空
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="tpl-input" spellcheck="false" placeholder="把文字贴到这里…"></textarea>
+    </section>
+
+    <section class="tt-panel" aria-labelledby="tpl-output-label">
+      <div class="tt-head">
+        <label class="tt-label" id="tpl-output-label" for="tpl-output">结果</label>
+        <div class="tt-head-actions">
+          <button class="tt-btn" id="tpl-copy" type="button">
+            <Icon name="copy" size={13} /> 复制
+          </button>
+        </div>
+      </div>
+      <textarea class="tt-ta tall" id="tpl-output" spellcheck="false" readonly placeholder="结果会出现在这里…"></textarea>
+    </section>
+  </div>
+
+  <div class="tt-row">
+    <button class="tt-btn primary" id="tpl-run" type="button">
+      <Icon name="arrowRight" size={13} /> 开始转换
+    </button>
+    <div class="tt-spacer"></div>
+    <span class="tt-note">只在浏览器内处理</span>
+  </div>
+
+  <p class="tt-status" id="tpl-status" role="status" aria-live="polite"><span class="dot"></span>等待输入</p>
+</ToolPage>
+
+<script>
+  const input = document.getElementById('tpl-input');
+  const output = document.getElementById('tpl-output');
+  const status = document.getElementById('tpl-status');
+
+  function setStatus(kind, text) {
+    status.className = 'tt-status' + (kind ? ' ' + kind : '');
+    status.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'dot' }),
+      document.createTextNode(text),
+    );
+  }
+
+  function reset() {
+    output.value = '';
+    setStatus('', input.value.trim() ? '等待转换' : '等待输入');
+  }
+
+  // ↓ 把这段演示转换换成工具的真实计算；所有用户内容用 textContent 或 value 输出。
+  document.getElementById('tpl-run').addEventListener('click', () => {
+    const text = input.value.trim();
+    if (!text) return reset();
+    try {
+      output.value = text.toUpperCase();
+      setStatus('ok', `完成 · ${output.value.length} 字符`);
+    } catch (error) {
+      output.value = '';
+      setStatus('err', '转换失败：' + (error instanceof Error ? error.message : String(error)));
+    }
+  });
+
+  document.getElementById('tpl-clear').addEventListener('click', () => {
+    input.value = '';
+    reset();
+    input.focus();
+  });
+
+  document.getElementById('tpl-copy').addEventListener('click', async () => {
+    if (!output.value) return setStatus('', '还没有可复制的结果');
+    try {
+      await navigator.clipboard.writeText(output.value);
+      setStatus('ok', '已复制');
+    } catch {
+      setStatus('err', '复制失败，请手动选中结果');
+    }
+  });
+
+  input.addEventListener('input', reset);
+</script>

@@ -288,17 +288,29 @@ const howto = `
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: var(--gw-gap-y, 10px);
+    /* 左侧输入数不一定等于棋盘行数（第 3、8、9、10 关更多），
+       由 layout() 按输入数和整栏高度单独算高度与间距，避免挤出栏外。 */
+    gap: var(--gw-in-gap, var(--gw-gap-y, 10px));
     min-height: 0;
+  }
+  /* 开关与取线端是兄弟节点：按钮不能嵌套按钮，端口也不会把文字挤出输入栏。 */
+  .gw-input {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    min-width: 0;
+    height: var(--gw-in-h, var(--gw-row-h, 46px));
   }
   .gw-sw {
     position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 3px;
-    height: var(--gw-row-h, 46px);
-    padding: 0 3px 0 8px;
+    gap: 2px;
+    height: var(--gw-in-h, var(--gw-row-h, 46px));
+    padding: 0 2px 0 7px;
     border: 1px solid var(--gw-line);
     border-radius: var(--radius-sm);
     background: var(--gw-panel);
@@ -307,7 +319,7 @@ const howto = `
     transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
   }
   .gw-sw-name {
-    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.95));
+    font-size: max(14px, calc(var(--gw-font, 12.5px) * 0.85));
     font-weight: 700;
     color: var(--ink-2);
   }
@@ -329,9 +341,21 @@ const howto = `
     position: relative;
     z-index: 3;
     flex: 0 0 auto;
-    width: calc(var(--gw-port, 11px) * 2.2);
-    height: calc(var(--gw-port, 11px) * 2.2);
-    margin-right: -16px;
+    /* 输入栏很窄：端口不再靠负外边距挤出去，命中区也收在按钮内。 */
+    width: max(
+      16px,
+      min(
+        clamp(26px, calc(var(--gw-port, 11px) * 1.6), 30px),
+        calc(var(--gw-in-h, var(--gw-row-h, 46px)) - 2px)
+      )
+    );
+    height: max(
+      16px,
+      min(
+        clamp(26px, calc(var(--gw-port, 11px) * 1.6), 30px),
+        calc(var(--gw-in-h, var(--gw-row-h, 46px)) - 2px)
+      )
+    );
     display: grid;
     place-items: center;
     padding: 0;
@@ -892,7 +916,7 @@ const howto = `
         max(12px, env(safe-area-inset-left));
     }
     .gw-main {
-      grid-template-columns: 60px minmax(0, 1fr) 44px 118px;
+      grid-template-columns: 68px minmax(0, 1fr) 44px 118px;
       gap: 7px;
       height: clamp(210px, 40vh, 330px);
     }
@@ -960,7 +984,7 @@ const howto = `
       font-size: 14px;
     }
     .gw-main {
-      grid-template-columns: 52px minmax(0, 1fr) 38px 96px;
+      grid-template-columns: 68px minmax(0, 1fr) 38px 96px;
       gap: 6px;
     }
     .gw-goal {
@@ -1023,7 +1047,7 @@ const howto = `
       display: none;
     }
     .gw-main {
-      grid-template-columns: 52px minmax(0, 1fr) 40px;
+      grid-template-columns: 68px minmax(0, 1fr) 40px;
     }
   }
   /* 电路板、元件、真值表保持按画布缩放，仅改善普通说明与操作。 */
@@ -1141,6 +1165,20 @@ const howto = `
       stage.style.setProperty('--gw-font', Math.max(14, Math.min(22, rowH * 0.30)) + 'px');
       stage.style.setProperty('--gw-port', Math.max(10, Math.min(18, rowH * 0.15)) + 'px');
 
+      // 输入栏跟棋盘同高，但输入数由关卡决定（例如第 3 关 3 路、第 8 关 5 路）。
+      // 沿用棋盘行高会让整栏居中后被挤出上下边界；装不下时改为只缩输入栏，
+      // 优先保留棋盘的尺寸，同时让每一路始终留在栏内。
+      const inputCount = Math.max(1, L.ins.length);
+      const railH = inRail.clientHeight || availH;
+      let inputH = rowH;
+      let inputGap = finalGapY;
+      if (inputCount * inputH + (inputCount - 1) * inputGap > railH + 0.5) {
+        inputGap = railH >= 300 ? 6 : railH >= 180 ? 4 : 3;
+        inputH = Math.max(0, (railH - (inputCount - 1) * inputGap) / inputCount);
+      }
+      stage.style.setProperty('--gw-in-h', inputH + 'px');
+      stage.style.setProperty('--gw-in-gap', inputGap + 'px');
+
       gridEl.style.gridTemplateColumns = `repeat(${L.cols}, ${colW}px)`;
       gridEl.style.gridTemplateRows = `repeat(${L.rows}, ${rowH}px)`;
     }
@@ -1170,6 +1208,9 @@ const howto = `
       const L = level();
       inRail.innerHTML = '';
       L.ins.forEach((name) => {
+        const row = document.createElement('div');
+        row.className = 'gw-input';
+
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'gw-sw';
@@ -1194,13 +1235,13 @@ const howto = `
           pickSource('in:' + name);
         });
 
-        b.append(nameEl, bit, src);
-        b.addEventListener('click', (e) => {
-          if (e.target === src || src.contains(e.target)) return;
+        b.append(nameEl, bit);
+        b.addEventListener('click', () => {
           switches[name] = switches[name] ? 0 : 1;
           render();
         });
-        inRail.appendChild(b);
+        row.append(b, src);
+        inRail.appendChild(row);
       });
     }
 
