@@ -58,21 +58,31 @@
   --radius-pill: 3px;
   --ease: cubic-bezier(.25, .8, .25, 1);
   --ease-out: cubic-bezier(.23, 1, .32, 1);
+
+  /* 全站水彩背景：白昼窗边翻书 / 夜晚屋顶观星，随主题换图。
+     画面从右往左一渐到底，融进纸色，不用一块矩形底色去压。 */
+  --site-backdrop: url('/backgrounds/yuandian-bg-light-2560x1440.webp');
+  --site-backdrop-veil: linear-gradient(
+    90deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 93%, transparent) 50%,
+    color-mix(in srgb, var(--bg) 82%, transparent) 100%
+  );
   color-scheme: light;
 }
 
 /* 夜间是同一套纸页语言的「墨本」，紫墨提亮但不换主色。 */
 [data-theme="dark"] {
-  --bg:         #0d0b12;
-  --paper:      #16141d;
-  --paper-2:    #1e1b27;
-  --paper-3:    #292532;
+  --bg:         #151a2b;
+  --paper:      #1c2131;
+  --paper-2:    #242a3c;
+  --paper-3:    #2f354a;
   --ink:        #f1edf7;
   --ink-2:      #c9c0d6;
   --ink-3:      #aaa1b9;
   --ink-4:      #938aa2;
-  --line:       #342f3d;
-  --line-2:     #51495f;
+  --line:       #373e54;
+  --line-2:     #565d78;
   --accent:     #b7a4ff;
   --accent-2:   #d2c4ff;
   --accent-3:   #9b82ff;
@@ -81,6 +91,13 @@
   --ok:         #7cd5b4;
   --warn:       #e0b774;
   --err:        #f2939c;
+  --site-backdrop: url('/backgrounds/yuandian-bg-dark-2560x1440.webp');
+  --site-backdrop-veil: linear-gradient(
+    90deg,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 93%, transparent) 48%,
+    color-mix(in srgb, var(--bg) 70%, transparent) 100%
+  );
   color-scheme: dark;
 }
 
@@ -106,7 +123,64 @@ body {
   display: flex;
   flex-direction: column;
   overflow-x: hidden;
+  isolation: isolate;
   transition: background-color .18s var(--ease), color .18s var(--ease);
+}
+
+/* 固定视口的水彩层；z-index:-1 让它待在正文和 header 下面、纸色上面。 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-image: var(--site-backdrop-veil), var(--site-backdrop);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+
+/* 屏幕够宽时，让右缘的水彩更清楚，再一路淡回左侧的纸面。 */
+@media (min-width: 1320px) {
+  :root {
+    --site-backdrop-veil: linear-gradient(90deg,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 95%, transparent) 24%,
+      color-mix(in srgb, var(--bg) 89%, transparent) 50%,
+      color-mix(in srgb, var(--bg) 84%, transparent) 70%,
+      color-mix(in srgb, var(--bg) 78%, transparent) 84%,
+      color-mix(in srgb, var(--bg) 66%, transparent) 92%,
+      color-mix(in srgb, var(--bg) 38%, transparent) 100%);
+  }
+  [data-theme="dark"] {
+    --site-backdrop-veil: linear-gradient(90deg,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 95%, transparent) 24%,
+      color-mix(in srgb, var(--bg) 92%, transparent) 50%,
+      color-mix(in srgb, var(--bg) 88%, transparent) 70%,
+      color-mix(in srgb, var(--bg) 81%, transparent) 84%,
+      color-mix(in srgb, var(--bg) 72%, transparent) 92%,
+      color-mix(in srgb, var(--bg) 60%, transparent) 100%);
+  }
+}
+
+/* 窄屏正文几乎占满宽度，整幅盖一层更厚的纸纱，只留一张淡淡的画。 */
+@media (max-width: 859px) {
+  :root,
+  [data-theme="dark"] {
+    --site-backdrop-veil: linear-gradient(
+      90deg,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 88%, transparent)
+      100%
+    );
+  }
+  body::before { background-position: 70% center; }
+}
+
+@media (prefers-contrast: more) {
+  body::before { display: none; }
 }
 
 img, svg, canvas { max-width: 100%; display: block; }

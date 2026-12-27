@@ -171,10 +171,13 @@ npm run shots        # 断言 + 截图
 | `public/apple-touch-icon.png` | 180×180，iOS「添加到主屏幕」 | 同上 |
 | `public/icon-192.png` / `icon-512.png` | manifest 图标 | 同上 |
 | `public/manifest.webmanifest` | 可安装为 PWA（**不注册 service worker**，没有缓存问题） | 改站名 / 主题色时 |
+| `public/backgrounds/yuandian-bg-light-2560x1440.webp` / `yuandian-bg-dark-2560x1440.webp` | 全站水彩背景：白昼窗边翻书 / 夜晚屋顶观星，跟着主题换 | 换画时保持 16:9、2560×1440 和 500KB 上下 |
 | `public/robots.txt` | 指向 sitemap | 一般不碰 |
 | `sitemap-index.xml` | 由 `@astrojs/sitemap` 构建时生成，自动收录所有页面、排除 404 | 不需要手动改 |
 
 图标的源图是同一张「原」字蓝渐变方块，用 PIL 从字体渲染，尺寸和圆角保持一致。
+
+水彩背景的源图在 `artwork/yuandian-backgrounds/`，站点用的是压缩后的 WebP。样式在 `src/styles/global.css`：`--site-backdrop` / `--site-backdrop-veil` 在浅色和 `[data-theme="dark"]` 下各有一份，由 `body::before` 固定铺在图下。画面右缘最清楚，往左用一条纸色渐变一路融进页面，没有矩形底色块；宽屏会让右缘露出得更清楚，手机则把纸纱加厚到 88%。深色把墨底抬成夜蓝黑，右缘再加厚纸纱，让左右亮度不跳。`prefers-contrast: more` 时退回纯纸色。没有背景图也不影响文字阅读。
 
 主题切换时 `src/scripts/site.js` 里的 `paintIcons()` 会同时改三样东西：`<meta name="theme-color">`、明暗图标，以及 `document.documentElement.dataset.theme`。加页面时如果要写死颜色，记得这三处是唯一事实来源。
 

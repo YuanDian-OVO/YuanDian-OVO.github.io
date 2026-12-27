@@ -16,7 +16,7 @@
     if (darkIcon) darkIcon.hidden = !dark;
     // theme-color 有两条（深/浅各一条，靠 media 区分），这里按用户选的
     // 主题统一刷一遍：用户手切过的主题比系统偏好优先，地址栏颜色得跟上。
-    const metaColor = dark ? '#0d0b12' : '#f4f2ee';
+    const metaColor = dark ? '#151a2b' : '#f4f2ee';
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
       m.setAttribute('content', metaColor);
     });

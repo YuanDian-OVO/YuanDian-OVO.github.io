@@ -1296,9 +1296,11 @@ async function main() {
     theme: document.documentElement.dataset.theme,
     stored: localStorage.getItem('yd-theme'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
+    art: getComputedStyle(document.body, '::before').backgroundImage,
   }))()`);
   check('默认是浅色', results.lightDefault.theme === 'light', JSON.stringify(results.lightDefault));
   check('默认浅色 theme-color 同步', results.lightDefault.themeColor === '#f4f2ee', String(results.lightDefault.themeColor));
+  check('默认浅色用白昼水彩背景', results.lightDefault.art.includes('/backgrounds/yuandian-bg-light-2560x1440.webp'), String(results.lightDefault.art));
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
   await sleep(400);
@@ -1308,10 +1310,12 @@ async function main() {
     paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
     favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
+    art: getComputedStyle(document.body, '::before').backgroundImage,
   }))()`);
   check('能切到深色', results.dark.theme === 'dark' && results.dark.stored === 'dark', JSON.stringify(results.dark));
   check('深色换深色图标', results.dark.favicon === '/favicon-dark.svg', String(results.dark.favicon));
-  check('深色 theme-color 同步', results.dark.themeColor === '#0d0b12', String(results.dark.themeColor));
+  check('深色 theme-color 同步', results.dark.themeColor === '#151a2b', String(results.dark.themeColor));
+  check('深色换屋顶观星背景', results.dark.art.includes('/backgrounds/yuandian-bg-dark-2560x1440.webp'), String(results.dark.art));
   await shot('home-dark-1440', { full: true });
 
   await cdp.eval(`document.getElementById('theme-toggle').click()`);
@@ -1323,10 +1327,12 @@ async function main() {
     paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(),
     favicon: document.querySelector('[data-yd-favicon]')?.getAttribute('href'),
     themeColor: document.querySelector('meta[name="theme-color"]')?.content,
+    art: getComputedStyle(document.body, '::before').backgroundImage,
   }))()`);
   check('切回浅色', results.light.theme === 'light' && results.light.stored === 'light', JSON.stringify(results.light));
   check('浅色换回普通图标', results.light.favicon === '/favicon.svg', String(results.light.favicon));
   check('浅色 theme-color 同步', results.light.themeColor === '#f4f2ee', String(results.light.themeColor));
+  check('切回浅色换回白昼水彩背景', results.light.art.includes('/backgrounds/yuandian-bg-light-2560x1440.webp'), String(results.light.art));
   await shot('home-light-1440', { full: true });
 
   /* ---------- 门路工坊：输入口多于棋盘行数时，左栏不能挤出边界 ---------- */
