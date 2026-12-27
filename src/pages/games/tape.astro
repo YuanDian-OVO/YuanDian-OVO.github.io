@@ -418,12 +418,13 @@ const levelData = LEVELS.map((l) => ({
 
   .tp-pad {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(44px, 1fr));
     grid-template-rows: repeat(3, 1fr);
     gap: 6px;
   }
   .tp-key {
     aspect-ratio: 1;
+    width: 100%;
     display: grid;
     place-items: center;
     border: 1px solid var(--line-2);
@@ -635,7 +636,8 @@ const levelData = LEVELS.map((l) => ({
       flex-direction: column;
     }
     .tp-pad {
-      max-width: 220px;
+      width: 220px;
+      max-width: 100%;
       margin: 0 auto;
     }
     .tp-stage {
@@ -666,6 +668,10 @@ const levelData = LEVELS.map((l) => ({
   .tp-hint,
   .tp-empty {
     font-size: 15px;
+  }
+  @media (pointer: coarse) {
+    .tp-key,
+    .tp-key-wait { font-size: 16px; }
   }
 </style>
 

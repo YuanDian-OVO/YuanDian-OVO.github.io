@@ -916,9 +916,29 @@ const howto = `
         max(12px, env(safe-area-inset-left));
     }
     .gw-main {
-      grid-template-columns: 68px minmax(0, 1fr) 44px 118px;
+      /* 左侧输入开关保留完整名称与取线圆钮，右侧灯和真值表列不压字。 */
+      grid-template-columns: 102px minmax(0, 1fr) 48px 118px;
       gap: 7px;
       height: clamp(210px, 40vh, 330px);
+    }
+    /* 内部元件的大小由 layout() 按棋盘空间统一计算；这里不让通用按钮的
+       44px 最小边长把槽位撑大、把端口从导线锚点上挤歪。 */
+    .gw-sw,
+    .gw-src,
+    .gw-slot,
+    .gw-gate,
+    .gw-port,
+    .gw-lamp,
+    .gw-dot {
+      min-width: 0 !important;
+      min-height: 0 !important;
+    }
+    .gw-src {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px !important;
+      min-height: 44px !important;
+      align-self: center;
     }
     .gw-title {
       font-size: 14px;
@@ -984,7 +1004,7 @@ const howto = `
       font-size: 14px;
     }
     .gw-main {
-      grid-template-columns: 68px minmax(0, 1fr) 38px 96px;
+      grid-template-columns: 100px minmax(0, 1fr) 46px 96px;
       gap: 6px;
     }
     .gw-goal {
@@ -1047,7 +1067,22 @@ const howto = `
       display: none;
     }
     .gw-main {
-      grid-template-columns: 68px minmax(0, 1fr) 40px;
+      grid-template-columns: 100px minmax(0, 1fr) 46px;
+    }
+  }
+  @media (max-width: 480px) {
+    /* 很窄的竖屏先保证工具栏不越界；实际玩耍仍由「全屏」横过来。 */
+    .gw-bar {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+    .gw-bar-r {
+      flex: 1 1 100%;
+      justify-content: space-between;
+    }
+    .gw-rotate .gw-btn {
+      height: 44px;
+      padding-inline: 16px;
     }
   }
   /* 电路板、元件、真值表保持按画布缩放，仅改善普通说明与操作。 */
@@ -1140,7 +1175,7 @@ const howto = `
       // 触摸下限；上限放到「全屏大屏也吃得下」，免得上限把小关卡钉死在一个尺寸上。
       // 下限本身也不能超过算出来的格位，否则手机横屏上 5 列 × 4 行会被撑出棋盘。
       const floorCol = Math.min(56, fitW);
-      const floorRow = Math.min(30, fitH);
+      const floorRow = Math.min(44, fitH);
       colW = Math.max(floorCol, Math.min(colW, 380));
       rowH = Math.max(floorRow, Math.min(rowH, 180));
 
@@ -1170,7 +1205,9 @@ const howto = `
       // 优先保留棋盘的尺寸，同时让每一路始终留在栏内。
       const inputCount = Math.max(1, L.ins.length);
       const railH = inRail.clientHeight || availH;
-      let inputH = rowH;
+      // 输入开关和取线按钮也是手指控件；即使棋盘格子更矮，也先给 46px
+      // 的整行高度。实在放不下时再由下面的分支按输入栏实际高度收缩。
+      let inputH = Math.max(46, rowH);
       let inputGap = finalGapY;
       if (inputCount * inputH + (inputCount - 1) * inputGap > railH + 0.5) {
         inputGap = railH >= 300 ? 6 : railH >= 180 ? 4 : 3;

@@ -472,6 +472,8 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
     gap: 6px;
   }
   .fc-key {
+    /* 七列密排键盘：高度保证 44px，宽度由整行均分；不强行拉宽导致换行错位。 */
+    min-width: 0 !important;
     height: 34px;
     border: 1px solid var(--line);
     border-radius: var(--radius-sm);
@@ -709,6 +711,10 @@ const lede = '把曲线送过目标区，别碰红色禁区。12 关，一关三
   }
   .fc-input {
     font-size: 16px;
+  }
+  @media (max-width: 360px) {
+    .fc-strip { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+    .fc-keys { gap: 3px; }
   }
 </style>
 

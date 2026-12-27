@@ -2019,6 +2019,24 @@ const howto = `
 
   /* ============ 窄屏 ============ */
   @media (max-width: 860px) {
+    /* 窄屏把导航换成可换行的整块点击区，不把文字压缩在一条横向滚轴里。 */
+    .cy-section-nav,
+    .cy-meta-tabs {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+    .cy-section-nav a {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding-block: 10px;
+    }
+    .cy-meta-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      white-space: nowrap;
+    }
     .cy-main {
       grid-template-columns: 1fr;
     }

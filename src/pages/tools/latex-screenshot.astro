@@ -523,4 +523,14 @@ const howto = `
     .export-options select { min-width: 0; max-width: none; }
     .export-row .tt-btn { flex: 1; justify-content: center; }
   }
+  @media (max-width: 900px), (pointer: coarse) {
+    .symbol-scroll { overscroll-behavior: contain; }
+    .symbol-scroll :global(.sym-btn) {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 7px 11px;
+      font-size: 16px;
+    }
+    .symbol-scroll :global(.symbol-grid) { gap: 8px; }
+  }
 </style>

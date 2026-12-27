@@ -1434,3 +1434,161 @@ html[data-density='compact'] .tool-meta {
   position: relative;
   z-index: 1;
 }
+
+/* ---------- 19. Phone & touch controls ----------
+   手机竖屏、横屏和粗指针设备统一按「能用手指点」的标准。
+   只放大真正的控件；正文里的行内链接保持自然行流，不把段落撑开。 */
+@media (max-width: 900px), (pointer: coarse) {
+  /* iOS 会在聚焦小于 16px 的输入框时自动放大页面。 */
+  html body input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+  html body select,
+  html body textarea {
+    font-size: 16px !important;
+  }
+  html body select,
+  html body input[type='color'] {
+    min-height: 44px !important;
+  }
+
+  html body button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .header-actions .icon-btn,
+  .nav-toggle {
+    width: 44px;
+    height: 44px;
+  }
+  .tt-btn { padding-inline: 14px; }
+
+  html body .tt-check,
+  html body label:has(> input[type='checkbox'], > input[type='radio']) {
+    min-height: 44px !important;
+  }
+  html body input[type='checkbox'],
+  html body input[type='radio'] {
+    width: 20px !important;
+    height: 20px !important;
+    flex: 0 0 auto;
+  }
+  html body input[type='range'],
+  html body .tt-range {
+    min-height: 44px !important;
+    touch-action: pan-y;
+  }
+  html body details > summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+
+  /* 目录、晶片和字母索引的独立按钮：补足高度和宽度，文字仍保持居中。 */
+  html body .density-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px !important;
+    min-width: 44px !important;
+    padding-block: 0 !important;
+  }
+  html body .chips { column-gap: 18px; }
+  html body .chip {
+    min-height: 44px !important;
+    padding: 10px 4px;
+  }
+
+  /* 站名、面包屑和小标签也给足边界，不再只有字自己那么宽。 */
+  html body .brand { min-height: 44px; }
+  html body .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  html body .crumb a,
+  html body .hall-rules {
+    justify-content: center;
+    min-width: 44px !important;
+  }
+
+  /* 格外的导航链接做成完整的点击区。 */
+  html body .crumb a,
+  html body .game-back,
+  html body .shelf-back,
+  html body .oi-back,
+  html body .oi-jump,
+  html body .hall-cover,
+  html body .hall-rules,
+  html body .activity-main h3 a,
+  html body .activity-links a,
+  html body .material-row,
+  html body .geo-guide,
+  html body .more a,
+  html body .notes-head a,
+  html body .note-meta a {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  html body .games-list a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  html body .crumb { row-gap: 0; margin-bottom: 8px; }
+  html body .rule-toc li a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding-block: 8px;
+  }
+  html body .rule-foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  /* 正文里的链接仍随文字排版；比文字多出的高度由负外边距抵消，
+     下划线改由文字自身绘制。 */
+  html body .prose a,
+  html body .prose-tool a,
+  html body .ar-hint a,
+  html body .gm-note a,
+  html body .qd-note a,
+  html body .rule-html a,
+  html body .credit-v a,
+  html body .source a {
+    display: inline-block;
+    min-height: 44px;
+    min-width: 44px;
+    padding-block: 6px;
+    margin-block: -9.5px;
+    border-bottom: 0;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-underline-offset: .24em;
+  }
+  html body .prose a:hover,
+  html body .prose-tool a:hover,
+  html body .ar-hint a:hover,
+  html body .gm-note a:hover,
+  html body .qd-note a:hover,
+  html body .rule-html a:hover,
+  html body .credit-v a:hover,
+  html body .source a:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* 横屏或平板仍显示桌面横排导航时，给每项等宽的居中点击区；
+   折成抽屉后的纵排导航保留原来的左对齐。 */
+@media (min-width: 721px) {
+  html body .nav a {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}

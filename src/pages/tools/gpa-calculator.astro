@@ -642,11 +642,66 @@ const howto = `
     .target-body { padding: 16px; }
     .panel-body { padding: 16px; }
     .tt-head-actions { width: 100%; justify-content: flex-end; }
-    .course-table { min-width: 500px; }
-    .course-table th:first-child, .course-table td:first-child { padding-left: 12px; }
     .mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .mini-grid > div { padding: 10px 9px; }
     .mini-grid span { font-size: 11px; }
     .mini-grid strong { font-size: 18px; }
+
+    /* 手机上不再横向拖表格：每门课变成一张小卡片，
+       课程名独占一行，学分 / 成绩并排，删除按钮完整留在屏幕内。 */
+    .course-wrap { overflow-x: visible; }
+    .course-table { display: block; min-width: 0; }
+    .course-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .course-table tbody { display: block; }
+    .course-table :global(tr) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
+      gap: 12px 8px;
+      align-items: end;
+      padding: 14px 12px;
+      border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+    }
+    .course-table :global(tr:last-child) { border-bottom: 0; }
+    .course-table :global(td),
+    .course-table :global(td:first-child),
+    .course-table :global(td:last-child) {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .course-table :global(td.name-cell) { grid-column: 1 / -1; }
+    .course-table :global(td.credit-cell) { grid-column: 1; grid-row: 2; }
+    .course-table :global(td.score-cell) { grid-column: 2; grid-row: 2; }
+    .course-table :global(td.remove-cell) {
+      grid-column: 3;
+      grid-row: 2;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .course-table :global(td.name-cell::before),
+    .course-table :global(td.credit-cell::before),
+    .course-table :global(td.score-cell::before) {
+      display: block;
+      margin-bottom: 5px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      line-height: 1.4;
+      color: var(--ink-3);
+    }
+    .course-table :global(td.name-cell::before) { content: '课程名称'; }
+    .course-table :global(td.credit-cell::before) { content: '学分'; }
+    .course-table :global(td.score-cell::before) { content: '成绩（0–100）'; }
+    .course-table :global(.tt-input) { width: 100%; min-height: 46px; }
+    .course-table :global(.icon-btn) { width: 44px; height: 44px; }
   }
 </style>
