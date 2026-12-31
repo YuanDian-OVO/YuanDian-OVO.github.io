@@ -33,11 +33,6 @@ const toolLines = {
 
         <GeometrySketch />
 
-        <div class="reasoning">
-          <p>先别急着套公式。沿着 BD 把 C 翻过去，它会落到 A 上，于是 <span class="formula">PC = PA</span>，要找的变成了 <span class="formula">PE + PA</span>。</p>
-          <p>从 E 出发，经过 BD 上的 P，再到 A，把路拉直就够了：P 取 AE 与 BD 的交点，此时 <span class="formula">PE + PA = AE = √5</span>。这个 P 不在正中间，而是把 BD 分成了 1 : 2。</p>
-        </div>
-
         <p class="source">这张图来自<a href="/tools/geometry/">几何助手</a>，是里头的第一道样题。图上的点真的能拖，你也可以按「看解法」。</p>
       </article>
 
@@ -103,22 +98,25 @@ const toolLines = {
     font-family: var(--font-serif);
     font-weight: 600;
   }
-  .lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(218px, 252px); column-gap: clamp(48px, 7vw, 100px); align-items: start; }
+  .lead { display: block; max-width: 760px; }
   .essay { min-width: 0; max-width: 704px; }
   .hello { color: var(--accent); font: 18px/1.5 var(--font-serif); margin-bottom: 7px; }
   h1 { font-size: clamp(39px, 5.2vw, 58px); font-weight: 700; line-height: 1.22; letter-spacing: .01em; margin-bottom: 20px; text-wrap: balance; }
   .question { color: var(--ink-2); font-size: clamp(17px, 1.55vw, 19px); line-height: 1.95; max-width: 36em; text-wrap: pretty; }
   .essay :global(.sketch) { max-width: 616px; margin: 8px auto 0; }
-  .reasoning { margin-top: 4px; }
-  .reasoning p { font-size: 17px; line-height: 1.95; color: var(--ink-2); text-wrap: pretty; }
-  .reasoning p + p { margin-top: 1.05em; }
-  .formula { font-family: Georgia, "Times New Roman", serif; font-size: 1.05em; color: var(--ink); white-space: nowrap; }
   .source { margin-top: 22px; color: var(--ink-3); font-size: 14.5px; line-height: 1.85; }
   .source a, .more a, .notes-head a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 36%, transparent); text-underline-offset: .24em; }
   .source a:hover, .more a:hover, .notes-head a:hover { text-decoration-color: currentColor; }
-  .things { min-width: 0; margin-top: 50px; }
-  .aside-intro { font: 17px/1.8 var(--font-serif); color: var(--ink-2); margin-bottom: 31px; text-wrap: pretty; }
-  .things section + section { margin-top: 35px; }
+  .things {
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    column-gap: clamp(32px, 6vw, 72px);
+    align-items: start;
+    margin-top: clamp(52px, 6vw, 72px);
+  }
+  .aside-intro { grid-column: 1 / -1; font: 17px/1.8 var(--font-serif); color: var(--ink-2); margin-bottom: 24px; text-wrap: pretty; }
+  .things section + section { margin-top: 0; }
   .things h2 { font-size: 22px; line-height: 1.4; margin-bottom: 9px; }
   ul, ol { list-style: none; }
   .shortcuts a { display: block; padding-block: 8px; }
@@ -147,16 +145,15 @@ const toolLines = {
   .frontpage a { transition: color .15s; }
 
   @media (max-width: 900px) {
-    .lead { grid-template-columns: minmax(0, 1fr); }
-    .things { margin-top: 43px; max-width: 620px; }
-    .aside-intro { margin-bottom: 24px; }
+    .things { margin-top: 43px; }
   }
   @media (max-width: 720px) {
     .frontpage { padding-top: 28px; }
     h1 { font-size: clamp(36px, 10vw, 48px); margin-bottom: 16px; }
     .hello { font-size: 17px; }
-    .question, .reasoning p { font-size: 16px; }
-    .things { margin-top: 37px; max-width: 470px; }
+    .question { font-size: 16px; }
+    .things { display: block; margin-top: 37px; }
+    .things section + section { margin-top: 35px; }
     .notes { margin-top: 47px; }
     .notes-head h2 { font-size: 25px; }
     .journal a { grid-template-columns: 1fr; row-gap: 7px; padding-block: 18px; }
