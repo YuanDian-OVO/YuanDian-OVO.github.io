@@ -288,6 +288,10 @@ async function main() {
     await c.goto(`${PAGE}?room=${code}`);
     await c.waitUntil(async () => (await online(c)) && (await c.txt('onlineMsg')).includes('已入座：3号位'), 'C 用邀请链接进房');
     ok((await c.eval(`location.search`)) === `?room=${code}`, 'C 用 ?room=邀请链接直接进房');
+    // 线上有真实网络延迟：等三边都收到「三号位入座」的广播再核对房间列表。
+    for (const [p, want] of [[a, '你|已入座|已入座'], [b, '已入座|你|已入座'], [c, '已入座|已入座|你']]) {
+      await p.waitUntil(async () => (await p.roomSeatStates()).join('|') === want, `${p.name} 的房间列表同步到三家入座`, 8000);
+    }
     ok((await a.roomSeatStates()).join('|') === '你|已入座|已入座', 'A 看到三位真人入座: ' + (await a.roomSeatStates()).join('|'));
     ok((await b.roomSeatStates()).join('|') === '已入座|你|已入座', 'B 的房间列表把自己标成「你」: ' + (await b.roomSeatStates()).join('|'));
     ok((await c.roomSeatStates()).join('|') === '已入座|已入座|你', 'C 的房间列表把自己标成「你」: ' + (await c.roomSeatStates()).join('|'));
@@ -349,10 +353,20 @@ async function main() {
           if (counts.includes(20)) {
             sawLandlord = true;
             const landlordP = players[counts.indexOf(20)];
+            // 定地主的结果也是广播到三边的。线上延迟下，先等每一边都刷新身份和底牌再核对，
+            // 否则会把「刚收到 20 张牌、身份还没刷新」的旧 DOM 当成失败。
+            for (const p of players) {
+              await p.waitUntil(async () => {
+                const role = await p.txt('meRole');
+                return p === landlordP ? role === '地主' : role === '农民';
+              }, `${p.name} 收到${p === landlordP ? '地主' : '农民'}身份`, 8000);
+            }
+            await a.waitUntil(async () => await a.eval(`document.getElementById('kitchenCards').classList.contains('is-open')`), '定了地主后底牌翻开', 8000);
+            const countsAfter = await Promise.all(players.map(handN));
             ok((await landlordP.txt('meRole')) === '地主', '拿到 20 张牌的人就是地主');
             const farmerRole = await Promise.all(players.filter((p) => p !== landlordP).map((p) => p.txt('meRole')));
             ok(farmerRole.every((r) => r === '农民'), '另外两家显示「农民」: ' + farmerRole.join('/'));
-            ok(counts.filter((n) => n === 20).length === 1 && counts.filter((n) => n === 17).length === 2, '地主 20 张、两位农民各 17 张: ' + counts.join('/'));
+            ok(countsAfter.filter((n) => n === 20).length === 1 && countsAfter.filter((n) => n === 17).length === 2, '地主 20 张、两位农民各 17 张: ' + countsAfter.join('/'));
             ok((await a.eval(`document.getElementById('kitchenCards').classList.contains('is-open')`)) === true, '定了地主后底牌翻开');
             ok((await a.eval(`document.querySelectorAll('#kitchenCards .ddz-card:not(.ddz-card-back)').length`)) === 3, '翻开的三张底牌都有牌面');
             ok(seen.has('call') && seen.has('rob'), '经历了叫地主和抢地主');
