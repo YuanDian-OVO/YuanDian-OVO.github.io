@@ -1022,8 +1022,9 @@ main { flex: 1; min-width: 0; scroll-margin-top: 80px; }
 }
 .prose blockquote {
   margin-left: 0;
-  padding: .3em 0 .3em 1.3em;
-  border-left: 3px solid var(--accent);
+  padding: .75em 1em;
+  border-radius: var(--radius);
+  background: var(--paper-2);
   color: var(--ink-3);
   font-style: normal;
 }

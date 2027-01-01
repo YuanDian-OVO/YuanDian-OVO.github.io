@@ -1,6 +1,8 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 
 export default defineConfig({
   site: 'https://yuandian-ovo.ccwu.cc',
@@ -20,6 +22,8 @@ export default defineConfig({
     format: 'directory',
   },
   markdown: {
+    remarkPlugins: [remarkMath],
+    rehypePlugins: [rehypeKatex],
     shikiConfig: {
       // 代码块跟着站点主题走：浅色用 github-light，深色用 github-dark。
       // defaultColor: false 让 Shiki 只输出 CSS 变量，由 [data-theme] 决定用哪套。

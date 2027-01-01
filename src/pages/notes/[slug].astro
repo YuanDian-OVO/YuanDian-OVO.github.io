@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { SITE } from '../../config.js';
+import 'katex/dist/katex.min.css';
 
 export async function getStaticPaths() {
   const notes = (await getCollection('notes', ({ data }) => !data.draft)).sort(
@@ -16,11 +17,12 @@ export async function getStaticPaths() {
 const { note, older, newer } = Astro.props;
 const { Content } = await render(note);
 const date = note.data.date.toISOString().slice(0, 10);
+const wide = note.id === 'trig-identities';
 ---
 
 <Base title={note.data.title} description={note.data.summary} path={`/notes/${note.id}/`}>
   <header class="page-head">
-    <div class="wrap">
+    <div class:list={['wrap', { wide }]}>
       <div class="crumb">
         <a href="/">首页</a><span>/</span><a href="/notes/">笔记</a>
       </div>
@@ -33,8 +35,8 @@ const date = note.data.date.toISOString().slice(0, 10);
     </div>
   </header>
 
-  <div class="wrap">
-    <article class="prose">
+  <div class:list={['wrap', { wide }]}>
+    <article class:list={['prose', { wide }]}>
       <Content />
     </article>
 
@@ -56,6 +58,7 @@ const date = note.data.date.toISOString().slice(0, 10);
 
 <style>
   .wrap { max-width: calc(42rem + 2 * var(--pad)); }
+  .wrap.wide { max-width: var(--maxw); }
   .page-head h1 { font-size: clamp(27px, 4vw, 38px); line-height: 1.45; text-wrap: balance; overflow-wrap: anywhere; }
   .note-meta {
     display: flex;
@@ -68,6 +71,15 @@ const date = note.data.date.toISOString().slice(0, 10);
   }
   time { font: 13px/1.4 var(--font-mono); }
   .prose { max-width: none; margin-top: clamp(24px, 3.6vw, 36px); }
+  .prose.wide { font-size: 17px; line-height: 1.92; }
+  .prose :global(.katex) { font-size: 1.04em; }
+  .prose :global(.katex-display) {
+    margin: 1.35em 0;
+    padding: .25em 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
   .note-nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
