@@ -174,6 +174,35 @@ async function main() {
     let sawPlay = false;
     let sawPass = false;
     let sawBid = false;
+    // 全程盯着操作按钮：非我回合必须一个都点不了，轮到自己时必须都能点。
+    await cdp.eval(`(() => {
+      const bs = [...document.querySelectorAll('#actionBar .tt-btn')];
+      window.__b2 = { idleSeen: 0, visibleSeen: 0, hiddenEnabled: [], visibleDisabled: [], probe: null };
+      window.__b2.timer = setInterval(() => {
+        const b2 = window.__b2;
+        if (bs.every((b) => b.hidden)) {
+          b2.idleSeen++;
+          for (const b of bs) if (!b.disabled) b2.hiddenEnabled.push(b.id);
+          if (!b2.probe) {
+            const btn = document.getElementById('callBtn');
+            const toast = document.getElementById('ddzToast');
+            const beforeToast = toast ? toast.textContent : '';
+            const beforeHint = document.getElementById('actionHint').textContent;
+            btn.click();
+            b2.probe = {
+              disabled: btn.disabled,
+              toastUnchanged: (toast ? toast.textContent : '') === beforeToast,
+              hintUnchanged: document.getElementById('actionHint').textContent === beforeHint,
+              toast: toast ? toast.textContent : '',
+              buttonsAfter: [...document.querySelectorAll('#actionBar .tt-btn')].filter((b) => !b.hidden).map((b) => b.id),
+            };
+          }
+        } else {
+          b2.visibleSeen++;
+          for (const b of bs) if (!b.hidden && b.disabled) b2.visibleDisabled.push(b.id);
+        }
+      }, 25);
+    })()`);
     while (Date.now() - t0 < 150000) {
       if (await resultOpen()) break;
       const buttons = await visibleButtons();
@@ -227,6 +256,14 @@ async function main() {
     ok(await resultOpen(), '一局打完并弹出结果对话框');
     ok(sawBid, '走过叫地主环节');
     ok(sawPlay, '用提示成功出过牌');
+    const b2 = await cdp.eval(`(() => { clearInterval(window.__b2.timer); return { ...window.__b2, timer: undefined }; })()`);
+    ok(b2.idleSeen > 0, '整局里观察到了非我回合');
+    ok(b2.visibleSeen > 0, '整局里观察到了轮到自己时显示的操作按钮');
+    ok(b2.hiddenEnabled.length === 0, '非我回合的隐藏按钮全部 disabled' + (b2.hiddenEnabled.length ? ': ' + b2.hiddenEnabled.slice(0, 4).join(', ') : ''));
+    ok(b2.visibleDisabled.length === 0, '轮到自己时显示的操作按钮全部 enabled' + (b2.visibleDisabled.length ? ': ' + b2.visibleDisabled.slice(0, 4).join(', ') : ''));
+    ok(b2.probe && b2.probe.disabled, '非我回合时「叫地主」带着 disabled');
+    ok(b2.probe && b2.probe.toastUnchanged && !b2.probe.toast.includes('还没轮到你'), '非我回合脚本点「叫地主」不弹「还没轮到你叫牌」');
+    ok(b2.probe && b2.probe.hintUnchanged && b2.probe.buttonsAfter.length === 0, '非我回合的误触没有改变牌桌状态');
 
     if (await resultOpen()) {
       const title = await txt('resultTitle');

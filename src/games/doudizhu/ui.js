@@ -251,7 +251,10 @@ function renderEmpty(me) {
   $('logList').innerHTML = '';
   $('historyCount').textContent = '0 条';
 
-  for (const id of ACTION_BUTTONS) $(id).hidden = true;
+  for (const id of ACTION_BUTTONS) {
+    $(id).hidden = true;
+    $(id).disabled = true;
+  }
   if (S.mode === 'online') {
     $('turnLine').textContent = S.online ? '房间里还没有牌局' : '正在连接房间…';
     $('subLine').textContent = S.online ? `房间 ${S.online.code} · 你是 ${S.online.you + 1} 号位` : '底分 1 · 倍数 ×1';
@@ -383,7 +386,9 @@ function renderActions(v, me) {
   const inPlay = myTurn && v.phase === 'play';
 
   const show = (id, on) => {
+    // 不可操作时同时 hidden + disabled：看得见的是能点的，不是自己回合脚本也点不动。
     $(id).hidden = !on;
+    $(id).disabled = !on;
   };
   show('callBtn', inBid && v.bidStage === 'call');
   show('noCallBtn', inBid && v.bidStage === 'call');
