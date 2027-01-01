@@ -288,8 +288,10 @@ async function main() {
     ok(!(await resultOpen(a)) && (await resultOpen(b)), 'A 点完按钮本地弹窗关闭；B 的弹窗还在等同意');
     ok((await alertText(b)).includes('对方想再来一局'), 'B 的提示条也提示「对方想再来一局」');
     await b.click('#resultAgainBtn');
-    await a.waitUntil(async () => !(await resultOpen(a)) && (await moveCount(a)) === 0, 'A 进入第 2 局');
-    await b.waitUntil(async () => !(await resultOpen(b)) && (await moveCount(b)) === 0, 'B 进入第 2 局');
+    // 线上往返比本机慢：只看「弹窗关了、棋谱空了」会在新一局 state 到达前就通过，
+    // 要等到换边后的身份落到页面上再断言。
+    await a.waitUntil(async () => !(await resultOpen(a)) && (await moveCount(a)) === 0 && (await a.txt('roleBlack')) === '你', 'A 进入第 2 局');
+    await b.waitUntil(async () => !(await resultOpen(b)) && (await moveCount(b)) === 0 && (await b.txt('roleRed')) === '你', 'B 进入第 2 局');
     ok((await a.txt('roleBlack')) === '你' && (await a.txt('roleRed')) === '对手', '换边后 A 执黑');
     ok((await b.txt('roleRed')) === '你' && (await b.txt('roleBlack')) === '对手', '换边后 B 执红');
     ok((await a.eval(`document.querySelector('.xq-sq[data-x="0"][data-y="9"]').style.gridRow`)) === '1', 'A 执黑后棋盘翻转为黑方视角');
