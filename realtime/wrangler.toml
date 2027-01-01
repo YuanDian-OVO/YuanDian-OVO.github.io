@@ -73,3 +73,11 @@ class_name = "PeerSignalRoom"
 [[migrations]]
 tag = "v4-peer"
 new_sqlite_classes = ["PeerSignalRoom"]
+
+[[durable_objects.bindings]]
+name = "XROOMS"
+class_name = "XiangqiRoom"
+
+[[migrations]]
+tag = "v5-xiangqi"
+new_sqlite_classes = ["XiangqiRoom"]

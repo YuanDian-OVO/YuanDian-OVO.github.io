@@ -282,7 +282,38 @@ const { slug, cls = 'hall' } = Astro.props;
     </>
   )}
 
-  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && slug !== 'generals' && slug !== 'avalon' && (
+  {slug === 'xiangqi' && (
+    <>
+      {/* 象棋：9 列 10 行的棋盘缩到一张卡片里，楚河汉界留一道空。
+          几枚棋子落在交叉点上，帅和将在最底下、最上头对着。 */}
+      <g class={`${cls}-grid`}>
+        {Array.from({ length: 9 }, (_, i) => (
+          <line x1={32 + i * 22} y1="20" x2={32 + i * 22} y2="137" />
+        ))}
+        {Array.from({ length: 10 }, (_, i) => (
+          <line x1="32" y1={20 + i * 13} x2="208" y2={20 + i * 13} />
+        ))}
+      </g>
+      <g fill="none" stroke="color-mix(in srgb, var(--ink) 12%, transparent)" stroke-width="1">
+        <path d="M120 20 L164 59 M164 20 L120 59 M120 98 L164 137 M164 98 L120 137" />
+      </g>
+      <rect x="76" y="72" width="88" height="14" fill="var(--paper)" />
+      <g class={`${cls}-node`}>
+        <circle cx="54" cy="111" r="8" />
+        <circle cx="164" cy="111" r="8" />
+        <circle cx="54" cy="46" r="8" />
+        <circle cx="186" cy="46" r="8" />
+        <circle cx="120" cy="137" r="9" class={`${cls}-lamp`} />
+        <circle cx="120" cy="20" r="9" class={`${cls}-lamp`} />
+      </g>
+      <g fill="currentColor" font-size="10" font-weight="600" text-anchor="middle" class={`${cls}-gate-mark`} stroke="none">
+        <text x="120" y="140.5">帅</text>
+        <text x="120" y="23.5">将</text>
+      </g>
+    </>
+  )}
+
+  {slug !== 'chuange' && slug !== 'gate-workshop' && slug !== 'carry' && slug !== 'tape' && slug !== 'connect-four' && slug !== 'dark-market' && slug !== 'quoridor' && slug !== 'kenken' && slug !== 'gomoku' && slug !== 'generals' && slug !== 'avalon' && slug !== 'xiangqi' && (
     <g class={`${cls}-grid`}>
       {Array.from({ length: 8 }, (_, i) => (
         <line x1={i * 32} y1="0" x2={i * 32} y2="160" />

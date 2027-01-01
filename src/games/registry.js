@@ -166,6 +166,19 @@ GAMES.push({
   ready: true,
 });
 
+GAMES.push({
+  slug: 'xiangqi',
+  title: '象棋',
+  en: 'XIANGQI',
+  desc: '标准中国象棋。三档 AI 和人机、联机、同屏双人，带棋钟、中式记谱与复盘。',
+  icon: 'game',
+  tags: ['对战', '策略', '联机'],
+  mode: '人机 / 联机 / 同屏',
+  pace: '一局 5–20 分钟',
+  rules: '/games/xiangqi/rules/',
+  ready: true,
+});
+
 export const READY_GAMES = GAMES.filter((g) => g.ready);
 export const GAME_COUNT = READY_GAMES.length;
 

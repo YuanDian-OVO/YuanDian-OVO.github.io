@@ -18,6 +18,8 @@ import { QuoridorRoom } from './quoridor-room.js';
 import { GomokuRoom } from './gomoku-room.js';
 export { GomokuRoom };
 export { PeerSignalRoom } from './peer-room.js';
+import { XiangqiRoom } from './xiangqi-room.js';
+export { XiangqiRoom };
 import peerLabHtml from './peer-lab.html';
 import generalsLabHtml from './generals-lab.html';
 
@@ -65,7 +67,7 @@ export default {
 
     if (url.pathname === '/health') {
       return json(
-        { ok: true, service: 'yuandian-arena', protocol: 1, games: ['chuange', 'quoridor', 'gomoku'] },
+        { ok: true, service: 'yuandian-arena', protocol: 1, games: ['chuange', 'quoridor', 'gomoku', 'xiangqi'] },
         200,
         corsHeaders(origin, env)
       );
@@ -150,6 +152,24 @@ export default {
     if (gm) {
       const code = gm[1].toUpperCase();
       const stub = env.GROOMS.get(env.GROOMS.idFromName(`g:${code}`));
+      return stub.fetch(request);
+    }
+
+    /* ----- 中国象棋：六位房间码，独立房间空间，规则与棋钟都在 DO 里 ----- */
+    if (url.pathname === '/x/new' && request.method === 'POST') {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const code = newCode(6);
+        const stub = env.XROOMS.get(env.XROOMS.idFromName(`x:${code}`));
+        const initUrl = `https://xiangqi.internal/init?init=1&code=${code}`;
+        const created = await stub.fetch(new Request(initUrl, { method: 'POST' }));
+        if (created.ok) return json({ ok: true, code }, 200, corsHeaders(origin, env));
+      }
+      return json({ ok: false, error: '房间号码暂时不够用，请重试' }, 503, corsHeaders(origin, env));
+    }
+    const xm = url.pathname.match(/^\/x\/room\/([A-Z0-9]{4,12})$/i);
+    if (xm) {
+      const code = xm[1].toUpperCase();
+      const stub = env.XROOMS.get(env.XROOMS.idFromName(`x:${code}`));
       return stub.fetch(request);
     }
 

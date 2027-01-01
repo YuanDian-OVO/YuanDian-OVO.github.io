@@ -1,0 +1,284 @@
+---
+/**
+ * 象棋 · XIANGQI
+ *
+ * 标准中国象棋，三种下法：人机（三档难度、执红/执黑）、
+ * 联机（六位房间码，房间服务见 realtime/src/xiangqi-room.js）、同屏双人。
+ * 规则与 AI 在 src/games/xiangqi/，这个页面只管棋盘、棋钟、棋谱和交互。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+import { initialBoard, sideOf, typeOf } from '../../games/xiangqi/engine.js';
+import '../../styles/xiangqi.css';
+
+const game = getGame('xiangqi');
+
+const howto = `
+  <p><strong>目标</strong>：把对方的将（帅）将死，或者让对方无子可走（困毙）。红先黑后。</p>
+  <ol>
+    <li><strong>人机对战</strong>：三档难度——入门、进阶、大师，你可以执红先行，也可以执黑后手。</li>
+    <li><strong>联机对战</strong>：开一间房，把六位房间码或邀请链接发给朋友。两人到齐，红方先走；断线后回来还在原位。</li>
+    <li><strong>同屏双人</strong>：两个人轮流点同一块棋盘，一台设备就能下。</li>
+    <li>点自己的棋子，棋盘上会标出能走的位置；再点一个落点就走。联机对局每走一步都由服务器校验。</li>
+  </ol>
+  <p><strong>棋钟</strong>：每方 10 分钟，每走一步加 5 秒；超时判负。联机时轮到谁，谁的钟走，对手掉线也一样。</p>
+  <p><strong>棋谱</strong>：用中式记谱（如「炮二平五」），黑方用阿拉伯数字。点棋谱里的任意一手可以回看局面，也能复制或导出成文本。</p>
+`;
+
+// 棋盘线条：viewBox 800×900，交叉点间距 100，刚好铺满 9 列 × 10 个落点。
+const hLines = Array.from({ length: 10 }, (_, y) => ({ x1: 0, y1: y *100, x2: 800, y2: y *100 }));
+const vLines = [];
+for (let x = 0; x < 9; x++) {
+  const cx = x * 100;
+  if (x === 0 || x === 8) vLines.push({ x1: cx, y1: 0, x2: cx, y2: 900 });
+  else {
+    vLines.push({ x1: cx, y1: 0, x2: cx, y2: 400 });
+    vLines.push({ x1: cx, y1: 500, x2: cx, y2: 900 });
+  }
+}
+const palace = [
+  [300, 0, 500, 200], [500, 0, 300, 200],
+  [300, 700, 500, 900], [500, 700, 300, 900],
+];
+// 炮位与兵卒位的角标（拐角小直角），贴边一列只画朝内的一侧。
+const tickPoints = [[1, 2], [7, 2], [1, 7], [7, 7], [0, 3], [2, 3], [4, 3], [6, 3], [8, 3], [0, 6], [2, 6], [4, 6], [6, 6], [8, 6]];
+const ticks = [];
+for (const [x, y] of tickPoints) {
+  const cx = x * 100, cy = y * 100;
+  for (const dx of [-1, 1]) for (const dy of [-1, 1]) {
+    if ((x === 0 && dx < 0) || (x === 8 && dx > 0)) continue;
+    ticks.push(
+      { x1: cx + dx * 12, y1: cy + dy * 24, x2: cx + dx * 12, y2: cy + dy * 12 },
+      { x1: cx + dx * 12, y1: cy + dy * 12, x2: cx + dx * 24, y2: cy + dy * 12 },
+    );
+  }
+}
+
+// 首屏先画出开局棋子（脚本接管后会按局面重画）。
+const RED_GLYPH = ['', '帅', '仕', '相', '马', '车', '炮', '兵'];
+const BLACK_GLYPH = ['', '将', '士', '象', '马', '车', '炮', '卒'];
+const startBoard = initialBoard();
+const squares = Array.from({ length: 90 }, (_, idx) => {
+  const x = idx % 9;
+  const y = Math.floor(idx / 9);
+  return { x, y, style: `grid-row:${y + 1};grid-column:${x + 1};` };
+});
+---
+
+<GamePage
+  game={game}
+  lede="楚河汉界，车马炮。和电脑下一盘、开一间房等朋友来，或者两个人共用一块屏幕。"
+  howto={howto}
+>
+  <div class="xq" id="xq" data-mode="ai">
+    <div class="xq-tabs" role="tablist" aria-label="对战模式">
+      <button class="xq-tab is-on" id="tabAi" data-mode="ai" role="tab" aria-selected="true" type="button">
+        <span class="xq-tab-no">01</span>人机对战
+      </button>
+      <button class="xq-tab" id="tabOnline" data-mode="online" role="tab" aria-selected="false" type="button">
+        <span class="xq-tab-no">02</span>联机对战
+      </button>
+      <button class="xq-tab" id="tabLocal" data-mode="local" role="tab" aria-selected="false" type="button">
+        <span class="xq-tab-no">03</span>同屏双人
+      </button>
+      <span class="xq-tabs-note">红先 · 每方 10 分钟 · 每步 +5 秒</span>
+    </div>
+
+    <div class="xq-grid">
+      <div class="xq-statusbox">
+        <div class="xq-headline">
+          <p class="xq-turn" id="turnLine">红方先走</p>
+          <p class="xq-sub" id="subLine">你执红，先走。</p>
+        </div>
+        <div class="xq-clocks" aria-label="棋钟">
+          <div class="xq-clock" id="clockRed">
+            <span class="xq-clock-name"><i class="xq-dot red" aria-hidden="true"></i>红方</span>
+            <span class="xq-clock-role" id="roleRed">你</span>
+            <span class="xq-clock-time" id="timeRed" role="timer" aria-label="红方剩余时间">10:00</span>
+          </div>
+          <div class="xq-clock" id="clockBlack">
+            <span class="xq-clock-name"><i class="xq-dot black" aria-hidden="true"></i>黑方</span>
+            <span class="xq-clock-role" id="roleBlack">电脑</span>
+            <span class="xq-clock-time" id="timeBlack" role="timer" aria-label="黑方剩余时间">10:00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="xq-board-col">
+        <div class="xq-board" id="board" role="group" aria-label="象棋棋盘，点选棋子再点落点">
+          <svg class="xq-lines" viewBox="0 0 800 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            {hLines.map((l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />)}
+            {vLines.map((l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />)}
+            {palace.map((p) => <line x1={p[0]} y1={p[1]} x2={p[2]} y2={p[3]} />)}
+            {ticks.map((l) => <line x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke-width="2.2" />)}
+            <rect class="xq-lines-outer" x="0" y="0" width="800" height="900" rx="1" />
+            <text class="xq-river" x="118" y="472">楚 河</text>
+            <text class="xq-river" x="520" y="472">漢 界</text>
+          </svg>
+          {squares.map(({ x, y, style }) => {
+            const piece = startBoard[y * 9 + x];
+            return (
+              <button
+                class:list={['xq-sq', { 'has-piece': !!piece, 'is-last': false }]}
+                type="button"
+                data-x={x}
+                data-y={y}
+                style={style}
+                tabindex="-1"
+                aria-label={`${x + 1} 列 ${y + 1} 行`}
+              >
+                {piece ? (
+                  <span class:list={['xq-piece', sideOf(piece) === 0 ? 'red' : 'black']}>
+                    {(sideOf(piece) === 0 ? RED_GLYPH : BLACK_GLYPH)[typeOf(piece)]}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+        <noscript><p class="xq-note">棋盘需要开启 JavaScript 才能走子。</p></noscript>
+      </div>
+
+      <div class="xq-controls">
+        <!-- 人机 -->
+        <section class="xq-panel" id="aiPanel" aria-label="人机对局设置">
+          <div class="xq-panel-head">
+            <span>人机对局</span>
+            <span class="xq-badge" id="aiBadge">红先</span>
+          </div>
+          <div class="xq-field">
+            <span id="levelLabel">难度</span>
+            <div class="xq-seg" id="levelSeg" role="group" aria-labelledby="levelLabel">
+              <button type="button" data-level="easy" aria-pressed="false">入门</button>
+              <button type="button" data-level="medium" aria-pressed="true">进阶</button>
+              <button type="button" data-level="hard" aria-pressed="false">大师</button>
+            </div>
+          </div>
+          <div class="xq-field">
+            <span id="sideLabel">你执</span>
+            <div class="xq-seg" id="sideSeg" role="group" aria-labelledby="sideLabel">
+              <button type="button" data-side="red" aria-pressed="true">红方</button>
+              <button type="button" data-side="black" aria-pressed="false">黑方</button>
+            </div>
+          </div>
+          <div class="xq-actions">
+            <button class="tt-btn" id="aiRestart" type="button">新开一局</button>
+            <button class="tt-btn" id="aiUndo" type="button" disabled>悔棋</button>
+          </div>
+        </section>
+
+        <!-- 联机 · 进房 -->
+        <section class="xq-panel" id="onlineJoin" hidden aria-label="进入联机房间">
+          <div class="xq-panel-head">
+            <span>联机对局</span>
+            <span class="xq-badge" id="netBadge">未连接</span>
+          </div>
+          <p class="xq-note">开一间房，把房间码或邀请链接发给朋友。两人到齐，红方先走；每间房两个人。</p>
+          <div class="xq-actions">
+            <button class="tt-btn primary" id="createRoomBtn" type="button">开一间房</button>
+          </div>
+          <div class="xq-field" style="margin-top:6px;">
+            <span>已有房间码</span>
+            <span style="display:flex;gap:6px;min-width:0;">
+              <input id="joinCodeInput" class="xq-input xq-code" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="六位码" aria-label="房间码" />
+              <button class="tt-btn" id="joinRoomBtn" type="button">进房</button>
+            </span>
+          </div>
+          <p class="xq-status-line" id="joinMsg" role="status" aria-live="polite"></p>
+          <details class="xq-advanced">
+            <summary>房间服务地址</summary>
+            <label class="xq-field">
+              <span>服务器</span>
+              <input id="arenaUrl" class="xq-input" type="url" autocomplete="off" spellcheck="false" placeholder="https://arena.example.workers.dev" aria-label="房间服务地址" />
+            </label>
+            <p class="xq-note" style="margin:0;">默认连站点自己的房间服务，一般不用改。地址只存在这台设备上。</p>
+          </details>
+        </section>
+
+        <!-- 联机 · 房间内 -->
+        <section class="xq-panel" id="onlineRoom" hidden aria-label="联机房间">
+          <div class="xq-roomhead">
+            <div>
+              <span class="xq-kicker">房间码</span>
+              <b class="xq-roomcode" id="roomCode">------</b>
+            </div>
+            <div class="xq-roomcopy">
+              <button class="tt-btn" id="copyCodeBtn" type="button">复制房间码</button>
+              <button class="tt-btn" id="copyLinkBtn" type="button">复制邀请链接</button>
+            </div>
+          </div>
+          <p class="xq-status-line" id="onlineMsg" role="status" aria-live="polite"></p>
+          <div class="xq-alert" id="onlineAlert" hidden></div>
+          <div class="xq-actions">
+            <button class="tt-btn" id="netUndoBtn" type="button" disabled>悔棋</button>
+            <button class="tt-btn" id="netDrawBtn" type="button" disabled>求和</button>
+            <button class="tt-btn" id="netResignBtn" type="button" disabled>认输</button>
+            <button class="tt-btn primary" id="netRematchBtn" type="button" hidden>再来一局</button>
+            <button class="tt-btn" id="leaveRoomBtn" type="button">离开</button>
+          </div>
+        </section>
+
+        <!-- 同屏 -->
+        <section class="xq-panel" id="localPanel" hidden aria-label="同屏双人对局">
+          <div class="xq-panel-head">
+            <span>同屏双人</span>
+            <span class="xq-badge">红先黑后</span>
+          </div>
+          <p class="xq-note">两个人轮流点这块屏幕。红方在下方，黑方在上方；拿不准走哪步，就抬头看一眼棋钟。</p>
+          <div class="xq-actions">
+            <button class="tt-btn" id="localRestart" type="button">新开一局</button>
+            <button class="tt-btn" id="localUndo" type="button" disabled>悔棋</button>
+          </div>
+        </section>
+
+        <!-- 棋谱 -->
+        <section class="xq-panel xq-moves" aria-label="棋谱">
+          <div class="xq-panel-head">
+            <span>棋谱</span>
+            <span class="xq-badge" id="reviewTag" hidden>复盘中</span>
+          </div>
+          <div class="xq-move-list" id="moveList" role="list" aria-label="着法记录"></div>
+          <div class="xq-actions xq-move-actions">
+            <button class="tt-btn" id="prevBtn" type="button" disabled aria-label="看前一步">上一步</button>
+            <button class="tt-btn" id="nextBtn" type="button" disabled aria-label="看后一步">下一步</button>
+            <button class="tt-btn primary" id="liveBtn" type="button" hidden>回到当前</button>
+            <span class="xq-spacer"></span>
+            <button class="tt-btn" id="copyMovesBtn" type="button" disabled>复制棋谱</button>
+            <button class="tt-btn" id="exportBtn" type="button" disabled>导出 .txt</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <dialog class="xq-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+      <div class="xq-dialog-inner">
+        <span class="xq-kicker">确认一下</span>
+        <h2 class="xq-dialog-title" id="confirmTitle">确定吗？</h2>
+        <p class="xq-dialog-text" id="confirmText"></p>
+        <div class="xq-dialog-actions">
+          <button class="tt-btn" id="confirmCancelBtn" type="button">取消</button>
+          <button class="tt-btn primary" id="confirmOkBtn" type="button">确定</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="xq-dialog" id="resultDialog" aria-labelledby="resultTitle">
+      <div class="xq-dialog-inner">
+        <span class="xq-kicker">对局结束</span>
+        <h2 class="xq-dialog-title" id="resultTitle">红方胜</h2>
+        <p class="xq-dialog-text" id="resultText"></p>
+        <div class="xq-dialog-actions">
+          <button class="tt-btn" id="resultCloseBtn" type="button">看看棋盘</button>
+          <button class="tt-btn primary" id="resultAgainBtn" type="button">再来一局</button>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="xq-toast" id="xqToast" role="status" aria-live="polite"></div>
+  </div>
+</GamePage>
+
+<script>
+  import { mountXiangqi } from '../../games/xiangqi/ui.js';
+  mountXiangqi();
+</script>
