@@ -1,0 +1,123 @@
+---
+import RulePage from '../../../layouts/RulePage.astro';
+
+const sections = [
+  {
+    id: 'deck',
+    title: '一副牌，三家分',
+    html: `
+      <p>一副扑克去掉花牌以外的杂牌，共 <strong>54 张</strong>：四种花色各有 3 到 2 的 13 个点数，再加上小王、大王。点数大小是 3 &lt; 4 &lt; … &lt; 10 &lt; J &lt; Q &lt; K &lt; A &lt; 2 &lt; 小王 &lt; 大王。</p>
+      <p>三个人各摸 <strong>17 张</strong>，留 3 张<strong>底牌</strong>。谁当上地主，谁就收走底牌，手里变成 20 张；另外两位是农民，各 17 张，联手对付地主。</p>
+    `,
+  },
+  {
+    id: 'bidding',
+    title: '叫地主、抢地主、加倍',
+    html: `
+      <ol>
+        <li><strong>叫地主</strong>：从随机一家开始，按出牌顺序每家表态一次，说「叫地主」或者「不叫」。<strong>三家都不叫</strong>，就把牌收回去重新洗、重新发。</li>
+        <li><strong>抢地主</strong>：有人叫了以后，三家按顺序<strong>再各表态一次</strong>（叫过的人也有这一轮），说「抢」或者「不抢」。谁最后抢，谁就是地主；如果叫了之后没人再抢，叫的人当地主。<strong>每抢一次，倍数 ×2</strong>。</li>
+        <li><strong>加倍</strong>：地主先选「加倍」或「不加倍」，两位农民接着选。谁选了加倍，<strong>倍数再 ×2</strong>。</li>
+      </ol>
+      <p class="rule-tip">底分固定为 1。叫牌阶段开始时倍数是 ×1，抢地主最多能让它到 ×8，加倍阶段最多再到 ×8。</p>
+    `,
+  },
+  {
+    id: 'combos',
+    title: '牌型',
+    html: `
+      <table>
+        <thead><tr><th>牌型</th><th>样子</th><th>注意</th></tr></thead>
+        <tbody>
+          <tr><td>单张</td><td>一张牌</td><td></td></tr>
+          <tr><td>对子</td><td>两张同点</td><td></td></tr>
+          <tr><td>三张</td><td>三张同点</td><td>两张王不算三张</td></tr>
+          <tr><td>三带一</td><td>三张同点 + 一张单牌</td><td>带的牌不要求和三张同点</td></tr>
+          <tr><td>三带二</td><td>三张同点 + 一个对子</td><td></td></tr>
+          <tr><td>顺子</td><td>至少 5 张连续的单牌，比如 7 8 9 10 J</td><td>不能含 2 和王，A 到顶</td></tr>
+          <tr><td>连对</td><td>至少 3 对连续的对子，比如 77 88 99</td><td>不能含 2 和王</td></tr>
+          <tr><td>飞机</td><td>至少 2 组连续的三张，比如 777 888</td><td>不能含 2 和王</td></tr>
+          <tr><td>飞机带单</td><td>k 组连续三张 + k 张单牌，比如 777 888 带 3、Q</td><td>不能把炸弹或王炸当带牌</td></tr>
+          <tr><td>飞机带对</td><td>k 组连续三张 + k 个对子，比如 777 888 带 33、QQ</td><td>对子点数互不相同</td></tr>
+          <tr><td>四带二</td><td>四张同点 + 两张单牌，比如 5555 带 3、9</td><td>不能把大小王一起当带牌；它本身不是炸弹</td></tr>
+          <tr><td>四带两对</td><td>四张同点 + 两个对子，比如 9999 带 66、88</td><td>两个对子点数不同</td></tr>
+          <tr><td>炸弹</td><td>四张同点</td><td>能压过任何普通牌型</td></tr>
+          <tr><td>王炸</td><td>大王 + 小王</td><td>最大的牌型，什么都能压</td></tr>
+        </tbody>
+      </table>
+    `,
+  },
+  {
+    id: 'play',
+    title: '出牌与大小',
+    html: `
+      <p>地主先出牌，然后按顺序轮流出。轮到你的时候，可以出一手牌，或者在上家出了牌之后说「不出」。<strong>出的牌必须和上家是同一个牌型、同样张数，并且主牌点数更大</strong>。炸弹可以压任意普通牌型，王炸可以压一切。</p>
+      <ul>
+        <li><strong>顺子、连对、飞机</strong>只看连起来的那部分点数，带牌不在比较范围内。</li>
+        <li>两家都「不出」之后，这一轮就结束了：最后出牌的人重新<strong>领出</strong>，想出什么牌型都行。</li>
+        <li>谁先把手里的牌出完，谁这一方就赢：地主出完地主胜，任意一位农民出完，两位农民一起胜。</li>
+        <li>「提示」只会从你的<strong>合法出牌</strong>里挑，不会替你看别人的牌。</li>
+      </ul>
+    `,
+  },
+  {
+    id: 'score',
+    title: '倍数与算分',
+    html: `
+      <p>一局的输赢 = <strong>底分 1 × 当前倍数</strong>。地主赢，地主拿两份、两位农民各付一份；农民赢，两位农民各拿一份、地主付两份。</p>
+      <ul>
+        <li><strong>抢地主</strong>：每抢一次 ×2。</li>
+        <li><strong>加倍</strong>：每一位选「加倍」的人各让倍数 ×2。</li>
+        <li><strong>炸弹 / 王炸</strong>：每打出一手炸弹或王炸，倍数 ×2。</li>
+        <li><strong>春天</strong>：地主赢，并且两位农民一张牌都没出过 —— 倍数 ×2。</li>
+        <li><strong>反春</strong>：农民赢，并且地主只出过开局的第一手牌 —— 倍数 ×2。</li>
+      </ul>
+      <p class="rule-tip">结果框里会把这局的倍数、你赢或输了多少分，以及春天、炸弹这些翻倍原因一起列出来。</p>
+    `,
+  },
+  {
+    id: 'ai',
+    title: '三档电脑',
+    html: `
+      <p>电脑和你在同一套规则引擎上出牌，也只会看<strong>自己这一座该看到的信息</strong>：自己的手牌、已经打出来的牌、各家的剩牌张数。</p>
+      <table>
+        <thead><tr><th>难度</th><th>它大概会做什么</th><th>适合</th></tr></thead>
+        <tbody>
+          <tr><td>入门</td><td>先保证能走，偶尔会出错牌，也会把好牌先打出去</td><td>刚学会牌型，想轻松来一局</td></tr>
+          <tr><td>进阶</td><td>会算手牌强弱、留炸弹，尽量不压队友，能顺走就顺走</td><td>默认，平时练牌</td></tr>
+          <tr><td>大师</td><td>更挑剔：不轻易用大牌喂小牌，快走完时会压，必要时才炸</td><td>想认真打一局</td></tr>
+        </tbody>
+      </table>
+      <p class="rule-tip">电脑难度随点随换，下一手就生效。单机里两个座位都是电脑；联机里空着的座位才由电脑补上。</p>
+    `,
+  },
+  {
+    id: 'online',
+    title: '联机房间与操作',
+    html: `
+      <p>切到「联机三人」，点「开一间房」得到六位房间码，把码或邀请链接发给朋友。每间房<strong>三个人</strong>：先来先坐，空位由电脑补上，人齐了也可以直接开。</p>
+      <ul>
+        <li><strong>开始发牌</strong>：有人出牌时不能开新局；一局结束后，谁都可以点「再来一局」。</li>
+        <li><strong>轮次与规则</strong>：每一步都由 Worker 里的房间对象校验，前端只发操作意图，拿不到别人的手牌。</li>
+        <li><strong>离开与掉线</strong>：主动离开，座位马上变成电脑；网络掉了，15 秒后电脑替你打，你回来还能坐回原来的座位。</li>
+        <li><strong>电脑难度</strong>：房间里任何一位都可以调，下一手生效。</li>
+        <li><strong>总积分</strong>：房间会把每局的分数累加，显示在右侧，直到房间过期。</li>
+      </ul>
+      <p class="rule-tip">房间服务和别的联机游戏共用同一个 Cloudflare Worker；斗地主的路由前缀是 <code>/d/</code>，房间数据单独存在 <code>DoudizhuRoom</code> 这个房间对象里。</p>
+    `,
+  },
+];
+---
+
+<RulePage
+  title="斗地主的规则"
+  path="/games/doudizhu/rules/"
+  crumb={[{ href: '/games/', label: '游戏' }, { href: '/games/doudizhu/', label: '斗地主' }]}
+  back={{ href: '/games/doudizhu/', label: '回到牌桌' }}
+  {sections}
+  aside={`
+    <p>三人斗地主：叫地主、抢地主、加倍，一副 54 张牌。</p>
+    <p>单机练牌不联网；联机时开一间房，空位由电脑补上。</p>
+    <p>规则在浏览器引擎和房间服务里各跑一遍，联机时以服务端为准。</p>
+  `}
+/>

@@ -179,6 +179,19 @@ GAMES.push({
   ready: true,
 });
 
+GAMES.push({
+  slug: 'doudizhu',
+  title: '斗地主',
+  en: 'DOUDIZHU',
+  desc: '叫地主、抢地主、加倍，三人一副牌。三档电脑陪你练，也可以开房叫上朋友，空位电脑补上。',
+  icon: 'game',
+  tags: ['对战', '卡牌', '联机'],
+  mode: '人机 / 联机三人',
+  pace: '一局 5–15 分钟',
+  rules: '/games/doudizhu/rules/',
+  ready: true,
+});
+
 export const READY_GAMES = GAMES.filter((g) => g.ready);
 export const GAME_COUNT = READY_GAMES.length;
 

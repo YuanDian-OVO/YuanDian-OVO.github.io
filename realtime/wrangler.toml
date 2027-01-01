@@ -81,3 +81,11 @@ class_name = "XiangqiRoom"
 [[migrations]]
 tag = "v5-xiangqi"
 new_sqlite_classes = ["XiangqiRoom"]
+
+[[durable_objects.bindings]]
+name = "DDZROOMS"
+class_name = "DoudizhuRoom"
+
+[[migrations]]
+tag = "v6-doudizhu"
+new_sqlite_classes = ["DoudizhuRoom"]

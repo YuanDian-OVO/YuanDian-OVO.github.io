@@ -1,0 +1,225 @@
+---
+/**
+ * 斗地主 · DOUDIZHU
+ *
+ * 叫地主 → 抢地主 → 加倍 → 出牌。单机两个电脑补位，或者开一间房叫上朋友（空位电脑补）。
+ * 规则与 AI 在 src/games/doudizhu/，房间服务在 realtime/src/doudizhu-room.js。
+ */
+import GamePage from '../../layouts/GamePage.astro';
+import { getGame } from '../../games/registry.js';
+import '../../styles/doudizhu.css';
+
+const game = getGame('doudizhu');
+
+const howto = `
+  <p><strong>目标</strong>：三个人玩一副 54 张牌，每人 17 张，留下 3 张底牌。谁先把手里的牌出完，谁就赢。</p>
+  <ol>
+    <li><strong>叫地主</strong>：三家依次表态。有人叫了之后进入<strong>抢地主</strong>，每抢一次倍数翻倍，最后的抢家当上地主并拿走三张底牌。</li>
+    <li><strong>加倍</strong>：地主先选，两个农民再依次选；选加倍，倍数再翻倍。</li>
+    <li><strong>出牌</strong>：摸清牌型以后点自己的牌，再点「出牌」。要不起就点「不出」；炸弹和王炸什么牌型都能压。</li>
+    <li>单机练牌：两个电脑陪你，难度从入门到大师。联机三人：开房间、发房间码，空位由电脑补上。</li>
+  </ol>
+  <p><strong>算分</strong>：底分 1 × 当前倍数。地主赢，两位农民各输一份；农民赢，两位农民各赢一份。春天、反春、炸弹、王炸都会再翻倍。</p>
+`;
+
+const levels = [
+  { id: 'easy', label: '入门' },
+  { id: 'medium', label: '进阶' },
+  { id: 'hard', label: '大师' },
+];
+---
+
+<GamePage
+  game={game}
+  lede="三个人，五十四张牌。叫地主、抢地主、加倍，谁先把牌出完谁说了算。单机有两位电脑陪你练，联机还能叫上朋友——空位电脑补上。"
+  howto={howto}
+>
+  <div class="ddz" id="ddz" data-mode="ai">
+    <div class="ddz-tabs" role="tablist" aria-label="对战模式">
+      <button class="ddz-tab is-on" id="tabAi" data-mode="ai" role="tab" aria-selected="true" type="button">
+        <span class="ddz-tab-no">01</span>单机练牌
+      </button>
+      <button class="ddz-tab" id="tabOnline" data-mode="online" role="tab" aria-selected="false" type="button">
+        <span class="ddz-tab-no">02</span>联机三人
+      </button>
+      <span class="ddz-tabs-note">54 张 · 叫地主 · 抢地主 · 加倍</span>
+    </div>
+
+    <div class="ddz-grid">
+      <div class="ddz-main">
+        <div class="ddz-table" id="table">
+          <span class="ddz-table-mark" aria-hidden="true">斗</span>
+
+          <div class="ddz-topbar">
+            <div class="ddz-seat ddz-seat-left" id="seatLeft">
+              <div class="ddz-seat-name"><span>上家</span><span class="ddz-role" id="leftRole">待定</span></div>
+              <div class="ddz-seat-count"><b id="leftCount">17</b><span>张</span></div>
+              <p class="ddz-seat-note" id="leftNote">等待发牌</p>
+            </div>
+
+            <div class="ddz-kitchen" aria-label="底牌">
+              <span class="ddz-kitchen-label">底牌</span>
+              <div class="ddz-kitchen-cards" id="kitchenCards"></div>
+            </div>
+
+            <div class="ddz-seat ddz-seat-right" id="seatRight">
+              <div class="ddz-seat-name"><span>下家</span><span class="ddz-role" id="rightRole">待定</span></div>
+              <div class="ddz-seat-count"><b id="rightCount">17</b><span>张</span></div>
+              <p class="ddz-seat-note" id="rightNote">等待发牌</p>
+            </div>
+          </div>
+
+          <div class="ddz-playzone" aria-live="polite">
+            <p class="ddz-play-who" id="playWho">正在洗牌…</p>
+            <div class="ddz-play-cards" id="playCards"></div>
+            <p class="ddz-play-combo" id="playCombo"></p>
+          </div>
+
+          <div class="ddz-mebar" id="meBar">
+            <span class="ddz-role" id="meRole">待定</span>
+            <span class="ddz-me-name">你</span>
+            <span class="ddz-me-count" id="meCount">— 张</span>
+            <span class="ddz-seat-note" id="meNote"></span>
+          </div>
+
+          <div class="ddz-hand" id="hand" role="group" aria-label="你的手牌"></div>
+        </div>
+
+        <div class="ddz-actionbar" id="actionBar" aria-label="本步操作">
+          <button class="tt-btn primary" id="callBtn" type="button" hidden>叫地主</button>
+          <button class="tt-btn" id="noCallBtn" type="button" hidden>不叫</button>
+          <button class="tt-btn primary" id="robBtn" type="button" hidden>抢地主</button>
+          <button class="tt-btn" id="noRobBtn" type="button" hidden>不抢</button>
+          <button class="tt-btn primary" id="doubleBtn" type="button" hidden>加倍</button>
+          <button class="tt-btn" id="noDoubleBtn" type="button" hidden>不加倍</button>
+          <button class="tt-btn" id="hintBtn" type="button" hidden>提示</button>
+          <button class="tt-btn" id="passBtn" type="button" hidden>不出</button>
+          <button class="tt-btn primary" id="playBtn" type="button" hidden>出牌</button>
+          <p class="ddz-actionhint" id="actionHint" aria-live="polite">正在发牌…</p>
+        </div>
+      </div>
+
+      <div class="ddz-side">
+        <div class="ddz-statusbox">
+          <p class="ddz-turn" id="turnLine">正在发牌…</p>
+          <p class="ddz-sub" id="subLine">底分 1 · 倍数 ×1</p>
+          <div class="ddz-meter">
+            <div class="ddz-meter-item ddz-meter-main"><span>当前倍数</span><b id="multiLine">×1</b></div>
+            <div class="ddz-meter-item"><span>底分</span><b id="baseLine">1</b></div>
+            <div class="ddz-meter-item"><span>第几局</span><b id="gameLine">—</b></div>
+          </div>
+        </div>
+
+        <section class="ddz-panel" id="aiPanel" aria-label="单机设置">
+          <div class="ddz-panel-head">
+            <span>单机练牌</span>
+            <span class="ddz-badge" id="aiBadge">你 vs 两位电脑</span>
+          </div>
+          <p class="ddz-note">两位电脑各坐一家，不催、不吵，随时重新发牌。你永远先坐 1 号位，叫牌顺序随机。</p>
+          <div class="ddz-field">
+            <span>电脑难度</span>
+            <div class="ddz-seg" id="levelSeg" role="group" aria-label="电脑难度">
+              {levels.map((item) => (
+                <button type="button" data-level={item.id} aria-pressed={item.id === 'medium' ? 'true' : 'false'}>{item.label}</button>
+              ))}
+            </div>
+          </div>
+          <div class="ddz-actions">
+            <button class="tt-btn primary" id="aiRestart" type="button">重新发牌</button>
+          </div>
+        </section>
+
+        <section class="ddz-panel" id="onlineJoin" aria-label="联机房间" hidden>
+          <div class="ddz-panel-head">
+            <span>联机三人</span>
+            <span class="ddz-badge">空位由电脑补上</span>
+          </div>
+          <p class="ddz-note">开一间房，把六位房间码或邀请链接发给朋友。先来的坐 1 号位，后来的依次入座；人不够也没关系，空位由电脑补。</p>
+          <div class="ddz-actions">
+            <button class="tt-btn primary" id="createRoomBtn" type="button">开一间房</button>
+            <span class="ddz-or">或</span>
+            <input class="ddz-input ddz-code" id="joinCodeInput" type="text" inputmode="latin" autocomplete="off" spellcheck="false" maxlength="12" placeholder="房间码" aria-label="房间码" />
+            <button class="tt-btn" id="joinRoomBtn" type="button">进房</button>
+          </div>
+          <p class="ddz-status-line" id="joinMsg" role="status" aria-live="polite"></p>
+          <details class="ddz-advanced">
+            <summary>房间服务地址（一般不用改）</summary>
+            <div class="ddz-field">
+              <span>服务地址</span>
+              <input class="ddz-input" id="arenaUrl" type="url" autocomplete="off" spellcheck="false" aria-label="房间服务地址" />
+            </div>
+          </details>
+        </section>
+
+        <section class="ddz-panel" id="onlineRoom" aria-label="房间" hidden>
+          <div class="ddz-panel-head">
+            <span>房间</span>
+            <span class="ddz-badge" id="netBadge">未连接</span>
+          </div>
+          <div class="ddz-roomhead">
+            <div>
+              <span class="ddz-kicker">房间码</span>
+              <span class="ddz-roomcode" id="roomCode">------</span>
+            </div>
+            <div class="ddz-roomcopy">
+              <button class="tt-btn" id="copyCodeBtn" type="button">复制房间码</button>
+              <button class="tt-btn" id="copyLinkBtn" type="button">复制邀请链接</button>
+            </div>
+          </div>
+          <p class="ddz-status-line" id="onlineMsg" role="status" aria-live="polite"></p>
+          <ul class="ddz-roomseats" id="roomSeats"></ul>
+          <div class="ddz-field">
+            <span>电脑难度</span>
+            <div class="ddz-seg" id="botLevelSeg" role="group" aria-label="电脑难度">
+              {levels.map((item) => (
+                <button type="button" data-level={item.id} aria-pressed={item.id === 'medium' ? 'true' : 'false'}>{item.label}</button>
+              ))}
+            </div>
+          </div>
+          <div class="ddz-actions">
+            <button class="tt-btn primary" id="startBtn" type="button">开始发牌</button>
+            <button class="tt-btn" id="leaveRoomBtn" type="button">离开房间</button>
+          </div>
+        </section>
+
+        <section class="ddz-panel ddz-logpanel" aria-label="出牌记录">
+          <div class="ddz-panel-head">
+            <span>这一局</span>
+            <span class="ddz-badge" id="historyCount">0 手</span>
+          </div>
+          <ol class="ddz-log" id="logList"></ol>
+        </section>
+      </div>
+    </div>
+
+    <dialog class="ddz-dialog" id="resultDialog" aria-labelledby="resultTitle">
+      <div class="ddz-dialog-inner">
+        <p class="ddz-dialog-kicker">一局终了</p>
+        <h2 class="ddz-dialog-title" id="resultTitle">地主胜</h2>
+        <p class="ddz-dialog-text" id="resultText"></p>
+        <div class="ddz-dialog-actions">
+          <button class="tt-btn" id="resultCloseBtn" type="button">先看看牌桌</button>
+          <button class="tt-btn primary" id="resultAgainBtn" type="button">再来一局</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog class="ddz-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+      <div class="ddz-dialog-inner">
+        <h2 class="ddz-dialog-title" id="confirmTitle">离开这间房？</h2>
+        <p class="ddz-dialog-text" id="confirmText"></p>
+        <div class="ddz-dialog-actions">
+          <button class="tt-btn" id="confirmCancelBtn" type="button">再想想</button>
+          <button class="tt-btn primary" id="confirmOkBtn" type="button">离开</button>
+        </div>
+      </div>
+    </dialog>
+
+    <p class="ddz-toast" id="ddzToast" role="status" aria-live="polite"></p>
+  </div>
+
+  <script>
+    import { mountDoudizhu } from '../../games/doudizhu/ui.js';
+    mountDoudizhu();
+  </script>
+</GamePage>
