@@ -88,7 +88,7 @@ const chipCount = await evalJs(`document.querySelectorAll('#game-chips .chip').l
 ok(chipCount > 1, '标签筛选按钮有多个（含「全部」+标签）', 'count=' + chipCount);
 const allCount = await evalJs(`document.querySelector('#game-count').textContent`);
 const total = await evalJs(`document.querySelectorAll('#hall .hall-card:not([data-soon])').length`);
-ok(/9 款小游戏/.test(allCount), '初始显示 9 款游戏', allCount);
+ok(total > 0 && allCount.trim() === `${total} 款小游戏`, `初始显示 ${total} 款游戏`, allCount);
 
 // 点「数学」标签
 await evalJs(`[...document.querySelectorAll('#game-chips .chip')].find(b=>b.dataset.tag==='数学').click()`);

@@ -2,7 +2,7 @@
 
 一堆自己用得上、顺手也给你用的小工具。
 
-基本都在浏览器里跑：不登录、不埋点、没有后端数据库。关掉标签页，数据就没了——这是特性，不是缺陷。只有两块会往外发东西：C++ 编译器把你的代码发到 wandbox.org 去编译运行，几何助手的「认题」会发一次图片，两个都要你自己点。
+基本都在浏览器里跑：不登录、不埋点、没有后端数据库。关掉标签页，数据就没了——这是特性，不是缺陷。只有你主动用联网功能时才会往外发东西：C++ 编译器把你的代码发到 wandbox.org 去编译运行，几何助手的「认题」会发一次图片，联机游戏才会连接房间服务——都要你自己点。
 
 - 线上地址：<https://yuandian-ovo.ccwu.cc>
 - 托管：GitHub Pages（`YuanDian-OVO/YuanDian-OVO.github.io`）
@@ -159,6 +159,12 @@ npm run shots        # 断言 + 截图
 ```
 
 输出里最后一段 `=== 失败项 ===` 为「（无）」即通过。Windows 上需要 `msedge.exe` 存在（默认路径 `C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`）。
+
+游戏相关的检查在 `tools/` 下按需运行：
+
+- 规则引擎 / AI（纯 Node）：`node tools/xiangqi-engine-test.mjs`、`node tools/xiangqi-ai-test.mjs`、`node tools/doudizhu-engine-test.mjs`、`node tools/doudizhu-ai-test.mjs`。
+- 浏览器 UI 自检（先 `npm run build` 并让 `npm run serve` 在 5180 端口运行，Windows Edge）：`node tools/xiangqi-ui-check.mjs`、`node tools/doudizhu-ui-check.mjs`。游戏厅筛选和磁带选关用 `node tools/games-filter-ui-check.mjs --port=5180`，前置相同。
+- 联机端到端：静态服务在 5180、`realtime/` 的 `npm run dev` 在 8788 之后，运行 `node tools/xiangqi-online-e2e.mjs`、`node tools/doudizhu-online-e2e.mjs`。
 
 ## 站点基建
 
@@ -430,11 +436,17 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 
 ## 联机对战是怎么做的
 
-穿格有个对战模式（`/games/chuange/arena/`）：两个人拿到同一张随机棋盘，谁先解出来谁赢，三局两胜。
+联机模式现在覆盖穿格、步步为营、五子棋、暗箱交易、将军棋、阿瓦隆、象棋、斗地主，默认都连 `https://arena.mathgeo.dpdns.org`。静态页照旧托管在 GitHub Pages，房间服务单独放在 Cloudflare Workers 上，代码在 `realtime/`。
 
-**这是全站唯一需要服务端的功能。** 静态页照旧托管在 GitHub Pages，只把房间服务单独放在 Cloudflare Workers 上，代码在 `realtime/`。
+| 做法 | 游戏 | 房间服务做什么 |
+| --- | --- | --- |
+| 服务端判定 | 穿格、步步为营、五子棋、象棋、斗地主 | 各自的 Durable Object 保存房间状态、校验操作并广播，规则复用 `src/games/` 下的纯函数引擎；象棋的棋钟也由房间服务计时，斗地主空了的位置由电脑补上。 |
+| 服务端主持 | 暗箱交易 | `TradeRoom` 按 `src/games/dark-market/logic.js` 的规则处理房间与交易。 |
+| 房主直连 | 将军棋、阿瓦隆 | `PeerSignalRoom` 只转发 WebRTC 信令；棋盘和牌局在房主浏览器里，数据经 DataChannel 分发，直连失败时才按访客切到 Worker WSS 中继。房主权威的边界见 `realtime/README.md`。 |
 
-为什么不能纯前端：判定逻辑（拿表达式扫 3000 个点，看有没有碰红格）如果跑在浏览器里，改一行 `return true` 就永远赢。所以判定放在服务端，客户端只上传一行表达式字符串。
+以最早做的穿格为例：对战模式（`/games/chuange/arena/`）里，两个人拿到同一张随机棋盘，谁先解出来谁赢，三局两胜。
+
+为什么穿格的判定不能放在纯前端：判定逻辑（拿表达式扫 3000 个点，看有没有碰红格）如果跑在浏览器里，改一行 `return true` 就永远赢。所以判定放在服务端，客户端只上传一行表达式字符串。
 
 **判定引擎直接复用站点的 `src/games/chuange/judge.js`**——它是纯函数、不碰 DOM，服务端 Node 环境直接 import 就能跑。这是之前把穿格拆成四层的意外收获，写服务端时一行判定代码都没重写。
 
@@ -444,7 +456,7 @@ npm run deploy                                # 得到 https://yuandian-geo.<账
 cd realtime
 npm install
 npm run dev          # 本地 http://127.0.0.1:8788
-npm test             # 两个 WebSocket 客户端打完整一局
+npm test             # 穿格房间：两个 WebSocket 客户端打完整一局
 npx wrangler login
 npm run deploy       # 默认印出 https://yuandian-arena.<子域>.workers.dev
 ```
@@ -457,7 +469,7 @@ npm run deploy       # 默认印出 https://yuandian-arena.<子域>.workers.dev
 >
 > 两个坑：`routes` 必须写在 `[vars]` 之前，不然 TOML 会把它当成一个叫 `routes` 的环境变量；另外 `workers.dev` 是**按域名**被封的，不是 IP，所以挂自定义域名就通了，不用换服务商。
 
-部署完把地址填进对战页的「房间服务地址」输入框，或者改 `arena.astro` 里的 `DEFAULT_SERVER`，让所有访客默认用你的服务。
+自己部署房间服务后，可以用各游戏页的房间服务地址输入框（将军棋、阿瓦隆用 `signal` 查询参数）改地址。想让所有访客默认连新地址，要一起改各游戏脚本里的 `DEFAULT_ARENA` / `DEFAULT_SERVER` / `DEFAULT_SIGNAL`，只改 `arena.astro` 不够。
 
 细节（协议表、为什么 token 不能发给客户端、怎么搬到自己的服务器）都在 [`realtime/README.md`](realtime/README.md)。
 

@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import GeometrySketch from '../components/GeometrySketch.astro';
 import { getTool } from '../tools/registry.js';
-import { getGame } from '../games/registry.js';
+import { GAME_COUNT, getGame } from '../games/registry.js';
 import { SITE } from '../config.js';
 
 const tools = ['geometry', 'cpp', 'audio', 'stress', 'image', 'json']
@@ -63,7 +63,7 @@ const toolLines = {
               </li>
             ))}
           </ul>
-          <p class="more"><a href="/games/">十二个游戏，都在这儿 <span aria-hidden="true">→</span></a></p>
+          <p class="more"><a href="/games/">{GAME_COUNT} 个游戏，都在这儿 <span aria-hidden="true">→</span></a></p>
         </section>
       </aside>
     </div>
