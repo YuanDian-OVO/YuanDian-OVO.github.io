@@ -330,13 +330,13 @@ async function main() {
     check(`OI directory category exists ${width}px`, await evaluate(`!!document.querySelector('#chips [data-cat="oi"]')`));
     await click('#chips [data-cat="oi"]');
     await setValue('#tool-search', '大样例');
-    await until(`!document.querySelector('.tool-card[href="/tools/judge/"]').hidden && document.querySelector('#count-line').textContent.includes('找到')`, 'judge category filter');
-    const visible = await evaluate(`[...document.querySelectorAll('.tool-card')].filter(e=>!e.hidden).map(e=>({href:e.getAttribute('href'),category:e.dataset.cat}))`);
+    await until(`!document.querySelector('.pv-tool-link[href="/tools/judge/"]').closest('.pv-tool').hidden && document.querySelector('#count-line').textContent.includes('找到')`, 'judge category filter');
+    const visible = await evaluate(`[...document.querySelectorAll('.pv-tool')].filter(e=>!e.hidden).map(e=>({href:e.querySelector('a.pv-tool-link')?.getAttribute('href'),category:e.dataset.cat}))`);
     check(`OI filter finds judge ${width}px`, visible.length === 1 && visible[0].href === '/tools/judge/' && visible[0].category === 'oi', visible);
     await setValue('#tool-search', '不存在的判题工具__');
     await until(`document.querySelector('#empty').hidden === false`, 'empty filter');
     await setValue('#tool-search', '大样例');
-    await until(`!document.querySelector('.tool-card[href="/tools/judge/"]').hidden`);
+    await until(`!document.querySelector('.pv-tool-link[href="/tools/judge/"]').closest('.pv-tool').hidden`);
     await assertLayout('/tools/', width);
     if (width === 390) await screenshot('tools-oi-390.png');
     await go('/oi/');

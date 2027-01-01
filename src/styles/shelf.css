@@ -1,0 +1,183 @@
+/* 纸墨精修 · 工具架（/tools/）与游戏架（/games/）共用的一层骨架。
+   类名统一带 pv- 前缀，不碰首页和其他页面的类名，也不依赖全局的目录密度规则。 */
+
+/* ---------- 页首：一句自报家门 + 大字标题 ---------- */
+.pv-page {
+  padding-top: clamp(30px, 4.6vw, 62px);
+  padding-bottom: clamp(58px, 7vw, 100px);
+}
+.pv-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 13px;
+  margin-bottom: clamp(20px, 2.6vw, 30px);
+  border-bottom: 1px solid var(--line);
+}
+.pv-kicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  font: 400 16px/1.5 var(--font-serif);
+  letter-spacing: .14em;
+}
+.pv-kicker-rule { display: block; width: 26px; height: 1px; background: currentColor; opacity: .8; }
+.pv-chapter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-3);
+  font: 11.5px/1.5 var(--font-body);
+  letter-spacing: .18em;
+  white-space: nowrap;
+}
+.pv-chapter-no { color: var(--accent); font-family: var(--font-mono); font-size: 11px; letter-spacing: .06em; }
+.pv-chapter-rule { width: 18px; height: 1px; background: var(--line-2); }
+
+.pv-h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(36px, 5vw, 60px);
+  line-height: 1.16;
+  letter-spacing: .01em;
+  text-wrap: balance;
+}
+.pv-intro {
+  margin-top: clamp(14px, 1.6vw, 20px);
+  max-width: 43em;
+  color: var(--ink-2);
+  font-size: clamp(16px, 1.25vw, 18px);
+  line-height: 1.9;
+  text-wrap: pretty;
+}
+
+/* ---------- 检索：一条下划线、一排分类 ---------- */
+.pv-filter { position: relative; margin-top: clamp(22px, 2.8vw, 34px); }
+.pv-bar { display: flex; align-items: center; gap: clamp(18px, 2.4vw, 30px); }
+.pv-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line-2);
+  transition: border-color .16s var(--ease), box-shadow .16s var(--ease);
+}
+.pv-search:focus-within { border-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+.pv-search-icon { flex: none; display: inline-flex; margin-right: 10px; color: var(--ink-3); }
+.pv-search input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 16px/1.5 var(--font-body);
+}
+.pv-search input::placeholder { color: var(--ink-4); opacity: 1; }
+.pv-search input:focus-visible { outline: none; }
+
+.pv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 22px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.pv-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 8px 1px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: 400 14px/1.5 var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color .16s var(--ease), border-color .16s var(--ease);
+}
+.pv-chip:hover { color: var(--ink); }
+.pv-chip[aria-pressed='true'] { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.pv-chip-count { color: var(--ink-3); font: 400 11.5px/1.5 var(--font-mono); letter-spacing: .02em; }
+.pv-chip[aria-pressed='true'] .pv-chip-count { color: var(--accent); }
+
+.pv-count { margin-top: 12px; color: var(--ink-3); font-size: 12.5px; line-height: 1.6; letter-spacing: .03em; }
+
+/* 游戏页那枚「更多」：一个原生 details，浮层不推走后面的内容。
+   面板挂在整个筛选区上（脚本按按钮位置定位），窄屏时才不会从右边被切掉。 */
+.pv-more-btn { list-style: none; }
+.pv-more-btn::-webkit-details-marker { display: none; }
+.pv-more-caret {
+  display: inline-block;
+  margin-left: 1px;
+  font-size: 10px;
+  line-height: 1;
+  color: var(--ink-3);
+  transform: translateY(-1px);
+  transition: transform .16s var(--ease);
+}
+.pv-more[open] .pv-more-caret { transform: rotate(180deg) translateY(1px); }
+.pv-more[open] > .pv-more-btn,
+.pv-more.is-active > .pv-more-btn { color: var(--ink); font-weight: 600; border-bottom-color: var(--accent); }
+.pv-more.is-active > .pv-more-btn .pv-chip-count { color: var(--accent); }
+.pv-more-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  width: max-content;
+  max-width: min(92vw, 460px);
+  padding: 12px 18px 5px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  box-shadow: 0 18px 34px -22px rgba(28, 24, 34, .45);
+}
+
+/* ---------- 搜空的时候 ---------- */
+.pv-empty { padding: clamp(40px, 6vw, 64px) 0 clamp(46px, 6vw, 72px); text-align: center; }
+.pv-empty-mark { display: block; color: var(--line-2); font: 400 30px/1 var(--font-serif); }
+.pv-empty-title { display: block; margin-top: 14px; color: var(--ink); font: 600 20px/1.5 var(--font-serif); }
+.pv-empty-hint { margin-top: 5px; color: var(--ink-3); font-size: 14.5px; line-height: 1.8; }
+
+/* ---------- 页脚前的一句串门的话 ---------- */
+.pv-cross { margin-top: clamp(26px, 3.4vw, 40px); color: var(--ink-3); font-size: 14px; line-height: 1.9; }
+.pv-cross a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: .24em;
+}
+.pv-cross a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+
+@media (max-width: 760px) {
+  .pv-page { padding-top: 26px; padding-bottom: 58px; }
+  .pv-mast { padding-bottom: 12px; margin-bottom: 22px; }
+  .pv-kicker { gap: 10px; font-size: 15px; letter-spacing: .1em; }
+  .pv-kicker-rule { width: 18px; }
+  .pv-chapter { font-size: 11px; letter-spacing: .12em; }
+  .pv-h1 { font-size: clamp(32px, 9vw, 44px); line-height: 1.18; }
+  .pv-intro { margin-top: 12px; font-size: 15.5px; line-height: 1.85; }
+  .pv-filter { margin-top: 22px; }
+  .pv-bar { gap: 16px; }
+  .pv-search input { padding: 7px 0 9px; }
+  .pv-chips { gap: 0 18px; }
+  .pv-empty-title { font-size: 18px; }
+  .pv-more-panel { padding: 10px 16px 4px; gap: 0 16px; }
+}
+@media (max-width: 900px), (pointer: coarse) {
+  .pv-chip { min-height: 44px; align-items: center; padding-block: 8px; }
+  .pv-cross a { display: inline-block; min-height: 44px; padding-block: 10px; margin-block: -10px; line-height: 24px; }
+}

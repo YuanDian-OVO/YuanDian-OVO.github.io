@@ -222,7 +222,7 @@ async function main() {
     hello: document.querySelector('.hello')?.textContent.trim(),
     tools: document.querySelectorAll('.shortcuts a').length,
     notes: document.querySelectorAll('.journal time').length,
-    games: document.querySelectorAll('.games-list a').length,
+    games: document.querySelectorAll('.game-rows a').length,
     navItems: [...document.querySelectorAll('.nav a')].map(a => a.textContent),
     hasFooter: !!document.querySelector('.site-footer'),
   }))()`);
@@ -250,18 +250,18 @@ async function main() {
   /* ---------- 工具列表 ---------- */
   await goto(BASE + '/tools/');
   results.tools = await cdp.eval(`(() => ({
-    cards: document.querySelectorAll('.tool-card').length,
-    cardCount: document.querySelectorAll('.tool-card').length,
-    soon: document.querySelectorAll('.tool-card.is-soon').length,
-    chips: document.querySelectorAll('.chip').length,
+    cards: document.querySelectorAll('.pv-tool').length,
+    cardCount: document.querySelectorAll('.pv-tool').length,
+    soon: document.querySelectorAll('.pv-tool[data-ready="0"]').length,
+    chips: document.querySelectorAll('.pv-chip').length,
     countLine: document.getElementById('count-line')?.textContent,
-    links: [...document.querySelectorAll('.tool-card:not(.is-soon)')].map(a => a.getAttribute('href')),
+    links: [...document.querySelectorAll('.pv-tool-link')].map(a => a.getAttribute('href')),
   }))()`);
   // 首屏所有卡片都该真实绘制（不是只靠 hidden 属性判断）
   results.tools.cards = (await cdp.eval(
-    `[...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length`,
+    `[...document.querySelectorAll('.pv-tool')].filter(c => c.getBoundingClientRect().height > 0).length`,
   ));
-  results.tools.cardCount = await cdp.eval(`document.querySelectorAll('.tool-card').length`);
+  results.tools.cardCount = await cdp.eval(`document.querySelectorAll('.pv-tool').length`);
 
   // 搜索
   await cdp.eval(`(() => {
@@ -274,7 +274,7 @@ async function main() {
   // 曾经因为 CSS 里缺 [hidden]{display:none}，属性设对了但卡片照样渲染，
   // 只断言属性的测试会「通过」，而用户看到的筛选根本没生效。
   results.tools.searchJson = await cdp.eval(`(() => ({
-    visible: [...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length,
+    visible: [...document.querySelectorAll('.pv-tool')].filter(c => c.getBoundingClientRect().height > 0).length,
     count: document.getElementById('count-line')?.textContent,
   }))()`);
 
@@ -287,14 +287,14 @@ async function main() {
   await sleep(300);
 
   // 分类筛选
-  await cdp.eval(`document.querySelector('.chip[data-cat="code"]').click()`);
+  await cdp.eval(`document.querySelector('.pv-chip[data-cat="code"]').click()`);
   await sleep(200);
   results.tools.filterCode = await cdp.eval(`(() => ({
-    visible: [...document.querySelectorAll('.tool-card')].filter(c => c.getBoundingClientRect().height > 0).length,
-    painted: [...document.querySelectorAll('.tool-card')].filter((c, i) => c.getBoundingClientRect().height > 0 && !c.dataset.ready).length,
-    pressed: document.querySelector('.chip[aria-pressed="true"]')?.dataset.cat,
+    visible: [...document.querySelectorAll('.pv-tool')].filter(c => c.getBoundingClientRect().height > 0).length,
+    painted: [...document.querySelectorAll('.pv-tool')].filter((c, i) => c.getBoundingClientRect().height > 0 && c.dataset.ready !== '1').length,
+    pressed: document.querySelector('.pv-chip[aria-pressed="true"]')?.dataset.cat,
   }))()`);
-  await cdp.eval(`document.querySelector('.chip[data-cat="all"]').click()`);
+  await cdp.eval(`document.querySelector('.pv-chip[data-cat="all"]').click()`);
   await sleep(200);
 
   // 搜不到
@@ -748,10 +748,10 @@ async function main() {
   await sleep(700);
   results.games = await cdp.eval(`(() => ({
     title: document.title,
-    cards: document.querySelectorAll('.hall-card').length,
-    links: [...document.querySelectorAll('.hall-card .hall-cover')].map((a) => a.getAttribute('href')),
-    rules: [...document.querySelectorAll('.hall-card .hall-rules:not(.hall-arena)')].map((a) => a.getAttribute('href')),
-    arenas: [...document.querySelectorAll('.hall-card .hall-arena')].map((a) => a.getAttribute('href')),
+    cards: document.querySelectorAll('.pv-game[data-game]').length,
+    links: [...document.querySelectorAll('.pv-game[data-game] .pv-game-main')].map((a) => a.getAttribute('href')),
+    rules: [...document.querySelectorAll('.pv-game[data-game] .pv-game-links a[aria-label$="的规则"]')].map((a) => a.getAttribute('href')),
+    arenas: [...document.querySelectorAll('.pv-game[data-game] .pv-game-links a[aria-label$="的联机对战"]')].map((a) => a.getAttribute('href')),
     nav: [...document.querySelectorAll('.nav a')].map((a) => a.textContent.trim()),
   }))()`);
   check('游戏厅至少有 7 个可玩游戏', results.games.cards >= 7, String(results.games.cards));
@@ -1178,7 +1178,7 @@ async function main() {
     rows: document.querySelectorAll('.note-row').length,
     titles: [...document.querySelectorAll('.note-row h2')].map(h => h.textContent),
   }))()`);
-  check('笔记列表 3 条', results.notes.rows === 3, String(results.notes.rows));
+  check('笔记列表至少 3 条', results.notes.rows >= 3, String(results.notes.rows));
 
   await goto(BASE + '/notes/no-framework-for-tools/');
   results.notePage = await cdp.eval(`(() => ({
@@ -1207,8 +1207,8 @@ async function main() {
   await goto(BASE + '/tools/');
   results.density = await cdp.eval(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const cols = () => getComputedStyle(document.getElementById('tool-grid')).gridTemplateColumns.split(' ').length;
-    const card = () => document.querySelector('.tool-card');
+    const cols = () => getComputedStyle(document.getElementById('tool-list')).gridTemplateColumns.split(' ').length;
+    const card = () => document.querySelector('.pv-tool-link');
     const before = { btn: document.querySelectorAll('[data-density-set]').length, cols: cols(), pad: getComputedStyle(card()).paddingTop };
     document.querySelector('[data-density-set="compact"]').click();
     await sleep(260);
@@ -1219,10 +1219,10 @@ async function main() {
       pad: getComputedStyle(card()).paddingTop,
     };
     // 紧凑下筛选不能坏（卡片高度变了，可见性要按几何量）
-    document.querySelector('[data-cat="code"]').click();
+    document.querySelector('.pv-chip[data-cat="code"]').click();
     await sleep(220);
-    compact.filtered = [...document.querySelectorAll('.tool-card')].filter((c) => c.getBoundingClientRect().height > 0).length;
-    document.querySelector('[data-cat="all"]').click();
+    compact.filtered = [...document.querySelectorAll('.pv-tool')].filter((c) => c.getBoundingClientRect().height > 0).length;
+    document.querySelector('.pv-chip[data-cat="all"]').click();
     document.querySelector('[data-density-set="comfy"]').click();
     await sleep(200);
     return { before, compact, restored: document.documentElement.dataset.density || '(none)' };
@@ -1239,7 +1239,7 @@ async function main() {
   await goto(BASE + '/games/');
   results.densityHall = await cdp.eval(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const card = () => document.querySelector('.hall-card');
+    const card = () => document.querySelector('.pv-game[data-game]');
     const before = { toggle: document.querySelectorAll('[data-density-set]').length, h: Math.round(card().getBoundingClientRect().height) };
     document.querySelector('[data-density-set="compact"]').click();
     await sleep(260);

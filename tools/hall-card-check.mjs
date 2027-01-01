@@ -1,4 +1,4 @@
-// 游戏厅卡片式布局自检：列数、卡片结构、响应式、截图
+// 游戏厅陈列布局自检：列数、卡片结构、响应式、紧凑密度、截图
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -88,45 +88,58 @@ async function shot(name) {
 await send('Page.enable');
 await send('Runtime.enable');
 
-console.log('== 1440 三列 ==');
+console.log('== 1440 两列 ==');
 await setViewport(1440, 1000);
 await goto(BASE + '/games/');
 const desk = await evalJs(`(() => {
-  const hall = document.querySelector('.hall');
-  const cs = getComputedStyle(hall);
-  const cards = [...document.querySelectorAll('.hall-card')];
-  const art = document.querySelector('.hall-art');
+  const grid = document.querySelector('.pv-games');
+  const cs = getComputedStyle(grid);
+  const cards = [...document.querySelectorAll('.pv-game[data-game]')];
+  const plate = cards[0].querySelector('.pv-game-plate');
   const first = cards[0].getBoundingClientRect();
   const second = cards[1]?.getBoundingClientRect();
   return {
     cols: cs.gridTemplateColumns.split(' ').length,
     cardCount: cards.length,
-    artHeight: Math.round(art.getBoundingClientRect().height),
+    plateWidth: Math.round(plate.getBoundingClientRect().width),
+    plateHeight: Math.round(plate.getBoundingClientRect().height),
     firstWidth: Math.round(first.width),
     sideBySide: second ? Math.abs(second.top - first.top) < 5 && second.left > first.left : false,
-    titleSize: getComputedStyle(document.querySelector('.hall-title')).fontSize,
+    titleSize: getComputedStyle(document.querySelector('.pv-game-title')).fontSize,
     overflow: document.documentElement.scrollWidth > window.innerWidth + 2,
   };
 })()`);
 console.log('  ', JSON.stringify(desk));
-ok(desk.cols === 3, '1440 三列网格', String(desk.cols));
+ok(desk.cols === 2, '1440 两列陈列', String(desk.cols));
 ok(desk.cardCount >= 8, '卡片数 ≥ 8', String(desk.cardCount));
-ok(desk.sideBySide, '卡片横向并排（卡片式而非列表式）');
-ok(desk.artHeight >= 100 && desk.artHeight <= 200, '封面图在上、高度合理', String(desk.artHeight));
-ok(desk.titleSize === '22px', '标题字号 22px', desk.titleSize);
+ok(desk.sideBySide, '卡片两栏并排');
+ok(desk.plateWidth === 152 && Math.abs(desk.plateHeight - desk.plateWidth * 2 / 3) <= 2, '线稿小图 152px 宽、3:2 比例', JSON.stringify([desk.plateWidth, desk.plateHeight]));
+ok(desk.titleSize === '24px', '标题字号 24px', desk.titleSize);
 ok(!desk.overflow, '无横向溢出');
 if (SHOTS) await shot('hall-card-1440');
 
-console.log('== 800 两列 ==');
+console.log('== 1440 紧凑密度 ==');
+await evalJs(`document.documentElement.dataset.density = 'compact'`);
+await sleep(100);
+const compact = await evalJs(`(() => ({
+  titleSize: getComputedStyle(document.querySelector('.pv-game-title')).fontSize,
+  plateWidth: Math.round(document.querySelector('.pv-game-plate').getBoundingClientRect().width),
+}))()`);
+console.log('  ', JSON.stringify(compact));
+ok(compact.titleSize === '20px', '紧凑密度标题 20px', compact.titleSize);
+ok(compact.plateWidth === 118, '紧凑密度小图 118px', String(compact.plateWidth));
+await evalJs(`delete document.documentElement.dataset.density`);
+
+console.log('== 800 单列 ==');
 await setViewport(800, 1000);
 await goto(BASE + '/games/');
 const tab = await evalJs(`(() => {
-  const cs = getComputedStyle(document.querySelector('.hall'));
+  const cs = getComputedStyle(document.querySelector('.pv-games'));
   return { cols: cs.gridTemplateColumns.split(' ').length,
     overflow: document.documentElement.scrollWidth > window.innerWidth + 2 };
 })()`);
 console.log('  ', JSON.stringify(tab));
-ok(tab.cols === 2, '800 两列', String(tab.cols));
+ok(tab.cols === 1, '800 单列', String(tab.cols));
 ok(!tab.overflow, '800 无横向溢出');
 if (SHOTS) await shot('hall-card-800');
 
@@ -134,7 +147,7 @@ console.log('== 390 单列 ==');
 await setViewport(390, 900);
 await goto(BASE + '/games/');
 const mob = await evalJs(`(() => {
-  const cs = getComputedStyle(document.querySelector('.hall'));
+  const cs = getComputedStyle(document.querySelector('.pv-games'));
   return { cols: cs.gridTemplateColumns.split(' ').length,
     overflow: document.documentElement.scrollWidth > window.innerWidth + 2 };
 })()`);

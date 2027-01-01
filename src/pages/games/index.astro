@@ -1,11 +1,16 @@
 ---
+// 游戏架「纸墨精修」：每款游戏配一幅线稿小图，搜索、分类筛选和「更多」浮层都在。
+// 数据取自 games/registry.js，新增一款 ready 的游戏会自动出现。
 import Base from '../../layouts/Base.astro';
-import { GAMES, READY_GAMES } from '../../games/registry.js';
 import DensityToggle from '../../components/DensityToggle.astro';
+import Icon from '../../components/Icon.astro';
+import GameArt from '../../components/GameArt.astro';
+import { GAMES, READY_GAMES } from '../../games/registry.js';
+import '../../styles/shelf.css';
 
 const upcoming = GAMES.filter((g) => !g.ready);
 
-// 每款的说明都单独写，不拿同一套“烧脑解谜”去套所有游戏。
+// 每款的说明都单独写。
 const notes = {
   chuange: '输入一个函数，让曲线穿过绿格、避开红格。十二关，还能和朋友同时切函数对战。',
   'gate-workshop': '摆逻辑门，把输入接到输出，让灯在你想要的时候亮。前几关是热身，后面开始掉头发。',
@@ -23,13 +28,11 @@ const notes = {
   doudizhu: '叫地主、抢地主、加倍，牌还没出，倍数先翻起来。三档电脑陪你练，也能开房叫上朋友；空位电脑补上。',
 };
 
-// 从注册表汇总标签，按数量从多到少排，作为筛选按钮。
-const tagCount = {};
+const tagCount: Record<string, number> = {};
 for (const g of READY_GAMES) for (const t of g.tags) tagCount[t] = (tagCount[t] || 0) + 1;
 const tags = Object.entries(tagCount).sort(
   (a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh')
 );
-// 只对应一款的标签收进「更多」，常用分类留在面上；两者都还是同一组筛选按钮。
 const commonTags = tags.filter(([, count]) => count > 1);
 const moreTags = tags.filter(([, count]) => count === 1);
 ---
@@ -39,304 +42,306 @@ const moreTags = tags.filter(([, count]) => count === 1);
   description="自己写的小游戏：解谜、数独、棋，还有要拉朋友开房的联机局。单机进度保存在本机，联机房间由服务器同步。"
   path="/games/"
 >
-  <header class="wrap game-mast">
-    <a class="game-back" href="/">← 回到原点</a>
-    <h1>闲下来玩的游戏</h1>
-    <p class="game-intro">
-      做题做累了，就写了几盘自己也想玩的。解谜大多一局三五分钟；后面几款要拉朋友开房，别一个人点进去。
-    </p>
-  </header>
-
-  <section class="wrap game-body games-catalog" aria-label="游戏目录">
-    <div class="hall-toolbar">
-      <div class="search-box">
-        <input
-          type="search"
-          id="game-search"
-          placeholder="想玩哪种？搜名字或类型…"
-          autocomplete="off"
-          spellcheck="false"
-          aria-label="搜索游戏"
-        />
+  <div class="wrap pv-page pv-games-page">
+    <header class="pv-head">
+      <div class="pv-mast">
+        <p class="pv-kicker"><span class="pv-kicker-rule" aria-hidden="true"></span>游戏架</p>
+        <p class="pv-chapter"><span class="pv-chapter-no">02</span><span class="pv-chapter-rule" aria-hidden="true"></span>案头</p>
       </div>
-      <DensityToggle />
-    </div>
+      <h1 class="pv-h1">闲下来玩的游戏</h1>
+      <p class="pv-intro">
+        做题做累了，就写了几盘自己也想玩的。解谜大多一局三五分钟；后面几款要拉朋友开房，别一个人点进去。
+      </p>
+    </header>
 
-    <div class="chips" id="game-chips">
-      <button class="chip" data-tag="all" aria-pressed="true">全部 <b>{READY_GAMES.length}</b></button>
-      {commonTags.map(([t, c]) => (
-        <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
-      ))}
-      {moreTags.length > 0 && (
-        <details class="chips-more" id="game-more">
-          <summary
-            class="chip chips-more-btn"
-            id="game-more-btn"
-            aria-controls="game-more-panel"
-            aria-label={`更多分类，${moreTags.length} 个只对应一款游戏的标签`}
-          >
-            <span id="game-more-label">更多</span>
-            <b id="game-more-count">{moreTags.length}</b>
-            <span class="chips-caret" aria-hidden="true"></span>
-          </summary>
-          <div class="chips-more-panel" id="game-more-panel">
-            {moreTags.map(([t, c]) => (
-              <button class="chip" data-tag={t} aria-pressed="false">{t} <b>{c}</b></button>
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
-    <p class="count-line" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
+    <section class="pv-filter" aria-label="游戏目录检索">
+      <div class="pv-bar">
+        <label class="pv-search">
+          <span class="pv-search-icon"><Icon name="search" size={16} /></span>
+          <input
+            type="search"
+            id="game-search"
+            placeholder="想玩哪种？搜名字或类型…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索游戏"
+          />
+          <kbd class="pv-kbd" aria-hidden="true">/</kbd>
+        </label>
+        <DensityToggle />
+      </div>
 
-    <div class="hall" id="hall">
+      <div class="pv-chips" id="game-chips" role="group" aria-label="按类型筛选">
+        <button type="button" class="pv-chip" data-tag="all" aria-pressed="true">
+          全部 <span class="pv-chip-count">{READY_GAMES.length}</span>
+        </button>
+        {commonTags.map(([tag, count]) => (
+          <button type="button" class="pv-chip" data-tag={tag} aria-pressed="false">
+            {tag} <span class="pv-chip-count">{count}</span>
+          </button>
+        ))}
+        {moreTags.length > 0 && (
+          <details class="pv-more" id="game-more">
+            <summary
+              class="pv-chip pv-more-btn"
+              id="game-more-btn"
+              aria-controls="game-more-panel"
+              aria-label={`更多分类，${moreTags.length} 个只对应一款游戏的标签`}
+            >
+              <span id="game-more-label">更多</span>
+              <span class="pv-chip-count" id="game-more-count">{moreTags.length}</span>
+              <span class="pv-more-caret" aria-hidden="true">▾</span>
+            </summary>
+            <div class="pv-more-panel" id="game-more-panel">
+              {moreTags.map(([tag, count]) => (
+                <button type="button" class="pv-chip" data-tag={tag} aria-pressed="false">
+                  {tag} <span class="pv-chip-count">{count}</span>
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
+      </div>
+      <p class="pv-count" id="game-count" role="status" aria-live="polite">{READY_GAMES.length} 款小游戏</p>
+    </section>
+
+    <div class="pv-games" id="game-list">
       {READY_GAMES.map((g, i) => (
         <article
-          class="hall-card"
+          class="pv-game hall-card"
           data-game={g.slug}
           data-tags={g.tags.join(' ')}
           data-search={(g.title + ' ' + g.en + ' ' + g.desc + ' ' + (notes[g.slug] ?? '') + ' ' + g.tags.join(' ') + ' ' + g.mode).toLowerCase()}
         >
-          <span class="hall-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-          <div class="hall-body">
-            <h2 class="hall-title">
-              <a class="hall-cover" href={`/games/${g.slug}/`}>{g.title}</a>
-            </h2>
-            <p class="hall-desc">{notes[g.slug] ?? g.desc}</p>
-            <div class="hall-foot">
-              <span class="hall-meta">{g.mode} · {g.pace} · {g.tags.join('、')}</span>
-              <span class="hall-links">
-                {g.rules && <a class="hall-rules" href={g.rules} aria-label={`${g.title} 的规则`}>规则</a>}
-                {g.arena && <a class="hall-rules hall-arena" href={g.arena} aria-label={`${g.title} 的联机对战`}>开一局对战</a>}
-              </span>
+          <a class="pv-game-main" href={`/games/${g.slug}/`}>
+            <span class="pv-game-plate" aria-hidden="true"><GameArt slug={g.slug} /></span>
+            <div class="pv-game-body">
+              <p class="pv-game-kicker">
+                <span class="pv-game-no">{String(i + 1).padStart(2, '0')}</span>
+                <span>{g.tags.join('、')}</span>
+              </p>
+              <h2 class="pv-game-title">
+                <span>{g.title}</span>
+                <span class="pv-game-go" aria-hidden="true">→</span>
+              </h2>
+              <span class="pv-game-desc">{notes[g.slug] ?? g.desc}</span>
             </div>
+          </a>
+          <div class="pv-game-foot">
+            <span class="pv-game-meta">{g.mode} · {g.pace}</span>
+            <span class="pv-game-links">
+              {g.rules && <a href={g.rules} aria-label={`${g.title} 的规则`}>规则</a>}
+              {g.arena && <a href={g.arena} aria-label={`${g.title} 的联机对战`}>开一局对战</a>}
+            </span>
           </div>
         </article>
       ))}
 
       {upcoming.map((g, i) => (
-        <article class="hall-card is-soon" data-soon="1">
-          <span class="hall-no" aria-hidden="true">{String(READY_GAMES.length + i + 1).padStart(2, '0')}</span>
-          <div class="hall-body">
-            <h2 class="hall-title">{g.title}</h2>
-            <p class="hall-desc">{g.desc}</p>
-            <div class="hall-foot"><span class="hall-meta">还在写</span></div>
+        <article class="pv-game is-soon" data-soon="1">
+          <div class="pv-game-main">
+            <span class="pv-game-plate" aria-hidden="true"><GameArt slug={g.slug} /></span>
+            <div class="pv-game-body">
+              <p class="pv-game-kicker">
+                <span class="pv-game-no">{String(READY_GAMES.length + i + 1).padStart(2, '0')}</span>
+                <span>还在写</span>
+              </p>
+              <h2 class="pv-game-title"><span>{g.title}</span></h2>
+              <span class="pv-game-desc">{g.desc}</span>
+            </div>
           </div>
         </article>
       ))}
     </div>
-  </section>
+
+    <div class="pv-empty" id="empty" role="status" aria-live="polite" hidden>
+      <span class="pv-empty-mark" aria-hidden="true">—</span>
+      <b class="pv-empty-title">没有符合条件的游戏</b>
+      <p class="pv-empty-hint">换个关键词，或者点「全部」看看。</p>
+    </div>
+
+    <p class="pv-cross">玩累了，还可以去 <a href="/tools/">工具架</a> 转转。</p>
+  </div>
 </Base>
 
 <style>
-  .game-mast { padding-top: clamp(14px, 2.2vw, 26px); }
-  .game-back {
+  .pv-games-page :is(h2, p) { margin: 0; }
+  .pv-games-page a { transition: color .16s var(--ease); }
+
+  .pv-kbd {
+    flex: none;
     display: inline-block;
-    padding-block: 4px;
-    font-size: 14px;
-    color: var(--ink-3);
+    min-width: 20px;
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    color: var(--ink-4);
+    font: 11px/1.5 var(--font-mono);
+    text-align: center;
+    transform: translateY(-1px);
   }
-  .game-back:hover { color: var(--accent); }
-  .game-mast h1 {
-    margin-top: 12px;
-    font-family: var(--font-serif);
-    font-size: clamp(34px, 4.4vw, 46px);
-    font-weight: 600;
-    letter-spacing: -.02em;
-    line-height: 1.28;
-  }
-  .game-intro {
-    max-width: 41em;
-    margin-top: 14px;
-    font-size: 17px;
-    line-height: 1.85;
-    color: var(--ink-2);
-    text-wrap: pretty;
-  }
-  .game-body { margin-top: clamp(28px, 4vw, 44px); }
-  .hall-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    max-width: 760px;
-    margin-bottom: 4px;
-    flex-wrap: wrap;
-  }
-  .hall-toolbar .search-box {
-    flex: 1 1 260px;
-    min-width: 180px;
-    max-width: 360px;
-    border: 0;
-    border-bottom: 1px solid var(--line-2);
-    border-radius: 0;
-    background: transparent;
-  }
-  .hall-toolbar .search-box:focus-within {
-    outline: 0;
-    border-color: var(--accent);
-    box-shadow: 0 1px 0 var(--accent);
-  }
-  .hall-toolbar .search-box input { padding: 8px 0 10px; }
 
-  /* 分类收拢：常用的直接点，「更多」里的也是同一批筛选按钮，只是先收起。 */
-  .chips { position: relative; }
-  .chips-more { flex: none; }
-  .chips-more-btn {
-    list-style: none;
-    cursor: pointer;
-    user-select: none;
-  }
-  .chips-more-btn::-webkit-details-marker { display: none; }
-  .chips-more-btn::marker { content: ''; }
-  .chips-more-btn:hover { color: var(--ink); border-bottom-color: var(--line-2); }
-  .chips-more[open] > .chips-more-btn { color: var(--ink); border-bottom-color: var(--line-2); }
-  .chips-more.is-active > .chips-more-btn {
-    color: var(--ink);
-    font-weight: 600;
-    border-bottom-color: var(--accent);
-  }
-  .chips-more-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .chips-caret {
-    width: 6px;
-    height: 6px;
-    margin-left: 1px;
-    border-right: 1.5px solid currentColor;
-    border-bottom: 1.5px solid currentColor;
-    transform: translateY(-2px) rotate(45deg);
-    transition: transform .16s var(--ease);
-  }
-  .chips-more[open] .chips-caret { transform: translateY(1px) rotate(-135deg); }
-  .chips-more-panel {
-    position: absolute;
-    z-index: 30;
-    top: 100%;
-    left: 0;
-    right: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 22px;
-    max-width: 640px;
-    margin-top: -1px;
-    padding: 4px 16px 8px;
-    background: var(--paper);
-    border: 1px solid var(--line-2);
-    box-shadow: 0 14px 28px -20px rgba(20, 24, 40, .45);
-  }
-  .chips-more-panel .chip { padding-block: 10px; }
-  :global(html[data-density='compact']) .chips-more-panel .chip { padding-block: 6px; }
-
-  /* 一列有编号的目录。能比较的是标题和那句说明，不是十二张一样的封面。 */
-  .hall {
-    display: block;
-    max-width: 820px;
-    margin-top: 14px;
+  /* 两列陈列：左边一幅 GameArt 小图，右边号、类型、名字和一句说明。 */
+  .pv-games {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(30px, 4vw, 54px);
+    margin-top: clamp(18px, 2vw, 26px);
     border-top: 1px solid var(--line-2);
   }
-  .hall-card {
-    display: grid;
-    grid-template-columns: 42px minmax(0, 1fr);
-    column-gap: 8px;
-    padding: 22px 0 24px;
+  .pv-game {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 17px 0 15px;
     border-bottom: 1px solid var(--line);
-    color: var(--ink);
   }
-  .hall-no {
-    padding-top: 8px;
-    font-family: var(--font-mono);
+  .pv-game-main {
+    display: grid;
+    grid-template-columns: 152px minmax(0, 1fr);
+    column-gap: 18px;
+    align-items: start;
+  }
+  .pv-game-plate {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    aspect-ratio: 3 / 2;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background: var(--paper);
+    transition: border-color .16s var(--ease);
+  }
+  .pv-game-body { display: block; min-width: 0; }
+  .pv-game-kicker {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    color: var(--ink-3);
     font-size: 12px;
     line-height: 1.5;
     letter-spacing: .04em;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
   }
-  .hall-body { min-width: 0; }
-  .hall-title {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-size: 25px;
-    font-weight: 600;
-    letter-spacing: .005em;
-    line-height: 1.45;
+  .pv-game-no {
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    letter-spacing: .03em;
   }
-  .hall-cover { display: inline-block; color: var(--ink); transition: color .16s var(--ease); }
-  .hall-card:not(.is-soon):hover .hall-cover { color: var(--accent); }
-  .hall-desc {
-    max-width: 47em;
-    margin-top: 3px;
-    font-size: 16px;
-    line-height: 1.8;
-    color: var(--ink-2);
-    text-wrap: pretty;
-  }
-  .hall-foot {
+  .pv-game-title {
     display: flex;
     align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 3px;
+    color: var(--ink);
+    font-family: var(--font-serif);
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.38;
+    letter-spacing: .01em;
+    transition: color .16s var(--ease);
+  }
+  .pv-game-go {
+    flex: none;
+    color: var(--line-2);
+    font: 400 14px/1.5 var(--font-body);
+    transition: color .16s var(--ease), transform .22s var(--ease-out);
+  }
+  .pv-game-desc {
+    display: block;
+    margin-top: 4px;
+    color: var(--ink-3);
+    font-size: 14.5px;
+    line-height: 1.78;
+    text-wrap: pretty;
+  }
+  .pv-game-foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 4px 24px;
-    margin-top: 8px;
+    gap: 6px 18px;
+    margin-top: 12px;
+  }
+  .pv-game-meta { color: var(--ink-3); font-size: 13px; line-height: 1.65; }
+  .pv-game-links { display: inline-flex; align-items: center; gap: 18px; margin-left: auto; }
+  .pv-game-links a {
+    padding-bottom: 1px;
+    color: var(--accent);
     font-size: 13.5px;
-    line-height: 1.8;
-    color: var(--ink-3);
-  }
-  .hall-links { display: inline-flex; flex-wrap: wrap; gap: 4px 18px; }
-  .hall-rules {
-    display: inline-block;
-    padding-block: 3px;
-    color: var(--ink-2);
+    line-height: 1.65;
     text-decoration: underline;
-    text-decoration-color: var(--line-2);
-    text-decoration-thickness: 1px;
-    text-underline-offset: 4px;
+    text-decoration-color: color-mix(in srgb, currentColor 36%, transparent);
+    text-underline-offset: .26em;
+    transition: text-decoration-color .16s var(--ease);
   }
-  .hall-rules:hover { color: var(--accent); text-decoration-color: currentColor; }
-  .hall-card.is-soon { color: var(--ink-3); }
-  .hall-card.is-soon .hall-title { color: var(--ink-2); }
-  :global(.hall-empty) {
-    padding: 28px 0;
-    color: var(--ink-3);
-    font-size: 15px;
+  .pv-game-links a:is(:hover, :focus-visible) { text-decoration-color: currentColor; }
+
+  .pv-game-main:is(:hover, :focus-visible) .pv-game-title { color: var(--accent); }
+  .pv-game-main:is(:hover, :focus-visible) .pv-game-go { color: var(--accent); transform: translateX(3px); }
+  .pv-game-main:is(:hover, :focus-visible) .pv-game-plate { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  /* 还没做好的那几款：只露个名字和一句说明，点不开。 */
+  .pv-game.is-soon .pv-game-plate { opacity: .55; }
+  .pv-game.is-soon .pv-game-title { color: var(--ink-2); }
+
+  /* 紧凑：图小一号，说明和间距离再收一档 */
+  :global(html[data-density='compact']) .pv-game { padding: 11px 0 10px; }
+  :global(html[data-density='compact']) .pv-game-main { grid-template-columns: 118px minmax(0, 1fr); column-gap: 15px; }
+  :global(html[data-density='compact']) .pv-game-title { margin-top: 1px; font-size: 20px; }
+  :global(html[data-density='compact']) .pv-game-desc { margin-top: 2px; font-size: 13px; line-height: 1.6; }
+  :global(html[data-density='compact']) .pv-game-foot { margin-top: 8px; }
+  :global(html[data-density='compact']) .pv-game-meta { font-size: 12px; }
+  :global(html[data-density='compact']) .pv-game-links a { font-size: 12.5px; }
+
+  @media (max-width: 920px) {
+    .pv-games { grid-template-columns: minmax(0, 1fr); }
+    .pv-game-main { grid-template-columns: 168px minmax(0, 1fr); column-gap: 22px; }
+    .pv-game-title { font-size: 25px; }
   }
-
-  :global(html[data-density='compact']) .hall-card { padding: 10px 0 12px; }
-  :global(html[data-density='compact']) .hall-no { padding-top: 5px; }
-  :global(html[data-density='compact']) .hall-title { font-size: 22px; }
-  :global(html[data-density='compact']) .hall-desc { font-size: 15px; line-height: 1.65; }
-  :global(html[data-density='compact']) .hall-foot { margin-top: 2px; }
-
-  @media (max-width: 720px) {
-    .game-intro { font-size: 16px; }
-    .hall-card { grid-template-columns: 28px minmax(0, 1fr); padding: 19px 0 21px; }
-    .hall-no { padding-top: 6px; font-size: 11px; }
-    .hall-title { font-size: 23px; }
-    .hall-desc { font-size: 15px; line-height: 1.75; }
+  @media (max-width: 600px) {
+    .pv-games { margin-top: 16px; }
+    .pv-game { padding: 14px 0 12px; }
+    .pv-game-main { grid-template-columns: 118px minmax(0, 1fr); column-gap: 14px; }
+    .pv-game-title { font-size: 21px; }
+    .pv-game-desc { font-size: 14px; line-height: 1.75; }
+    .pv-game-foot { margin-top: 10px; }
+    .pv-game-meta { font-size: 12.5px; }
+    .pv-game-links { gap: 16px; }
+    .pv-kbd { display: none; }
+    :global(html[data-density='compact']) .pv-game-main { grid-template-columns: 96px minmax(0, 1fr); column-gap: 12px; }
+  }
+  @media (max-width: 370px) {
+    .pv-game-main { grid-template-columns: 104px minmax(0, 1fr); column-gap: 12px; }
+    .pv-game-title { font-size: 20px; }
+    .pv-game-desc { font-size: 13.5px; }
+  }
+  @media (max-width: 900px), (pointer: coarse) {
+    .pv-game-links a { display: inline-flex; align-items: center; min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pv-game-main:is(:hover, :focus-visible) .pv-game-go { transform: none; }
   }
 </style>
 
 <script>
-  const chips = document.getElementById('game-chips');
-  const search = document.getElementById('game-search');
-  const countLine = document.getElementById('game-count');
-  const hall = document.getElementById('hall');
-  const more = document.getElementById('game-more');
+  const chips = document.getElementById('game-chips')!;
+  const search = document.getElementById('game-search') as HTMLInputElement;
+  const countLine = document.getElementById('game-count')!;
+  const list = document.getElementById('game-list')!;
+  const empty = document.getElementById('empty')!;
+  const more = document.getElementById('game-more') as HTMLDetailsElement | null;
   const moreBtn = document.getElementById('game-more-btn');
-  const moreLabel = document.getElementById('game-more-label');
-  const moreCount = document.getElementById('game-more-count');
-  const moreLabelDefault = moreLabel?.textContent ?? '';
-  const moreCountDefault = moreCount?.textContent ?? '';
-  const cards = [...hall.querySelectorAll('.hall-card:not([data-soon])')];
+  const morePanel = document.getElementById('game-more-panel') as HTMLElement | null;
+  const filter = chips.closest<HTMLElement>('.pv-filter');
+  const moreLabel = document.getElementById('game-more-label')!;
+  const moreCount = document.getElementById('game-more-count')!;
+  const moreLabelDefault = moreLabel.textContent ?? '更多';
+  const moreCountDefault = moreCount.textContent ?? '';
+  const cards = [...list.querySelectorAll<HTMLElement>('.pv-game[data-game]')];
   const total = cards.length;
   let tag = 'all';
   let q = '';
-
-  let empty = hall.querySelector('.hall-empty');
-  if (!empty) {
-    empty = document.createElement('p');
-    empty.className = 'hall-empty';
-    empty.hidden = true;
-    empty.textContent = '没有符合条件的游戏。';
-    hall.appendChild(empty);
-  }
 
   function apply() {
     let shown = 0;
@@ -355,54 +360,73 @@ const moreTags = tags.filter(([, count]) => count === 1);
 
   // 单款标签选中并收起面板后，把当前筛选写在「更多」那个位置上，不让它隐身。
   function syncMore() {
-    if (!more) return;
-    const active = more.querySelector(`button.chip[data-tag="${CSS.escape(tag)}"]`);
+    if (!more || !moreBtn) return;
+    const active = more.querySelector<HTMLButtonElement>(`button.pv-chip[data-tag="${CSS.escape(tag)}"]`);
     more.classList.toggle('is-active', Boolean(active));
-    moreLabel.textContent = active ? active.dataset.tag : moreLabelDefault;
-    moreCount.textContent = active ? active.querySelector('b').textContent : moreCountDefault;
+    moreLabel.textContent = active ? active.dataset.tag! : moreLabelDefault;
+    moreCount.textContent = active ? active.querySelector('.pv-chip-count')!.textContent! : moreCountDefault;
     moreBtn.setAttribute(
       'aria-label',
       active
-        ? `更多分类，当前选中「${active.dataset.tag}」，${active.querySelector('b').textContent} 款游戏`
+        ? `更多分类，当前选中「${active.dataset.tag}」，${active.querySelector('.pv-chip-count')!.textContent} 款游戏`
         : `更多分类，${moreCountDefault} 个只对应一款游戏的标签`
     );
   }
 
   chips.addEventListener('click', (e) => {
-    const btn = e.target.closest('button.chip[data-tag]');
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button.pv-chip[data-tag]');
     if (!btn) return;
-    tag = btn.dataset.tag;
-    chips.querySelectorAll('button.chip[data-tag]').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+    tag = btn.dataset.tag!;
+    for (const c of chips.querySelectorAll<HTMLButtonElement>('button.pv-chip[data-tag]')) {
+      c.setAttribute('aria-pressed', String(c === btn));
+    }
     syncMore();
-    if (more && more.open && btn.closest('.chips-more-panel')) {
+    if (more && more.open && btn.closest('.pv-more-panel')) {
       more.open = false;
-      moreBtn.focus({ preventScroll: true });
+      moreBtn?.focus({ preventScroll: true });
     }
     apply();
   });
 
   if (more) {
     // 点开面板不推走后面的游戏，点别处或按 Esc 就收起。
+    // 面板挂在筛选区上定位：默认贴着「更多」下方，靠右放不下时往左挪，始终留在内容区内。
+    const placePanel = () => {
+      if (!morePanel || !moreBtn || !filter || !more.open) return;
+      const fr = filter.getBoundingClientRect();
+      const br = moreBtn.getBoundingClientRect();
+      morePanel.style.maxWidth = `${Math.min(460, Math.max(0, fr.width))}px`;
+      const pw = morePanel.offsetWidth;
+      const left = Math.min(Math.max(br.left - fr.left - 16, 0), Math.max(fr.width - pw, 0));
+      morePanel.style.left = `${Math.round(left)}px`;
+      // 挂在计数那一行下面，不压住「N 款小游戏」这行字
+      morePanel.style.top = `${Math.round(fr.height + 4)}px`;
+    };
+    more.addEventListener('toggle', () => {
+      if (more.open) placePanel();
+    });
+    window.addEventListener('resize', placePanel);
+
     document.addEventListener('click', (e) => {
-      if (more.open && !more.contains(e.target)) more.open = false;
+      if (more.open && !more.contains(e.target as Node)) more.open = false;
     });
     more.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && more.open) {
         e.preventDefault();
         e.stopPropagation();
         more.open = false;
-        moreBtn.focus();
+        moreBtn?.focus();
       }
     });
     more.addEventListener('focusout', (e) => {
-      if (more.open && e.relatedTarget && !more.contains(e.relatedTarget)) more.open = false;
+      if (more.open && e.relatedTarget && !more.contains(e.relatedTarget as Node)) more.open = false;
     });
   }
 
-  let timer;
+  let timer: number | undefined;
   search.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
+    timer = window.setTimeout(() => {
       q = search.value.trim().toLowerCase();
       apply();
     }, 120);

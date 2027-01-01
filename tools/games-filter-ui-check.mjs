@@ -84,10 +84,10 @@ await send('Runtime.enable');
 // ========== 游戏厅标签筛选 ==========
 await goto(`${BASE}/games/`);
 
-const chipCount = await evalJs(`document.querySelectorAll('#game-chips .chip').length`);
+const chipCount = await evalJs(`document.querySelectorAll('#game-chips .pv-chip').length`);
 ok(chipCount > 1, '标签筛选按钮有多个（含「全部」+标签）', 'count=' + chipCount);
 const allCount = await evalJs(`document.querySelector('#game-count').textContent`);
-const total = await evalJs(`document.querySelectorAll('#hall .hall-card:not([data-soon])').length`);
+const total = await evalJs(`document.querySelectorAll('#game-list .pv-game[data-game]').length`);
 ok(total > 0 && allCount.trim() === `${total} 款小游戏`, `初始显示 ${total} 款游戏`, allCount);
 
 // 「更多」收拢：单款标签默认收起，点开可筛，筛完位置不把下面的列表推走
@@ -97,12 +97,12 @@ const moreInit = await evalJs(`(() => {
   if (!more || !panel) return null;
   return {
     open: more.open,
-    rare: [...panel.querySelectorAll('button.chip[data-tag]')].length,
-    rareVisible: [...panel.querySelectorAll('button.chip[data-tag]')].filter(b => b.checkVisibility()).length,
-    rareRects: [...panel.querySelectorAll('button.chip[data-tag]')].filter(b => b.getClientRects().length).length,
-    commonOk: [...document.querySelectorAll('#game-chips > button.chip[data-tag]')]
+    rare: [...panel.querySelectorAll('button.pv-chip[data-tag]')].length,
+    rareVisible: [...panel.querySelectorAll('button.pv-chip[data-tag]')].filter(b => b.checkVisibility()).length,
+    rareRects: [...panel.querySelectorAll('button.pv-chip[data-tag]')].filter(b => b.getClientRects().length).length,
+    commonOk: [...document.querySelectorAll('#game-chips > button.pv-chip[data-tag]')]
       .filter(b => b.dataset.tag !== 'all')
-      .every(b => Number(b.querySelector('b').textContent) > 1),
+      .every(b => Number(b.querySelector('.pv-chip-count').textContent) > 1),
   };
 })()`);
 ok(Boolean(moreInit), '有「更多」收拢入口');
@@ -110,12 +110,12 @@ ok(moreInit && moreInit.open === false, '「更多」默认收起');
 ok(moreInit && moreInit.rare > 0 && moreInit.rareVisible === 0, `单款标签 ${moreInit?.rare} 个都收在「更多」里`, JSON.stringify(moreInit));
 ok(moreInit && moreInit.commonOk, '主行只留 ≥2 款的常用标签');
 
-const headBefore = await evalJs(`Math.round(document.querySelector('#hall').getBoundingClientRect().top)`);
+const headBefore = await evalJs(`Math.round(document.querySelector('#game-list').getBoundingClientRect().top)`);
 await evalJs(`document.querySelector('#game-more-btn').click()`);
 await sleep(120);
 ok(await evalJs(`document.querySelector('#game-more').open === true`), '点「更多」展开面板');
-ok((await evalJs(`[...document.querySelectorAll('#game-more-panel button.chip[data-tag]')].filter(b => b.getClientRects().length).length`)) === moreInit?.rare, '展开后能看到全部单款标签');
-ok((await evalJs(`Math.round(document.querySelector('#hall').getBoundingClientRect().top)`)) === headBefore, '展开面板不把下面的游戏列表推走');
+ok((await evalJs(`[...document.querySelectorAll('#game-more-panel button.pv-chip[data-tag]')].filter(b => b.getClientRects().length).length`)) === moreInit?.rare, '展开后能看到全部单款标签');
+ok((await evalJs(`Math.round(document.querySelector('#game-list').getBoundingClientRect().top)`)) === headBefore, '展开面板不把下面的游戏列表推走');
 
 // 用键盘 Esc 收起
 await evalJs(`document.querySelector('#game-more-btn').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
@@ -129,7 +129,7 @@ await sleep(80);
 await evalJs(`document.querySelector('#game-more-panel button[data-tag="速算"]').click()`);
 await sleep(120);
 const rarePick = await evalJs(`(() => {
-  const visible = [...document.querySelectorAll('#hall .hall-card:not([data-soon])')].filter(c => !c.hidden);
+  const visible = [...document.querySelectorAll('#game-list .pv-game[data-game]')].filter(c => !c.hidden);
   const more = document.querySelector('#game-more');
   return {
     open: more.open,
@@ -154,7 +154,7 @@ ok(rarePick.focus === 'game-more-btn', '选后面板关闭时焦点回到入口'
 // 点外面也收起
 await evalJs(`document.querySelector('#game-more-btn').click()`);
 await sleep(80);
-await evalJs(`document.querySelector('.game-mast h1').click()`);
+await evalJs(`document.querySelector('.pv-head h1').click()`);
 await sleep(100);
 ok(await evalJs(`document.querySelector('#game-more').open === false`), '点面板外面收起');
 
@@ -165,15 +165,15 @@ const moreReset = await evalJs(`(() => ({
   label: document.querySelector('#game-more-label').textContent.trim(),
   count: document.querySelector('#game-more-count').textContent.trim(),
   active: document.querySelector('#game-more').classList.contains('is-active'),
-  shown: [...document.querySelectorAll('#hall .hall-card:not([data-soon])')].filter(c => !c.hidden).length,
+  shown: [...document.querySelectorAll('#game-list .pv-game[data-game]')].filter(c => !c.hidden).length,
 }))()`);
 ok(moreReset.label === '更多' && moreReset.count === String(moreInit?.rare) && !moreReset.active, '「全部」恢复入口为「更多 + 标签数」');
 ok(moreReset.shown === total, '「全部」恢复所有游戏');
 
 // 点「数学」标签
-await evalJs(`[...document.querySelectorAll('#game-chips .chip')].find(b=>b.dataset.tag==='数学').click()`);
+await evalJs(`[...document.querySelectorAll('#game-chips .pv-chip')].find(b=>b.dataset.tag==='数学').click()`);
 await sleep(120);
-const mathCount = await evalJs(`[...document.querySelectorAll('#hall .hall-card:not([data-soon])')].filter(c=>!c.hidden).length`);
+const mathCount = await evalJs(`[...document.querySelectorAll('#game-list .pv-game[data-game]')].filter(c=>!c.hidden).length`);
 ok(mathCount >= 2 && mathCount < total, `点「数学」后只显示部分游戏 (${mathCount}/${total})`);
 ok((await evalJs(`document.querySelector('#game-count').textContent`)).includes(`${mathCount}`), '计数文案同步');
 ok((await evalJs(`document.querySelector('[data-tag="数学"]').getAttribute('aria-pressed')`)) === 'true', '按钮 aria-pressed 更新');
@@ -181,12 +181,12 @@ ok((await evalJs(`document.querySelector('[data-tag="数学"]').getAttribute('ar
 // 再点「全部」恢复
 await evalJs(`document.querySelector('[data-tag="all"]').click()`);
 await sleep(80);
-ok((await evalJs(`[...document.querySelectorAll('#hall .hall-card:not([data-soon])')].filter(c=>!c.hidden).length`)) === total, '「全部」恢复所有游戏');
+ok((await evalJs(`[...document.querySelectorAll('#game-list .pv-game[data-game]')].filter(c=>!c.hidden).length`)) === total, '「全部」恢复所有游戏');
 
 // 搜索
 await evalJs(`(() => { const i = document.querySelector('#game-search'); i.value = '磁带'; i.dispatchEvent(new Event('input',{bubbles:true})); })()`);
 await sleep(250);
-const searchShown = await evalJs(`[...document.querySelectorAll('#hall .hall-card:not([data-soon])')].filter(c=>!c.hidden).length`);
+const searchShown = await evalJs(`[...document.querySelectorAll('#game-list .pv-game[data-game]')].filter(c=>!c.hidden).length`);
 ok(searchShown === 1, `搜索「磁带」只匹配 1 款 (${searchShown})`);
 await evalJs(`document.querySelector('#game-search').value=''`);
 await evalJs(`document.querySelector('#game-search').dispatchEvent(new Event('input',{bubbles:true}))`);

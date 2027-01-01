@@ -1,10 +1,14 @@
 ---
+// 工具架「纸墨精修」：工具目录排成一份两栏索引，分类、搜索和密度切换都在。
+// 数据取自 tools/registry.js，加工具只需登记，不用改这一页。
 import Base from '../../layouts/Base.astro';
+import DensityToggle from '../../components/DensityToggle.astro';
+import Icon from '../../components/Icon.astro';
 import { TOOLS, READY } from '../../tools/registry.js';
 import { CATEGORIES } from '../../config.js';
-import DensityToggle from '../../components/DensityToggle.astro';
+import '../../styles/shelf.css';
 
-// 列表里说人话。功能细节留给各自的页面，这里只写我当时为什么做它。
+// 列表里说人话：每条一句话，讲清它是拿来干什么的。
 const notes = {
   geometry: '首页那道题的完整版。拖点看轨迹，也能拍下题目再识别。',
   audio: '把视频里的声音单独取出来，转成 Opus、M4A 或 WAV。',
@@ -35,25 +39,30 @@ const notes = {
 
 const catLabel = Object.fromEntries(CATEGORIES.map((c) => [c.key, c.label]));
 const readyCount = READY.length;
+const cats = CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c.key));
 ---
 
 <Base
   title="工具"
-  description={`${READY.length} 个平时自己用的小工具。多数在浏览器本地运行；C++ 编译、几何识题与两个 OI 测试器有各自的使用条件。`}
+  description={`${readyCount} 个平时自己用的小工具。多数在浏览器本地运行；C++ 编译、几何识题与两个 OI 测试器有各自的使用条件。`}
   path="/tools/"
 >
-  <header class="wrap shelf-head">
-    <a class="shelf-back" href="/">← 回到原点</a>
-    <h1>平时自己用的工具</h1>
-    <p class="shelf-intro">
-      做题、写东西和改图时攒下来的。多数在浏览器里跑完，文件不出这台设备；C++ 编译和几何识题会联网，两个 OI 测试器要配合电脑上的运行器。
-    </p>
-  </header>
+  <div class="wrap pv-page pv-tools-page">
+    <header class="pv-head">
+      <div class="pv-mast">
+        <p class="pv-kicker"><span class="pv-kicker-rule" aria-hidden="true"></span>工具架</p>
+        <p class="pv-chapter"><span class="pv-chapter-no">02</span><span class="pv-chapter-rule" aria-hidden="true"></span>案头</p>
+      </div>
+      <h1 class="pv-h1">平时自己用的工具</h1>
+      <p class="pv-intro">
+        做题、写东西和改图时攒下来的。多数在浏览器里跑完，文件不出这台设备；C++ 编译和几何识题会联网，两个 OI 测试器要配合电脑上的运行器。
+      </p>
+    </header>
 
-  <section class="wrap shelf-body" aria-label="工具目录">
-    <div class="shelf-tools">
-      <div class="toolbar-row">
-        <div class="search-box">
+    <section class="pv-filter" aria-label="工具目录检索">
+      <div class="pv-bar">
+        <label class="pv-search">
+          <span class="pv-search-icon"><Icon name="search" size={16} /></span>
           <input
             type="search"
             id="tool-search"
@@ -62,194 +71,215 @@ const readyCount = READY.length;
             spellcheck="false"
             aria-label="搜索工具"
           />
-        </div>
+          <kbd class="pv-kbd" aria-hidden="true">/</kbd>
+        </label>
         <DensityToggle />
       </div>
-      <div class="chips" id="chips">
-        <button class="chip" data-cat="all" aria-pressed="true">全部 <b>{readyCount}</b></button>
-        {CATEGORIES.filter((c) => TOOLS.some((t) => t.category === c.key)).map((c) => (
-          <button class="chip" data-cat={c.key} aria-pressed="false">
-            {c.label} <b>{TOOLS.filter((t) => t.category === c.key).length}</b>
+
+      <div class="pv-chips" id="chips" role="group" aria-label="按分类筛选">
+        <button type="button" class="pv-chip" data-cat="all" aria-pressed="true">
+          全部 <span class="pv-chip-count">{readyCount}</span>
+        </button>
+        {cats.map((c) => (
+          <button type="button" class="pv-chip" data-cat={c.key} aria-pressed="false">
+            {c.label} <span class="pv-chip-count">{TOOLS.filter((t) => t.category === c.key).length}</span>
           </button>
         ))}
       </div>
-      <p class="count-line" id="count-line" role="status" aria-live="polite">{readyCount} 个工具</p>
-    </div>
+      <p class="pv-count" id="count-line" role="status" aria-live="polite">{readyCount} 个工具</p>
+    </section>
 
-    <div class="tool-grid" id="tool-grid">
+    <ol class="pv-tool-list" id="tool-list">
       {TOOLS.map((t, i) => (
-        <a
-          class:list={['tool-card', !t.ready && 'is-soon']}
-          href={t.ready ? `/tools/${t.slug}/` : undefined}
+        <li
+          class:list={['pv-tool', !t.ready && 'is-soon']}
           data-cat={t.category}
           data-ready={t.ready ? '1' : '0'}
           data-search={(t.title + ' ' + t.en + ' ' + t.desc + ' ' + (notes[t.slug] ?? '') + ' ' + t.tags.join(' ')).toLowerCase()}
         >
-          <span class="tool-kind">{catLabel[t.category]} · {String(i + 1).padStart(2, '0')}</span>
-          <h2 class="tool-title">{t.title}</h2>
-          <p class="tool-desc">{notes[t.slug] ?? t.desc}</p>
-        </a>
+          <a class="pv-tool-link" href={t.ready ? `/tools/${t.slug}/` : undefined}>
+            <span class="pv-tool-no" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+            <div class="pv-tool-body">
+              <div class="pv-tool-head">
+                <h2 class="pv-tool-title">{t.title}</h2>
+                <span class="pv-tool-cat">{catLabel[t.category]}</span>
+              </div>
+              <span class="pv-tool-desc">{notes[t.slug] ?? t.desc}</span>
+            </div>
+            <span class="pv-tool-go" aria-hidden="true">→</span>
+          </a>
+        </li>
       ))}
+    </ol>
+
+    <div class="pv-empty" id="empty" role="status" aria-live="polite" hidden>
+      <span class="pv-empty-mark" aria-hidden="true">—</span>
+      <b class="pv-empty-title">没找到符合条件的工具</b>
+      <p class="pv-empty-hint">换个关键词，或者点「全部」看看。</p>
     </div>
 
-    <div class="state state-empty" id="empty" role="status" aria-live="polite" hidden>
-      <span class="state-mark" aria-hidden="true">—</span>
-      <div class="state-body">
-        <b class="state-title">没找到符合条件的工具</b>
-        <p class="state-hint">换个关键词，或者点「全部」看看。</p>
-      </div>
-    </div>
-  </section>
+    <p class="pv-cross">工具都收在这儿了。手痒的话，隔壁还有几盘 <a href="/games/">游戏</a>。</p>
+  </div>
 </Base>
 
 <style>
-  .shelf-head { padding-top: clamp(14px, 2.2vw, 26px); }
-  .shelf-back {
-    display: inline-block;
-    padding-block: 4px;
-    font-size: 14px;
-    color: var(--ink-3);
-  }
-  .shelf-back:hover { color: var(--accent); }
-  .shelf-head h1 {
-    margin-top: 12px;
-    font-family: var(--font-serif);
-    font-size: clamp(34px, 4.4vw, 46px);
-    font-weight: 600;
-    letter-spacing: -.02em;
-    line-height: 1.28;
-  }
-  .shelf-intro {
-    max-width: 42em;
-    margin-top: 14px;
-    font-size: 17px;
-    line-height: 1.85;
-    color: var(--ink-2);
-    text-wrap: pretty;
-  }
-  .shelf-body { margin-top: clamp(28px, 4vw, 44px); }
-  .shelf-tools { max-width: 760px; margin-bottom: 28px; }
-  .toolbar-row { align-items: center; gap: 20px; }
-  .search-box {
-    flex: 1;
-    min-width: 0;
-    border: 0;
-    border-bottom: 1px solid var(--line-2);
-    border-radius: 0;
-    background: transparent;
-  }
-  .search-box:focus-within {
-    outline: 0;
-    border-color: var(--accent);
-    box-shadow: 0 1px 0 var(--accent);
-  }
-  .search-box input { padding: 8px 0 10px; }
-  .chips { margin-top: 12px; gap: 0 20px; }
-  .chip { padding-block: 7px; }
+  .pv-tools-page :is(h2, p) { margin: 0; }
+  .pv-tools-page a { transition: color .16s var(--ease); }
 
-  /* 工具目录像一页索引：只有标题、一句说明和它所在的位置。 */
-  .tool-grid {
-    border-top: 1px solid var(--line-2);
+  /* 搜索框右端的小提示：按 / 就能落到这里 */
+  .pv-kbd {
+    flex: none;
+    display: inline-block;
+    min-width: 20px;
+    padding: 1px 5px;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    color: var(--ink-4);
+    font: 11px/1.5 var(--font-mono);
+    text-align: center;
+    transform: translateY(-1px);
+  }
+
+  /* 目录：两列编号索引。每行只有号、名、一句说明、一个去处。 */
+  .pv-tool-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: clamp(28px, 4vw, 56px);
+    margin-top: clamp(18px, 2vw, 26px);
+    padding: 0;
+    border-top: 1px solid var(--line-2);
+    list-style: none;
   }
-  .tool-card {
-    display: block;
-    padding: 20px 14px 22px 0;
-    border-bottom: 1px solid var(--line);
-    color: var(--ink);
+  .pv-tool { border-bottom: 1px solid var(--line); }
+  .pv-tool-link {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) 20px;
+    column-gap: 8px;
+    align-items: start;
+    padding: 15px 0 16px;
   }
-  .tool-kind {
-    display: block;
-    margin-bottom: 5px;
+  .pv-tool-no {
+    padding-top: 5px;
+    color: var(--ink-4);
     font-family: var(--font-mono);
-    font-size: 12px;
-    line-height: 1.5;
-    letter-spacing: .04em;
-    color: var(--ink-3);
+    font-size: 11px;
+    line-height: 1.9;
+    font-variant-numeric: tabular-nums;
+    transition: color .16s var(--ease);
   }
-  .tool-title {
-    display: block;
-    margin: 0;
+  .pv-tool-body { display: block; min-width: 0; }
+  .pv-tool-head { display: flex; align-items: baseline; gap: 10px; }
+  .pv-tool-title {
+    color: var(--ink);
     font-family: var(--font-serif);
-    font-size: 21px;
+    font-size: 20px;
     font-weight: 600;
     line-height: 1.45;
-    color: var(--ink);
+    letter-spacing: .01em;
+    transition: color .16s var(--ease);
   }
-  .tool-desc {
-    max-width: 44ch;
-    margin-top: 4px;
-    font-size: 15px;
-    line-height: 1.75;
-    color: var(--ink-2);
+  .pv-tool-cat {
+    flex: none;
+    color: var(--ink-4);
+    font-size: 11.5px;
+    line-height: 1.5;
+    letter-spacing: .12em;
+    white-space: nowrap;
+    transition: color .16s var(--ease);
+  }
+  .pv-tool-desc {
+    display: block;
+    margin-top: 2px;
+    max-width: 36em;
+    color: var(--ink-3);
+    font-size: 14.5px;
+    line-height: 1.78;
     text-wrap: pretty;
   }
-  .tool-card:is(:hover, :focus-visible) .tool-title { color: var(--accent); }
-  .tool-card.is-soon { color: var(--ink-3); cursor: default; }
-  .tool-card.is-soon .tool-title,
-  .tool-card.is-soon .tool-desc { color: var(--ink-3); }
-  .tool-card.is-soon:hover .tool-title { color: var(--ink-3); }
-
-  /* 紧凑只收紧行距，不改变两栏的目录结构。 */
-  :global(html[data-density='compact']) .tool-card { padding: 12px 10px 12px 0; }
-  :global(html[data-density='compact']) .tool-kind { margin-bottom: 2px; }
-  :global(html[data-density='compact']) .tool-title { font-size: 19px; }
-  :global(html[data-density='compact']) .tool-desc {
+  .pv-tool-go {
+    justify-self: end;
+    padding-top: 6px;
+    color: var(--line-2);
     font-size: 14px;
-    line-height: 1.62;
+    line-height: 1.5;
+    transition: color .16s var(--ease), transform .22s var(--ease-out);
   }
+  .pv-tool-link:is(:hover, :focus-visible) .pv-tool-title { color: var(--accent); }
+  .pv-tool-link:is(:hover, :focus-visible) .pv-tool-no { color: var(--accent); }
+  .pv-tool-link:is(:hover, :focus-visible) .pv-tool-cat { color: var(--ink-3); }
+  .pv-tool-link:is(:hover, :focus-visible) .pv-tool-go { color: var(--accent); transform: translateX(3px); }
+  .pv-tool.is-soon { opacity: .58; }
 
-  @media (max-width: 720px) {
-    .toolbar-row { gap: 12px; }
-    .shelf-intro { font-size: 16px; }
+  /* 紧凑：同一份内容，行距和字号收一收，一屏多看几件 */
+  :global(html[data-density='compact']) .pv-tool-link { padding: 8px 0 9px; }
+  :global(html[data-density='compact']) .pv-tool-title { font-size: 17.5px; }
+  :global(html[data-density='compact']) .pv-tool-no { padding-top: 3px; }
+  :global(html[data-density='compact']) .pv-tool-desc { margin-top: 0; font-size: 13px; line-height: 1.55; }
+
+  @media (max-width: 860px) {
+    .pv-tool-cat { display: none; }
+  }
+  @media (max-width: 640px) {
+    .pv-tool-list { grid-template-columns: minmax(0, 1fr); margin-top: 16px; }
+    .pv-tool-link { grid-template-columns: 26px minmax(0, 1fr) 16px; column-gap: 7px; padding: 13px 0 14px; }
+    .pv-tool-title { font-size: 19px; }
+    .pv-tool-desc { font-size: 14px; line-height: 1.75; }
+    .pv-kbd { display: none; }
+    :global(html[data-density='compact']) .pv-tool-link { padding: 7px 0 8px; }
+  }
+  @media (max-width: 380px) {
+    .pv-tool-title { font-size: 18px; }
+    .pv-tool-desc { font-size: 13.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pv-tool-link:is(:hover, :focus-visible) .pv-tool-go { transform: none; }
   }
 </style>
 
 <script>
-  const search = document.getElementById('tool-search');
-  const chips = document.getElementById('chips');
-  const grid = document.getElementById('tool-grid');
-  const empty = document.getElementById('empty');
-  const countLine = document.getElementById('count-line');
-  const cards = [...grid.querySelectorAll('.tool-card')];
-  const readyTotal = cards.filter((c) => c.dataset.ready === '1').length;
-  const catNames = Object.fromEntries(
-    [...chips.querySelectorAll('.chip')].map((c) => [c.dataset.cat, c.textContent.trim().replace(/\s*\d+$/, '')])
-  );
-
+  const search = document.getElementById('tool-search') as HTMLInputElement;
+  const chips = document.getElementById('chips')!;
+  const countLine = document.getElementById('count-line')!;
+  const empty = document.getElementById('empty')!;
+  const cards = [...document.querySelectorAll<HTMLElement>('.pv-tool')];
+  const total = cards.length;
+  const catNames: Record<string, string> = {};
+  for (const c of chips.querySelectorAll<HTMLButtonElement>('button[data-cat]')) {
+    const key = c.dataset.cat!;
+    if (key !== 'all') catNames[key] = c.textContent!.replace(/\d+/g, '').trim();
+  }
   let cat = 'all';
   let q = '';
 
   function apply() {
     let shown = 0;
     for (const card of cards) {
-      const okCat = cat === 'all' || card.dataset.cat === cat;
-      const okQ = !q || card.dataset.search.includes(q);
-      const ok = okCat && okQ;
+      const ok = (cat === 'all' || card.dataset.cat === cat) && (!q || (card.dataset.search || '').includes(q));
       card.hidden = !ok;
       if (ok) shown++;
     }
     empty.hidden = shown > 0;
-
     countLine.textContent = q
       ? `找到 ${shown} 个工具`
       : cat === 'all'
-        ? `${readyTotal} 个工具`
-        : `${shown} 个 · ${catNames[cat] ?? ''}`;
+        ? `${total} 个工具`
+        : `${shown} 个 · ${catNames[cat]}`;
   }
 
   chips.addEventListener('click', (e) => {
-    const btn = e.target.closest('.chip');
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button.pv-chip[data-cat]');
     if (!btn) return;
-    cat = btn.dataset.cat;
-    chips.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === btn)));
+    cat = btn.dataset.cat!;
+    for (const c of chips.querySelectorAll<HTMLButtonElement>('button[data-cat]')) {
+      c.setAttribute('aria-pressed', String(c === btn));
+    }
     apply();
   });
 
-  let timer;
+  let timer: number | undefined;
   search.addEventListener('input', () => {
     clearTimeout(timer);
-    timer = setTimeout(() => {
+    timer = window.setTimeout(() => {
       q = search.value.trim().toLowerCase();
       apply();
     }, 120);
